@@ -1,0 +1,36 @@
+name: Apple Release (iPhone + Mac)
+
+# Distributed to every RokctAI repo from The-Rokct-Protocol
+# (workflows/.rok/apple-release.yml) by .rokct/initiate.py. Edit the copy in
+# The-Rokct-Protocol, not the deployed copy: local edits are overwritten.
+#
+# OFF BY DEFAULT: does nothing (no macOS minutes) unless this repo is a Flutter
+# app shell other than the launcher AND the repository variable
+# APPLE_RELEASE_ENABLED is 'true'. Secrets to add first:
+# RokctAI/shared-workflows docs/apple-release.md.
+
+on:
+  schedule:
+    - cron: '0 6 1 * *' # Monthly, 1st of the month 06:00 UTC
+  workflow_dispatch:
+    inputs:
+      platforms:
+        description: Which Apple apps to build
+        type: choice
+        default: both
+        options: [both, ios, macos]
+
+# Must grant at least what the called workflow declares.
+permissions:
+  contents: write
+
+concurrency:
+  group: apple-release
+  cancel-in-progress: false
+
+jobs:
+  apple-release:
+    uses: RokctAI/shared-workflows/.github/workflows/universal-apple-release.yml@main
+    with:
+      platforms: ${{ inputs.platforms || 'both' }}
+    secrets: inherit
