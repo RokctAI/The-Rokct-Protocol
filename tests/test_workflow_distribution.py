@@ -238,6 +238,7 @@ class TestDeployment(unittest.TestCase):
                         sorted(os.listdir(dst)),
                         [
                             "agent.yml",
+                            "apple-release.yml",
                             "branch-cleanup.yml",
                             "guided-tour.yml",
                             "play-deploy.yml",
