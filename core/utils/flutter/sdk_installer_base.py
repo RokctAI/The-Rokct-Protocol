@@ -655,6 +655,7 @@ ARTWORK_PREFIXES = (
     "android/app/src/main/res/drawable",
     "ios/Runner/Assets.xcassets/AppIcon.appiconset/",
     "ios/Runner/Assets.xcassets/LaunchImage.imageset/",
+    "macos/Runner/Assets.xcassets/AppIcon.appiconset/",
     "web/icons/",
     "web/favicon",
     "assets/images/",
