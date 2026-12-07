@@ -579,8 +579,9 @@ Never create a new secret or token when an existing one does the job. Reuse the 
 already inherits (`secrets: inherit`):
 
 - `MONOREPO_PAT`: GitHub access across RokctAI repos (reading and writing repos, occultation `.env/`, branches,
-  releases). Server code that needs GitHub uses it too: site conf `monorepo_pat`, else env `MONOREPO_PAT` (for
-  example corporate `builder/pulsar/cmds.py`).
+  releases). Server code that needs GitHub uses it **on the hub only** (site conf `monorepo_pat`, else env
+  `MONOREPO_PAT`). It never goes on a tenant site: tenants ask the hub through a signed hub call (for example
+  `control:hub_app_build`, control `fleet/pulsar/lib/app_build.py`).
 - `GITHUB_TOKEN`: the run's own token, for the current repo only.
 - `APP_ID` + `APP_PRIVATE_KEY`: the GitHub App, where a workflow acts as the app.
 - `COUNTER_API_KEY`, `BRAIN_TOKEN`, `GROQ_API`: build counter, brain endpoint, AI docs and notes.
