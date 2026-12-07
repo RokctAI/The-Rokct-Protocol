@@ -573,6 +573,27 @@ This repo's runtime-fetched-and-executed files are pinned. See
   (`universal-flutter-build.yml`, `CENTRAL_REPO`): one live issue per
   app+platform, closed by the next green build.
 
+## Share cards: screenshot-worthy results
+
+Standing rule, Ray 2026-12-07. When an SDK has a moment users want to show off
+(a finished task, an approved or paid-off loan, a streak, a recording, a
+receipt), it offers a share card for it.
+
+- The card is a widget wrapped in a `RepaintBoundary`, captured at 1080 px wide
+  and shared with `share_plus` (`Share.shareXFiles([XFile.fromData(png)])`),
+  using base_sdk's version range so no new plugin reaches the app.
+- The button says "Share" and opens the device's own share list, on every
+  platform including Windows. It never names WhatsApp or another app.
+- The card shows the app's own name or wordmark as the app already uses it
+  (e.g. "Polaris" as plain text, Supacharge's typographic wordmark). Never
+  invent a logo or a new headline.
+- Every card needs a button on an existing screen that leads to it; no new
+  screen just to share.
+- The card is UI, so it needs Ray's yes on a light-mode render first.
+
+Built so far: Sticks (task done, live view), Polaris (approved, paid off),
+Supacharge (streak, homework), Pitch (recording cover), Manager (receipt).
+
 ## Hard invariants — do not break
 
 1. **ADR-005**: feature SDKs import only `base_sdk`. Cross-SDK needs go
