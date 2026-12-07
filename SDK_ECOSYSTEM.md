@@ -573,6 +573,23 @@ This repo's runtime-fetched-and-executed files are pinned. See
   (`universal-flutter-build.yml`, `CENTRAL_REPO`): one live issue per
   app+platform, closed by the next green build.
 
+### Secrets: reuse, don't add (Ray 2026-12-07)
+
+Never create a new secret or token when an existing one does the job. Reuse the shared ones, which every repo
+already inherits (`secrets: inherit`):
+
+- `MONOREPO_PAT`: GitHub access across RokctAI repos (reading and writing repos, occultation `.env/`, branches,
+  releases). Server code that needs GitHub uses it too: site conf `monorepo_pat`, else env `MONOREPO_PAT` (for
+  example corporate `builder/pulsar/cmds.py`).
+- `GITHUB_TOKEN`: the run's own token, for the current repo only.
+- `APP_ID` + `APP_PRIVATE_KEY`: the GitHub App, where a workflow acts as the app.
+- `COUNTER_API_KEY`, `BRAIN_TOKEN`, `GROQ_API`: build counter, brain endpoint, AI docs and notes.
+- Signing and store: `KEY_JKS`, `KEY_PASSWORD`, `ALIAS_PASSWORD`, `PLAY_STORE_SERVICE_ACCOUNT_JSON`, `IOS_*`.
+- Per-client config is not a secret: it lives in occultation `.env/<client>_production.env` and
+  `.env/<client>_google-services.json`.
+
+A new secret needs a reason none of these covers, and Ray's yes.
+
 ## Share cards: screenshot-worthy results
 
 Standing rule, Ray 2026-12-07. When an SDK has a moment users want to show off
