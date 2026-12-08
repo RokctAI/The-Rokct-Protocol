@@ -212,6 +212,15 @@ def parse_tender_card(content, content_text=""):
         category = cat_match.group(1).strip()
     data["category"] = category
 
+    # Every tender document as {title, url} (Ray 2026-12-08: all of them).
+    docs_block = re.search(r"- \*\*Tender Documents\*\*:[^\n]*\n((?:[ \t]+- .*\n?)*)", content)
+    data["documents"] = [
+        {"title": t, "url": u}
+        for t, u in re.findall(r"- \[([^\]]*)\]\(([^)\s]+)\)", docs_block.group(1) if docs_block else "")
+    ]
+    cond_match = re.search(r"^## Conditions\n(.+)$", content, re.M)
+    data["conditions"] = cond_match.group(1).strip() if cond_match else ""
+
     desc_match = re.search(r"### Tender Description\n\s*(.+)", content)
     data["description"] = desc_match.group(1).strip() if desc_match else ""
     data["about"] = tender_about(data["description"], data["title"], content_text)

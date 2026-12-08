@@ -32,7 +32,7 @@ current_dir = Path(__file__).parent
 sys.path.append(str(current_dir / "api"))
 sys.path.append(str(current_dir / "scrapers"))
 
-import ocds
+import etenders_site
 import musina
 import thulamela
 
@@ -79,6 +79,27 @@ def generate_md(release, flag, source_ref, existing_content=""):
         else "N/A"
     )
     b_venue = briefing.get("venue", "N/A")
+    b_teams = briefing.get("teamsLink") or "N/A"
+
+    # eTenders site extras (Ray 2026-12-08). Absent for scraped sources.
+    site = tender.get("site") or {}
+
+    def _yn(v):
+        return "Yes" if v else "No"
+
+    site_stats = ""
+    if site:
+        site_stats = (
+            f"- **eSubmission**: {_yn(site.get('eSubmission'))}\n"
+            f"- **Two Envelope Submission**: {_yn(site.get('twoEnvelopeSubmission'))}\n"
+            f"- **Validity Days**: {site.get('validityDays') or 'N/A'}\n"
+            f"- **Category ID**: {site.get('categoryId') or 'N/A'}\n"
+            f"- **Department ID**: {site.get('departmentId') or 'N/A'}\n"
+            f"- **Province ID**: {site.get('provinceId') or 'N/A'}\n"
+        )
+    conditions_md = (
+        f"\n## Conditions\n{site.get('conditions')}\n" if site.get("conditions") else ""
+    )
 
     # Documents
     raw_docs = tender.get("documents", [])
@@ -140,7 +161,7 @@ def generate_md(release, flag, source_ref, existing_content=""):
 - **Date Published**: {published}
 - **Closing Date**: {closing}
 - **Place Required**: {location}
-
+{site_stats}
 ## Detailed Description
 ### Category
 {category}
@@ -153,7 +174,8 @@ def generate_md(release, flag, source_ref, existing_content=""):
 - **Is it compulsory?**: {compulsory}
 - **Briefing Date and Time**: {b_date}
 - **Briefing Venue**: {b_venue}
-
+- **Briefing Teams Link**: {b_teams}
+{conditions_md}
 ## Enquiries
 - **Contact Person**: {tender.get("contactPerson", {}).get("name", "N/A")}
 - **Email**: {tender.get("contactPerson", {}).get("email", "N/A")}
@@ -255,11 +277,11 @@ if __name__ == "__main__":
     # abort the other, nor fail the workflow step (the sync-engine step runs
     # the grants and equity fetchers after this script under bash -e, so an
     # uncaught exception here used to cancel those syncs entirely).
-    # Run API Syncs (OCDS)
+    # Run API Sync (eTenders site API, all open tenders)
     try:
-        ocds.run_sync(TENDER_DIR, SOURCES_DIR, generate_md)
+        etenders_site.run_sync(TENDER_DIR, SOURCES_DIR, generate_md)
     except Exception as e:
-        print(f"  [Error] OCDS sync crashed: {e}")
+        print(f"  [Error] eTenders sync crashed: {e}")
 
     # Run Scrapers (Musina)
     try:
