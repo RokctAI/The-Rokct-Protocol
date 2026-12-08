@@ -1,5 +1,5 @@
 {
-  "ref": "7093c55628bcec519cdbf58b3ba3c4d5a9ae6621",
+  "ref": "5a7ae45a6d700b4e62025563d6eb098b4b1c62e6",
   "generated_from": "tools/gen_protocol_lock.py",
   "files": {
     "core/templates/.markdownlint.json": "9fed09e4675bcddb2bdc584620d7f3724f165ac1e8871ffa7cd31eea494712f7",
@@ -39,11 +39,13 @@
     "core/utils/opportunities/tenders/enrichment/extract_requirements.py": "a41d83139d9538765c03bb34d901e8ce9f298e474387d2b1aa91df959610dab2",
     "core/utils/opportunities/tenders/enrichment/pdf_to_md.py": "d68457e136c7c40295c37424e976a15d9954a314777725c3edda99bc688314ae",
     "core/utils/opportunities/tenders/enrichment/test_extract_requirements.py": "0fee0a2843436b78f3dc87f31bf0de608ed3681414e1fedabf610700f92e859a",
-    "core/utils/opportunities/tenders/index.py": "7a6ded9b469eafc19cfd6d2b4718162544f79b94d8745cd2628c2219c4ea8461",
+    "core/utils/opportunities/tenders/index.py": "44818db95f96bb05a074e16ec70faf3069aa36f415bcb6dcc828377f0c3fcd3d",
     "core/utils/opportunities/tenders/scrapers/collins_chabane.py": "2afb1ff104972aca085ff3e3d8b9ab315faecef4351867a937363c8dcfa915bc",
     "core/utils/opportunities/tenders/scrapers/musina.py": "ba386d2cee84ff74a4cd8c5f03e7231d522801647c5daf18d317afaa25cf9349",
     "core/utils/opportunities/tenders/scrapers/test_musina_dates.py": "eda31f0003c8af38be552921bef613f6c42de140666642093e0cfe21328f090e",
+    "core/utils/opportunities/tenders/scrapers/test_thulamela_idp.py": "cfe05bcd4994ec48707decf84f9a7f03b2a2cd5d2fbabae6e842d34359efb618",
     "core/utils/opportunities/tenders/scrapers/thulamela.py": "d8cb8232ccc643bb7293889dbf4b9ff38653e64b60ded087995994447836733f",
+    "core/utils/opportunities/tenders/scrapers/thulamela_idp.py": "d1ff3b36b1f23e19b8d3b521e185996b609fc5ba80c53796681cd7a6ca5a6daf",
     "core/utils/opportunities/tenders/scrapers/vhembe.py": "58f165e24fae0f84f021543a0c02db1f20e0820fc205c44052ae2c27685b6749",
     "core/utils/opportunities/tenders/utils/tender_resolver.py": "cc63d3ce227c33ada596441e937e9add05133c69e713a1ebeed9d66b321d1a26",
     "core/utils/startup_os/__init__.py": "d43db69d7accd71a58aedaf92ef1613cc8bd66404fd4becbf92a7884f3eb36ad",
@@ -62,8 +64,8 @@
     "core/utils/startup_os/safe_io.py": "b3afd716283abc9faa2783469a833a0beb8fb5587c0c7dad373c2492efa20368",
     "core/utils/startup_os/schemas.py": "2a9088ae02a07452b428d149dce035fb5c3ef15a9f4047974ddbd4d319de815b",
     "core/utils/startup_os/template_engine.py": "c665050a1149b7ebc6eb0ad91a2d33a955eaa0edcdba198427419447f958f14f",
-    "profiles/local/initiate.py": "01eddba22f389790d491205993994cdcbc10172080c4283146db806f1b4cf65a",
-    "profiles/web/initiate.py": "e5010212129734b08819b387b75a5988dcfe82903ab88495f96572f8f27954b6",
+    "profiles/local/initiate.py": "b57f0df0333c22de92a53d08e2d7077660c62061b9d2006da391ef5efeb71af9",
+    "profiles/web/initiate.py": "724159563d778f4ef50a1a3ab3d9de52ebfa701f6bf097b6b69808ed4d135ac5",
     "workflows/maintenance.yml": "df37cf18061299ce6d413f3f9f5017882a7bd044e56e15bad24a13b03cff473d"
   }
 }
