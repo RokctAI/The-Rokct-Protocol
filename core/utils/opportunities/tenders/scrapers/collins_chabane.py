@@ -39,7 +39,7 @@ from bs4 import BeautifulSoup
 from requests.adapters import HTTPAdapter
 from urllib3.util.retry import Retry
 
-from musina import normalize_date
+from musina import normalize_date, split_advert
 from tender_resolver import resolve_card_path, resolve_write_path
 
 BUYER = "Collins Chabane Local Municipality"
@@ -121,55 +121,6 @@ def parse_rows(html, page_url, today=None):
 # SPECIFIC GOAL | BID ENQUIRIES. Vertically merged cells (closing date, price,
 # enquiries) are blank on later rows and carry down from the row above.
 # RFQ notices use NOTICE NO | DESCRIPTION | ... | CONTACT PERSON the same way.
-_COLS = {
-    "number": ("BID NUMBER", "NOTICE NO", "BID NO", "RFQ NO"),
-    "name": ("PROJECT NAME", "DESCRIPTION"),
-    "available": ("DOCUMENT AVAILABILITY",),
-    "price": ("PRICE",),
-    "briefing": ("BRIEFING", "COMPULSORY BRIEFING"),
-    "grading": ("GRADING",),
-    "closing": ("CLOSING DATE",),
-    "goal": ("SPECIFIC GOAL",),
-    "enquiries": ("BID ENQUIRIES", "CONTACT PERSON", "CONATACT PERSON", "ENQUIRIES"),
-}
-_CARRY = ("available", "price", "closing", "goal", "enquiries")
-
-
-def _cell(text):
-    return re.sub(r"\s+", " ", (text or "").replace("\n", " ")).strip()
-
-
-def split_advert(tables):
-    """Bids from pdfplumber tables: [{number, name, closing, ...}] or []."""
-    bids = []
-    for table in tables:
-        header, idx = None, {}
-        carry = {}
-        for row in table:
-            cells = [_cell(c) for c in row]
-            upper = [c.upper() for c in cells]
-            if header is None:
-                for key, names in _COLS.items():
-                    for i, c in enumerate(upper):
-                        if any(c.startswith(n) for n in names):
-                            idx.setdefault(key, i)
-                if "number" in idx and "name" in idx:
-                    header = cells
-                else:
-                    idx = {}
-                continue
-            bid = {k: cells[i] if i < len(cells) else "" for k, i in idx.items()}
-            if not bid.get("number") or not bid.get("name"):
-                continue
-            for k in _CARRY:
-                if bid.get(k):
-                    carry[k] = bid[k]
-                elif k in carry:
-                    bid[k] = carry[k]
-            bids.append(bid)
-    return bids
-
-
 def _advert_bids(session, url):
     """Bids listed inside one advert PDF; [] when it has no text table."""
     import io
