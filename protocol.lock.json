@@ -1,5 +1,5 @@
 {
-  "ref": "4c76ddfc5cbcc6d1b4aebcd8bf12b2b3cde9f7a6",
+  "ref": "50f85b60205b530f427acd669bd73815fb532052",
   "generated_from": "tools/gen_protocol_lock.py",
   "files": {
     "core/templates/.markdownlint.json": "9fed09e4675bcddb2bdc584620d7f3724f165ac1e8871ffa7cd31eea494712f7",
@@ -33,7 +33,7 @@
     "core/utils/opportunities/registry_orchestrator/scanners.py": "a5c160be6b3367f845e9bd34d311cbf18b02119067ce7f2bfdec4bbf8c3d02c4",
     "core/utils/opportunities/registry_orchestrator/send_registry_emails.py": "30b7f7f24834c02ca65c5f9cfe1bdaf1e43340a5f278b8d3b932e11e0260463c",
     "core/utils/opportunities/registry_orchestrator/test_parse_card.py": "bf43e56feea88e2025c79e494ea5e9d3b6804a0ee28b17955e2e3715265a83c2",
-    "core/utils/opportunities/registry_orchestrator/updaters.py": "06d27c6f44139537c29b05073c4d217f86bf96a1eadb5bf407d5d6e7bab5f2a9",
+    "core/utils/opportunities/registry_orchestrator/updaters.py": "71ac3362519d66ec924556b648fce3f435a8ceb5bbd8e1c0fd9272e3da903bdb",
     "core/utils/opportunities/response_kits/index.py": "962f7df2b43463bfda70564dc8a4c4d91a65821eb5a45e717f4863c3a6fd1d65",
     "core/utils/opportunities/tenders/api/etenders_site.py": "5a34b16c3a1c3a37e3e81d087aa610b76a534ff81334fe35a0a8a8483e97aebf",
     "core/utils/opportunities/tenders/enrichment/extract_requirements.py": "a41d83139d9538765c03bb34d901e8ce9f298e474387d2b1aa91df959610dab2",
@@ -62,8 +62,8 @@
     "core/utils/startup_os/safe_io.py": "b3afd716283abc9faa2783469a833a0beb8fb5587c0c7dad373c2492efa20368",
     "core/utils/startup_os/schemas.py": "2a9088ae02a07452b428d149dce035fb5c3ef15a9f4047974ddbd4d319de815b",
     "core/utils/startup_os/template_engine.py": "c665050a1149b7ebc6eb0ad91a2d33a955eaa0edcdba198427419447f958f14f",
-    "profiles/local/initiate.py": "9228c08d8f1b1d72433323cc70bdaa612528e6843bd8c011ae2c9b295aa9c689",
-    "profiles/web/initiate.py": "367bf522279336038e3f6251f90be345d6072c6dd2025b57223e1300da4ef9c8",
+    "profiles/local/initiate.py": "35202909ae5ab67faa92469d28ab045e3846cbcc6816f085cf46ccc715ca9eda",
+    "profiles/web/initiate.py": "49b2332ef136eae4f092c739dc00bb732762740319ba98dbe328d3c2d18dfc3e",
     "workflows/maintenance.yml": "df37cf18061299ce6d413f3f9f5017882a7bd044e56e15bad24a13b03cff473d"
   }
 }

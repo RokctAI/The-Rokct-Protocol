@@ -33,7 +33,7 @@ selects the backend script to execute.
 import hashlib, io, os, sys, subprocess, urllib.request, zipfile
 
 # Pinned by tools/gen_protocol_lock.py - do not edit these constants by hand.
-PROTOCOL_REF = "4c76ddfc5cbcc6d1b4aebcd8bf12b2b3cde9f7a6"
+PROTOCOL_REF = "50f85b60205b530f427acd669bd73815fb532052"
 BACKEND_PREFIX = "core/utils/opportunities/"
 GITHUB_ZIP_URL = (
     f"https://github.com/RokctAI/The-Rokct-Protocol/archive/{PROTOCOL_REF}.zip"
@@ -59,7 +59,7 @@ EXPECTED_SHA256 = {
     "core/utils/opportunities/registry_orchestrator/scanners.py": "a5c160be6b3367f845e9bd34d311cbf18b02119067ce7f2bfdec4bbf8c3d02c4",
     "core/utils/opportunities/registry_orchestrator/send_registry_emails.py": "30b7f7f24834c02ca65c5f9cfe1bdaf1e43340a5f278b8d3b932e11e0260463c",
     "core/utils/opportunities/registry_orchestrator/test_parse_card.py": "bf43e56feea88e2025c79e494ea5e9d3b6804a0ee28b17955e2e3715265a83c2",
-    "core/utils/opportunities/registry_orchestrator/updaters.py": "06d27c6f44139537c29b05073c4d217f86bf96a1eadb5bf407d5d6e7bab5f2a9",
+    "core/utils/opportunities/registry_orchestrator/updaters.py": "71ac3362519d66ec924556b648fce3f435a8ceb5bbd8e1c0fd9272e3da903bdb",
     "core/utils/opportunities/response_kits/index.py": "962f7df2b43463bfda70564dc8a4c4d91a65821eb5a45e717f4863c3a6fd1d65",
     "core/utils/opportunities/tenders/api/etenders_site.py": "5a34b16c3a1c3a37e3e81d087aa610b76a534ff81334fe35a0a8a8483e97aebf",
     "core/utils/opportunities/tenders/enrichment/extract_requirements.py": "a41d83139d9538765c03bb34d901e8ce9f298e474387d2b1aa91df959610dab2",
