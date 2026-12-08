@@ -99,7 +99,7 @@ OPPORTUNITIES_FILES = (
     "registry_orchestrator/test_parse_card.py",
     "registry_orchestrator/updaters.py",
     "response_kits/index.py",
-    "tenders/api/ocds.py",
+    "tenders/api/etenders_site.py",
     "tenders/enrichment/extract_requirements.py",
     "tenders/enrichment/pdf_to_md.py",
     "tenders/enrichment/test_extract_requirements.py",
