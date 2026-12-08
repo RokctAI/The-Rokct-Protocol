@@ -96,6 +96,7 @@ OPPORTUNITIES_FILES = (
     "registry_orchestrator/index.py",
     "registry_orchestrator/scanners.py",
     "registry_orchestrator/send_registry_emails.py",
+    "registry_orchestrator/test_parse_card.py",
     "registry_orchestrator/updaters.py",
     "response_kits/index.py",
     "tenders/api/ocds.py",
@@ -246,6 +247,7 @@ _OPP_TARGETS = tuple(f"{_OPPORTUNITIES}/{p}" for p in OPPORTUNITIES_FILES)
 for _p in OPPORTUNITIES_FILES:
     if _p in (
         "equity/test_funder_filtering.py",
+        "registry_orchestrator/test_parse_card.py",
         "tenders/scrapers/test_musina_dates.py",
         "tenders/enrichment/test_extract_requirements.py",
     ):

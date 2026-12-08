@@ -1,5 +1,5 @@
 {
-  "ref": "6ff3dbcb6a931cdd2b7ba9b5f87ea4ca6206ee81",
+  "ref": "3f9ba6a888d452d6b1c053df6c54ba2708c80b5d",
   "generated_from": "tools/gen_protocol_lock.py",
   "files": {
     "core/templates/.markdownlint.json": "9fed09e4675bcddb2bdc584620d7f3724f165ac1e8871ffa7cd31eea494712f7",
@@ -32,6 +32,7 @@
     "core/utils/opportunities/registry_orchestrator/index.py": "ac04533ca314e6e50a65ac3b15dad668f07d0048d555a5dd99843de7a9df98c7",
     "core/utils/opportunities/registry_orchestrator/scanners.py": "a5c160be6b3367f845e9bd34d311cbf18b02119067ce7f2bfdec4bbf8c3d02c4",
     "core/utils/opportunities/registry_orchestrator/send_registry_emails.py": "30b7f7f24834c02ca65c5f9cfe1bdaf1e43340a5f278b8d3b932e11e0260463c",
+    "core/utils/opportunities/registry_orchestrator/test_parse_card.py": "bf43e56feea88e2025c79e494ea5e9d3b6804a0ee28b17955e2e3715265a83c2",
     "core/utils/opportunities/registry_orchestrator/updaters.py": "79418751af8a4a515b9becfac005550afb16b3e9121ed438ee9b3f8ffc1c20a2",
     "core/utils/opportunities/response_kits/index.py": "962f7df2b43463bfda70564dc8a4c4d91a65821eb5a45e717f4863c3a6fd1d65",
     "core/utils/opportunities/tenders/api/ocds.py": "38b5c50c7dacc2a69e5ee84824a214aaeee70c36569299b3a55b104399deb972",
@@ -59,8 +60,8 @@
     "core/utils/startup_os/safe_io.py": "b3afd716283abc9faa2783469a833a0beb8fb5587c0c7dad373c2492efa20368",
     "core/utils/startup_os/schemas.py": "2a9088ae02a07452b428d149dce035fb5c3ef15a9f4047974ddbd4d319de815b",
     "core/utils/startup_os/template_engine.py": "c665050a1149b7ebc6eb0ad91a2d33a955eaa0edcdba198427419447f958f14f",
-    "profiles/local/initiate.py": "5118642379a984c4bf352f0c39d3222d16d0294fbf6f40e45a2b1adb81e6827a",
-    "profiles/web/initiate.py": "b228d4e7e4a06c790a567a047296b3e08a7e2e425c18d3e9d1b057f0e0105b2f",
+    "profiles/local/initiate.py": "357907035b923a8ffdf2f7959140a8b90c4be5ba6054c44ecfeb44a754607088",
+    "profiles/web/initiate.py": "00937406a52d67d45d250f6d2f3f649c851c645b1c7abb5fb1239d0350d4dbb2",
     "workflows/maintenance.yml": "df37cf18061299ce6d413f3f9f5017882a7bd044e56e15bad24a13b03cff473d"
   }
 }
