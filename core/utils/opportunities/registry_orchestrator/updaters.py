@@ -23,6 +23,7 @@
 
 import os
 import re
+import html
 import json
 from datetime import datetime
 from pathlib import Path
@@ -320,6 +321,18 @@ _SKIP_CARDS = {"template.md", "readme.md", "registry_audit_log.md", "global_audi
 _BULLET = re.compile(r"^-\s+\*\*(.+?)\*\*:[ \t]*(.*)$")
 
 
+def _clean(value):
+    """Decodes HTML entities the scrapers leave behind, including doubly
+    escaped ones such as "&amp;#8211;" (Ray 2026-12-08: titles showed them)."""
+    value = value.strip()
+    for _ in range(3):
+        decoded = html.unescape(value)
+        if decoded == value:
+            break
+        value = decoded
+    return value
+
+
 def parse_simple_card(text):
     """Reads a grant or equity card: the `# ` title plus every
     `- **Key**: value` bullet, keys snake_cased the way the published
@@ -330,12 +343,12 @@ def parse_simple_card(text):
     for line in text.splitlines():
         line = line.strip()
         if line.startswith("# ") and "title" not in item:
-            item["title"] = line[2:].strip()
+            item["title"] = _clean(line[2:])
             continue
         m = _BULLET.match(line)
         if m:
             key = m.group(1).strip().lower().replace(" ", "_")
-            item.setdefault(key, m.group(2).strip())
+            item.setdefault(key, _clean(m.group(2)))
     item.pop("data_completeness", None)
     item.setdefault("category", "General")
     return item
