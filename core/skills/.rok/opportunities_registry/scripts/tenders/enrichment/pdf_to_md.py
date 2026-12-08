@@ -33,7 +33,7 @@ selects the backend script to execute.
 import hashlib, io, os, sys, subprocess, urllib.request, zipfile
 
 # Pinned by tools/gen_protocol_lock.py - do not edit these constants by hand.
-PROTOCOL_REF = "caee9e8223f6f978458c261f650094765e715636"
+PROTOCOL_REF = "cbe243c0d81d774a0a39956e5b6599fb0d58b871"
 BACKEND_PREFIX = "core/utils/opportunities/"
 GITHUB_ZIP_URL = (
     f"https://github.com/RokctAI/The-Rokct-Protocol/archive/{PROTOCOL_REF}.zip"
@@ -65,7 +65,7 @@ EXPECTED_SHA256 = {
     "core/utils/opportunities/tenders/enrichment/extract_requirements.py": "a41d83139d9538765c03bb34d901e8ce9f298e474387d2b1aa91df959610dab2",
     "core/utils/opportunities/tenders/enrichment/pdf_to_md.py": "d68457e136c7c40295c37424e976a15d9954a314777725c3edda99bc688314ae",
     "core/utils/opportunities/tenders/enrichment/test_extract_requirements.py": "0fee0a2843436b78f3dc87f31bf0de608ed3681414e1fedabf610700f92e859a",
-    "core/utils/opportunities/tenders/index.py": "7a6ded9b469eafc19cfd6d2b4718162544f79b94d8745cd2628c2219c4ea8461",
+    "core/utils/opportunities/tenders/index.py": "64ae4dcf37cd8daa2ee7a031f6541a467097be9f39fff108a870c68c2b24be58",
     "core/utils/opportunities/tenders/scrapers/musina.py": "3669d654f6a423afb58d2ecefa7f19af177e75f29cbb9179531c8f2a611953bb",
     "core/utils/opportunities/tenders/scrapers/thulamela.py": "d8cb8232ccc643bb7293889dbf4b9ff38653e64b60ded087995994447836733f",
     "core/utils/opportunities/tenders/scrapers/vhembe.py": "58f165e24fae0f84f021543a0c02db1f20e0820fc205c44052ae2c27685b6749",
