@@ -147,7 +147,42 @@ def update_json_meta(meta_path, stats, advanced_data):
     atomic_write_json(meta_path, meta_data)
 
 
-def parse_tender_card(content):
+# Descriptions that say nothing about the work (eTenders boilerplate).
+_BOILERPLATE = re.compile(
+    r"central supplier database|register on the|prospective suppliers|"
+    r"see (the )?(attached|documents?)|^n/?a$|^tbc$",
+    re.I,
+)
+_WORK_WORDS = re.compile(
+    r"\b(appointment|provision|supply|delivery|construction|upgrad|renovat|"
+    r"maintenance|repair|installation|procurement|rehabilitation|design|"
+    r"leasing|hire|service provider|panel of|refurbish|cleaning|security)",
+    re.I,
+)
+
+
+def _clean_line(text):
+    return re.sub(r"\s+", " ", text or "").strip(" .:-")
+
+
+def tender_about(description, title, content_text=""):
+    """One line saying what the tender is about, never just its number.
+
+    Order: the card's Tender Description unless it is boilerplate; else the
+    first line of the extracted documents (PDF text or OCR) that names the
+    work; else the title without the 'Tender Opportunity:' prefix.
+    """
+    desc = _clean_line(description)
+    if len(desc) >= 15 and not _BOILERPLATE.search(desc):
+        return desc[:300]
+    for line in (content_text or "").splitlines()[:400]:
+        line = _clean_line(line)
+        if 25 <= len(line) <= 300 and _WORK_WORDS.search(line) and not _BOILERPLATE.search(line):
+            return line
+    return _clean_line(re.sub(r"^Tender Opportunity:\s*", "", title or ""))
+
+
+def parse_tender_card(content, content_text=""):
     """Parses a tender markdown card into the legacy catalog dict shape.
 
     Mirrors the retired generate_registries.py parser field-for-field so
@@ -176,6 +211,10 @@ def parse_tender_card(content):
     if cat_match:
         category = cat_match.group(1).strip()
     data["category"] = category
+
+    desc_match = re.search(r"### Tender Description\n\s*(.+)", content)
+    data["description"] = desc_match.group(1).strip() if desc_match else ""
+    data["about"] = tender_about(data["description"], data["title"], content_text)
 
     return data
 
@@ -218,7 +257,15 @@ def update_json_tenders(tenders_path, tenders_dir):
         candidates += 1
         try:
             with open(file, "r", encoding="utf-8", errors="ignore") as f:
-                item = parse_tender_card(f.read())
+                card_text = f.read()
+            # Extracted document text (PDF or OCR), when enrichment made it.
+            content_file = file.with_name(f"{file.stem}_content.md")
+            content_text = (
+                content_file.read_text(encoding="utf-8", errors="ignore")
+                if content_file.exists()
+                else ""
+            )
+            item = parse_tender_card(card_text, content_text)
             item["slug"] = file.stem
             items.append(item)
         except Exception as e:
