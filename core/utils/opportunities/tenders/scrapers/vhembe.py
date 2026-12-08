@@ -44,6 +44,8 @@ from tender_resolver import resolve_card_path, resolve_write_path
 
 BUYER = "Vhembe District Municipality"
 AJAX = "https://vhembe.gov.za/wp-admin/admin-ajax.php"
+# Ray 2026-12-08: quotations live on their own page, same WP File Download layout.
+RFQ_URL = "https://vhembe.gov.za/request-for-quotation/"
 MONTHS = ("january february march april may june july august september "
           "october november december").split()
 
@@ -90,16 +92,18 @@ def run_sync(tender_dir, sources_dir, generate_md_fn):
     session = requests.Session()
     session.mount("https://", HTTPAdapter(max_retries=Retry(total=4, backoff_factor=2)))
     session.headers.update({"User-Agent": "Mozilla/5.0 RokctAI-Scraper/1.0"})
-    try:
-        page = session.get(page_url, timeout=60)
-        page.raise_for_status()
-    except Exception as e:
-        print(f"  [Error] Vhembe page fetch failed: {e}")
-        return
-
     today = date.today().isoformat()
     updates = 0
-    for cid, cname in recent_month_categories(page.text).items():
+    cats = []
+    for url, kind in ((page_url, "Request for Bid"), (RFQ_URL, "Request for Quotation")):
+        try:
+            page = session.get(url, timeout=60)
+            page.raise_for_status()
+        except Exception as e:
+            print(f"  [Error] Vhembe page fetch failed ({url}): {e}")
+            continue
+        cats += [(cid, cname, kind) for cid, cname in recent_month_categories(page.text).items()]
+    for cid, cname, kind in cats:
         try:
             files = session.get(
                 AJAX,
@@ -132,7 +136,7 @@ def run_sync(tender_dir, sources_dir, generate_md_fn):
                     "tender": {
                         "title": title,
                         "procuringEntity": {"name": BUYER},
-                        "procurementMethodDetails": "Request for Bid",
+                        "procurementMethodDetails": kind,
                         "province": "Limpopo",
                         "deliveryLocation": "Vhembe",
                         "category": "General Procurement",
