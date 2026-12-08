@@ -33,7 +33,7 @@ selects the backend script to execute.
 import hashlib, io, os, sys, subprocess, urllib.request, zipfile
 
 # Pinned by tools/gen_protocol_lock.py - do not edit these constants by hand.
-PROTOCOL_REF = "ff883a3ea688464730f90b961180279bcfb71d9b"
+PROTOCOL_REF = "c391d578c8135914f97540fecd1d5fdd60b0ccb3"
 BACKEND_PREFIX = "core/utils/opportunities/"
 GITHUB_ZIP_URL = (
     f"https://github.com/RokctAI/The-Rokct-Protocol/archive/{PROTOCOL_REF}.zip"
@@ -65,9 +65,11 @@ EXPECTED_SHA256 = {
     "core/utils/opportunities/tenders/enrichment/extract_requirements.py": "a41d83139d9538765c03bb34d901e8ce9f298e474387d2b1aa91df959610dab2",
     "core/utils/opportunities/tenders/enrichment/pdf_to_md.py": "d68457e136c7c40295c37424e976a15d9954a314777725c3edda99bc688314ae",
     "core/utils/opportunities/tenders/enrichment/test_extract_requirements.py": "0fee0a2843436b78f3dc87f31bf0de608ed3681414e1fedabf610700f92e859a",
-    "core/utils/opportunities/tenders/index.py": "5e7639c5afbb6b166c73cc02c61c8fcfd48bd432befb09d8f85297f8e82beec8",
+    "core/utils/opportunities/tenders/index.py": "7a6ded9b469eafc19cfd6d2b4718162544f79b94d8745cd2628c2219c4ea8461",
     "core/utils/opportunities/tenders/scrapers/musina.py": "ba386d2cee84ff74a4cd8c5f03e7231d522801647c5daf18d317afaa25cf9349",
-    "core/utils/opportunities/tenders/scrapers/thulamela.py": "e092e30e6cb311f0aab04584bca9e22c7ded1f7951c6213d7742bebf72f29018",
+    "core/utils/opportunities/tenders/scrapers/thulamela.py": "d8cb8232ccc643bb7293889dbf4b9ff38653e64b60ded087995994447836733f",
+    "core/utils/opportunities/tenders/scrapers/vhembe.py": "f8977b9316e972b64ec8d514b29385cef1145c254f380714b7e6e4755cc834d5",
+    "core/utils/opportunities/tenders/scrapers/collins_chabane.py": "abfef90226b12b001c97ceed29e64b8c507bc536e0136acbbf42fc51e65a1c87",
     "core/utils/opportunities/tenders/scrapers/test_musina_dates.py": "eda31f0003c8af38be552921bef613f6c42de140666642093e0cfe21328f090e",
     "core/utils/opportunities/tenders/utils/tender_resolver.py": "cc63d3ce227c33ada596441e937e9add05133c69e713a1ebeed9d66b321d1a26",
 }
