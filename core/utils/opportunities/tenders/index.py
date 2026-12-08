@@ -29,6 +29,7 @@ from datetime import datetime
 
 # Add internal paths to sys.path
 current_dir = Path(__file__).parent
+sys.path.append(str(current_dir / "utils"))
 sys.path.append(str(current_dir / "api"))
 sys.path.append(str(current_dir / "scrapers"))
 
