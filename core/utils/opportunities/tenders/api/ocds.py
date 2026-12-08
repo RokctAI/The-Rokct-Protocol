@@ -77,6 +77,12 @@ REFRESH_COUNT = int(os.environ.get("OCDS_REFRESH_COUNT", "6000"))
 # past IDs that were actually fetched, so a clamped run resumes next time.
 MAX_NEW_IDS = int(os.environ.get("OCDS_MAX_NEW_IDS", "25000"))
 
+# Wall-clock budget for one source's walk, seconds. The sync job has a
+# 300-minute limit; past this budget the walk stops and saves its state so the
+# job can still commit (it was cancelled at the limit on 2026-11-30 and
+# 2026-12-07 and lost everything). Override with OCDS_TIME_BUDGET_SECONDS.
+TIME_BUDGET_SECONDS = float(os.environ.get("OCDS_TIME_BUDGET_SECONDS", "7200"))
+
 # Polite delay between single-release requests, seconds.
 THROTTLE_SECONDS = float(os.environ.get("OCDS_THROTTLE_SECONDS", "0.05"))
 
@@ -304,7 +310,11 @@ def _sync_source(session, cfg, tender_dir, state_path, generate_md_fn):
     # Trailing window below the last synced max: recent releases gain
     # awards/amendments after first publication and must be re-fetched.
     refresh_lo = max(1, new_lo - REFRESH_COUNT)
-    id_ranges = (range(refresh_lo, new_lo), range(new_lo, new_hi + 1))
+    # New IDs first, so a run cut short by the time budget still advances.
+    id_ranges = (range(new_lo, new_hi + 1), range(refresh_lo, new_lo))
+    deadline = time.monotonic() + TIME_BUDGET_SECONDS
+    walked_new_hi = last_max
+    out_of_time = False
 
     updates = 0
     published = 0
@@ -312,6 +322,11 @@ def _sync_source(session, cfg, tender_dir, state_path, generate_md_fn):
     failures = 0
     for id_range in id_ranges:
         for num in id_range:
+            if time.monotonic() > deadline:
+                out_of_time = True
+                break
+            if num >= new_lo:
+                walked_new_hi = num
             if num in known_bad:
                 continue
             release = fetcher.fetch(num)
@@ -336,7 +351,12 @@ def _sync_source(session, cfg, tender_dir, state_path, generate_md_fn):
     # has only ~32 persistently-500 IDs in 166k) - recording those would
     # skip them forever, so they are left for the next run's overlapping
     # refresh window instead.
-    new_last_max = max(last_max, new_hi)
+    if out_of_time:
+        print(
+            f"  [{cfg['flag']}] Time budget of {TIME_BUDGET_SECONDS:.0f}s used; "
+            f"stopped at ID {walked_new_hi}, the rest resume next run."
+        )
+    new_last_max = max(last_max, walked_new_hi)
     if len(fetcher.failed_ids) <= 50:
         known_bad.update(n for n in fetcher.failed_ids if n <= new_last_max)
     elif fetcher.failed_ids:
