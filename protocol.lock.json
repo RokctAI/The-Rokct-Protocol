@@ -1,5 +1,5 @@
 {
-  "ref": "8cce79805e91db418692275ce25be0d0687f7329",
+  "ref": "234593152977010245b9503e2d813193b1366c3a",
   "generated_from": "tools/gen_protocol_lock.py",
   "files": {
     "core/templates/.markdownlint.json": "9fed09e4675bcddb2bdc584620d7f3724f165ac1e8871ffa7cd31eea494712f7",
@@ -29,11 +29,11 @@
     "core/utils/opportunities/grants/scrapers/f4c.py": "2bdc2f8ee7ec994b1a3d4b6ba183e73c09e9bdcdf3119af2bd7fc710bc1c1cc3",
     "core/utils/opportunities/maintenance/index.py": "baddb01cf8b729bc4688cb0a49f85114bd90f490cedb0d49f316eb86aac1b7f3",
     "core/utils/opportunities/registry_orchestrator/healers.py": "16f9221248092e40e8301d3cab3f918d1339ec3d07e587d5555461f68d11c301",
-    "core/utils/opportunities/registry_orchestrator/index.py": "ac04533ca314e6e50a65ac3b15dad668f07d0048d555a5dd99843de7a9df98c7",
+    "core/utils/opportunities/registry_orchestrator/index.py": "7b96a33a477fd597555e5a6fd1d0c278809ea2c4028c1b58554e84d5ff71043c",
     "core/utils/opportunities/registry_orchestrator/scanners.py": "a5c160be6b3367f845e9bd34d311cbf18b02119067ce7f2bfdec4bbf8c3d02c4",
     "core/utils/opportunities/registry_orchestrator/send_registry_emails.py": "30b7f7f24834c02ca65c5f9cfe1bdaf1e43340a5f278b8d3b932e11e0260463c",
     "core/utils/opportunities/registry_orchestrator/test_parse_card.py": "bf43e56feea88e2025c79e494ea5e9d3b6804a0ee28b17955e2e3715265a83c2",
-    "core/utils/opportunities/registry_orchestrator/updaters.py": "6a09af8e9c74e6c9a454e3fc7b341b92bc9d00fe533c65057d23676a9afdc62e",
+    "core/utils/opportunities/registry_orchestrator/updaters.py": "06d27c6f44139537c29b05073c4d217f86bf96a1eadb5bf407d5d6e7bab5f2a9",
     "core/utils/opportunities/response_kits/index.py": "962f7df2b43463bfda70564dc8a4c4d91a65821eb5a45e717f4863c3a6fd1d65",
     "core/utils/opportunities/tenders/api/etenders_site.py": "5a34b16c3a1c3a37e3e81d087aa610b76a534ff81334fe35a0a8a8483e97aebf",
     "core/utils/opportunities/tenders/enrichment/extract_requirements.py": "a41d83139d9538765c03bb34d901e8ce9f298e474387d2b1aa91df959610dab2",
@@ -62,8 +62,8 @@
     "core/utils/startup_os/safe_io.py": "b3afd716283abc9faa2783469a833a0beb8fb5587c0c7dad373c2492efa20368",
     "core/utils/startup_os/schemas.py": "2a9088ae02a07452b428d149dce035fb5c3ef15a9f4047974ddbd4d319de815b",
     "core/utils/startup_os/template_engine.py": "c665050a1149b7ebc6eb0ad91a2d33a955eaa0edcdba198427419447f958f14f",
-    "profiles/local/initiate.py": "1736b767f8638aeca6641cfbd22b91ed67851459953b1c87291b10205b61a6f2",
-    "profiles/web/initiate.py": "521a7268f3a918b7171e37af9368d0c59ac174ac8121635413e7fc70fc80c12d",
+    "profiles/local/initiate.py": "554eb9e2d09b6346930b44a797c49a883f344c8fb76cfecf17b843f40fc0b7d8",
+    "profiles/web/initiate.py": "338967b7a696c1451435eda271cce6e7b32f1ad07a3f9e0c019338aaf3cd6cb8",
     "workflows/maintenance.yml": "df37cf18061299ce6d413f3f9f5017882a7bd044e56e15bad24a13b03cff473d"
   }
 }

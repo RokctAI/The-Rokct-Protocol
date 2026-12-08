@@ -33,7 +33,7 @@ selects the backend script to execute.
 import hashlib, io, os, sys, subprocess, urllib.request, zipfile
 
 # Pinned by tools/gen_protocol_lock.py - do not edit these constants by hand.
-PROTOCOL_REF = "8cce79805e91db418692275ce25be0d0687f7329"
+PROTOCOL_REF = "234593152977010245b9503e2d813193b1366c3a"
 BACKEND_PREFIX = "core/utils/opportunities/"
 GITHUB_ZIP_URL = (
     f"https://github.com/RokctAI/The-Rokct-Protocol/archive/{PROTOCOL_REF}.zip"
@@ -55,11 +55,11 @@ EXPECTED_SHA256 = {
     "core/utils/opportunities/grants/scrapers/f4c.py": "2bdc2f8ee7ec994b1a3d4b6ba183e73c09e9bdcdf3119af2bd7fc710bc1c1cc3",
     "core/utils/opportunities/maintenance/index.py": "baddb01cf8b729bc4688cb0a49f85114bd90f490cedb0d49f316eb86aac1b7f3",
     "core/utils/opportunities/registry_orchestrator/healers.py": "16f9221248092e40e8301d3cab3f918d1339ec3d07e587d5555461f68d11c301",
-    "core/utils/opportunities/registry_orchestrator/index.py": "ac04533ca314e6e50a65ac3b15dad668f07d0048d555a5dd99843de7a9df98c7",
+    "core/utils/opportunities/registry_orchestrator/index.py": "7b96a33a477fd597555e5a6fd1d0c278809ea2c4028c1b58554e84d5ff71043c",
     "core/utils/opportunities/registry_orchestrator/scanners.py": "a5c160be6b3367f845e9bd34d311cbf18b02119067ce7f2bfdec4bbf8c3d02c4",
     "core/utils/opportunities/registry_orchestrator/send_registry_emails.py": "30b7f7f24834c02ca65c5f9cfe1bdaf1e43340a5f278b8d3b932e11e0260463c",
     "core/utils/opportunities/registry_orchestrator/test_parse_card.py": "bf43e56feea88e2025c79e494ea5e9d3b6804a0ee28b17955e2e3715265a83c2",
-    "core/utils/opportunities/registry_orchestrator/updaters.py": "6a09af8e9c74e6c9a454e3fc7b341b92bc9d00fe533c65057d23676a9afdc62e",
+    "core/utils/opportunities/registry_orchestrator/updaters.py": "06d27c6f44139537c29b05073c4d217f86bf96a1eadb5bf407d5d6e7bab5f2a9",
     "core/utils/opportunities/response_kits/index.py": "962f7df2b43463bfda70564dc8a4c4d91a65821eb5a45e717f4863c3a6fd1d65",
     "core/utils/opportunities/tenders/api/etenders_site.py": "5a34b16c3a1c3a37e3e81d087aa610b76a534ff81334fe35a0a8a8483e97aebf",
     "core/utils/opportunities/tenders/enrichment/extract_requirements.py": "a41d83139d9538765c03bb34d901e8ce9f298e474387d2b1aa91df959610dab2",
