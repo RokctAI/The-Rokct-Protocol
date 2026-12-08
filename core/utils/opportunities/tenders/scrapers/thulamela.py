@@ -95,6 +95,24 @@ def parse_adverts(html, page_url, today=None):
     return found
 
 
+SCM_FORMS_URL = "https://www.thulamela.gov.za/pages/scmforms.php"
+
+
+def parse_scm_forms(html, page_url=SCM_FORMS_URL):
+    """[(title, url)] of the forms on the SCM forms page (e.g. the tender
+    application form). Every Thulamela tender card links them (Ray 2026-12-08)."""
+    soup = BeautifulSoup(html, "lxml")
+    forms = []
+    for a in soup.find_all("a", href=True):
+        if not re.search(r"\.(pdf|docx?|xlsx?)$", a["href"], re.I):
+            continue
+        title = re.sub(r"\s+", " ", a.get_text(" ", strip=True)).strip(" .") or "SCM Form"
+        url = quote(urljoin(page_url, a["href"]), safe=":/?&=%")
+        if (title, url) not in forms:
+            forms.append((title, url))
+    return forms
+
+
 def run_sync(tender_dir, sources_dir, generate_md_fn):
     print("[Thulamela] Starting Scraper Sync...")
     source_file = sources_dir / "thulamelaZA.md"
@@ -119,6 +137,14 @@ def run_sync(tender_dir, sources_dir, generate_md_fn):
         print(f"  [Error] Thulamela page fetch failed: {e}")
         return
 
+    forms = []
+    try:
+        f_resp = session.get(SCM_FORMS_URL, timeout=30)
+        f_resp.raise_for_status()
+        forms = parse_scm_forms(f_resp.text)
+    except Exception as e:
+        print(f"  [Error] Thulamela SCM forms fetch failed: {e}")
+
     updates = 0
     for fid, item in parse_adverts(resp.text, page_url).items():
         try:
@@ -140,7 +166,7 @@ def run_sync(tender_dir, sources_dir, generate_md_fn):
                     "category": "General Procurement",
                     "description": item["title"],
                     "tenderPeriod": {"endDate": item["close"]},
-                    "documents": [{"title": t, "url": u} for t, u in item["docs"]],
+                    "documents": [{"title": t, "url": u} for t, u in item["docs"] + forms],
                 },
             }
             new_c = generate_md_fn(release, flag, source_ref, existing)
