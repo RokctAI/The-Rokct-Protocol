@@ -314,3 +314,60 @@ def save_todo(
     }
     atomic_write_json(todo_path, data)
     print(f"[Done] {filename} saved ({len(todo_list)} items).")
+
+
+_SKIP_CARDS = {"template.md", "readme.md", "registry_audit_log.md", "global_audit_log.md"}
+_BULLET = re.compile(r"^-\s+\*\*(.+?)\*\*:[ \t]*(.*)$")
+
+
+def parse_simple_card(text):
+    """Reads a grant or equity card: the `# ` title plus every
+    `- **Key**: value` bullet, keys snake_cased the way the published
+    grants.json / equity.json have always spelled them (e.g.
+    "Source / Verification" -> "source_/_verification"). An empty bullet
+    stays empty; it never swallows the next line."""
+    item = {}
+    for line in text.splitlines():
+        line = line.strip()
+        if line.startswith("# ") and "title" not in item:
+            item["title"] = line[2:].strip()
+            continue
+        m = _BULLET.match(line)
+        if m:
+            key = m.group(1).strip().lower().replace(" ", "_")
+            item.setdefault(key, m.group(2).strip())
+    item.pop("data_completeness", None)
+    item.setdefault("category", "General")
+    return item
+
+
+def update_json_registry(out_path, registry_dir, label):
+    """Regenerates published grants.json / equity.json from the card
+    corpus (Ray 2026-12-08: grants stopped updating because only
+    tenders.json was regenerated after the old generator was retired).
+    Same safety rules as update_json_tenders: skip archive/sources/
+    templates, sort by slug, never replace a good file with []."""
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    items, candidates = [], 0
+    for file in registry_dir.rglob("*.md"):
+        fname = file.name.lower()
+        if fname in _SKIP_CARDS or fname.startswith("registry_") or fname.endswith("_content.md"):
+            continue
+        parents = {p.name for p in file.parents}
+        if "sources" in parents or "archived" in parents or "archive" in parents:
+            continue
+        candidates += 1
+        try:
+            item = parse_simple_card(file.read_text(encoding="utf-8", errors="ignore"))
+            if not item.get("title"):
+                continue
+            item["slug"] = file.stem
+            items.append(item)
+        except Exception as e:
+            print(f"[Error] Failed to parse {label} card {file}: {e}")
+    if candidates > 0 and not items:
+        print(f"[Error] All {candidates} {label} cards failed to parse - keeping the previous file.")
+        return
+    items.sort(key=lambda item: item["slug"])
+    atomic_write_json(out_path, items)
+    print(f"[Done] {out_path.name} saved ({len(items)} items).")
