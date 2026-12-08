@@ -23,6 +23,7 @@
 
 import sys
 import re
+import shutil
 from pathlib import Path
 from datetime import datetime
 
@@ -170,6 +171,69 @@ def generate_md(release, flag, source_ref, existing_content=""):
 {ai_section}"""
 
 
+# --- CROSS-SOURCE DEDUPE ---
+# One tender, one card (Ray 2026-12-08). eTenders is the trusted source (buyer
+# profile and more), so when a scraped card (any source other than eTenders)
+# has the same buyer and tender number as an eTenders card, the scraped card
+# is removed. Numbers must match exactly after dropping case and punctuation,
+# so "RFQ25" never matches "25-2026/27".
+def _norm(value):
+    return re.sub(r"[^a-z0-9]", "", (value or "").lower())
+
+
+def _card_key(text):
+    """(is_etenders, buyer, tender number) for a card's text, or None."""
+    title = re.search(r"^# Tender Opportunity: (.+)$", text, re.M)
+    buyer = re.search(r"^- \*\*Institution\*\*: (.+)$", text, re.M)
+    source = re.search(r"^- \*\*Source Card\*\*: (.+)$", text, re.M)
+    if not (title and buyer and source):
+        return None
+    is_etenders = "etenders" in source.group(1).lower()
+    # eTenders titles are the bid number; scraped titles start with it.
+    number = title.group(1).strip()
+    if not is_etenders:
+        number = number.split()[0] if number.split() else ""
+    key = (_norm(buyer.group(1)), _norm(number))
+    if not all(key):
+        return None
+    return is_etenders, key
+
+
+def dedupe_cards(tender_dir):
+    """Remove scraped cards that duplicate an eTenders card. Returns count."""
+    tender_dir = Path(tender_dir)
+    cards = [
+        c
+        for c in tender_dir.glob("**/*.md")
+        if c.parent == tender_dir or c.stem == c.parent.name
+    ]
+    etenders_keys, scraped = set(), []
+    for card in cards:
+        try:
+            parsed = _card_key(card.read_text(encoding="utf-8"))
+        except OSError:
+            continue
+        if parsed is None:
+            continue
+        is_etenders, key = parsed
+        if is_etenders:
+            etenders_keys.add(key)
+        else:
+            scraped.append((card, key))
+    removed = 0
+    for card, key in scraped:
+        if key not in etenders_keys:
+            continue
+        target = card.parent if card.parent != tender_dir else card
+        print(f"  [Dedupe] {target.name} is on eTenders already; removed.")
+        if target.is_dir():
+            shutil.rmtree(target)
+        else:
+            target.unlink()
+        removed += 1
+    return removed
+
+
 if __name__ == "__main__":
     print(f"[{datetime.now().strftime('%H:%M:%S')}] --- Tender Engine (AI-Aware) ---")
 
@@ -188,5 +252,10 @@ if __name__ == "__main__":
         musina.run_sync(TENDER_DIR, SOURCES_DIR, generate_md)
     except Exception as e:
         print(f"  [Error] Musina sync crashed: {e}")
+
+    try:
+        dedupe_cards(TENDER_DIR)
+    except Exception as e:
+        print(f"  [Error] Dedupe crashed: {e}")
 
     print(f"[{datetime.now().strftime('%H:%M:%S')}] Sync Complete.")
