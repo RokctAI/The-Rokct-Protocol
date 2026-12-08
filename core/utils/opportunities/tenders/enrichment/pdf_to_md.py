@@ -37,6 +37,28 @@ from concurrent.futures import ThreadPoolExecutor, TimeoutError as FutureTimeout
 sys.path.append(str(Path(__file__).parent.parent / "utils"))
 from tender_resolver import resolve_card_path
 
+# Scanned PDFs (no text layer) are read by pulsar-ocr, our PaddleOCR service
+# (RokctAI/core pulsar/services/ocr; POST /ocr with image bytes -> {text}).
+# The sync job runs it beside the scripts. Unset PULSAR_OCR_URL = no OCR.
+OCR_URL = os.environ.get("PULSAR_OCR_URL", "").rstrip("/")
+OCR_MAX_PAGES = int(os.environ.get("OCR_MAX_PAGES", "40"))
+
+
+def ocr_pdf(pdf):
+    """Text of a scanned PDF via pulsar-ocr, first OCR_MAX_PAGES pages."""
+    import io
+
+    out = []
+    for page in pdf.pages[:OCR_MAX_PAGES]:
+        buf = io.BytesIO()
+        page.to_image(resolution=200).original.save(buf, format="PNG")
+        r = requests.post(f"{OCR_URL}/ocr", data=buf.getvalue(), timeout=120)
+        r.raise_for_status()
+        text = (r.json() or {}).get("text") or ""
+        if text.strip():
+            out.append(text)
+    return "\n\n".join(out)
+
 BASE_DIR = Path(__file__).resolve()
 while not (BASE_DIR / ".rokct").exists():
     if BASE_DIR.parent == BASE_DIR:
@@ -204,10 +226,15 @@ def process_tender(tender_id):
                     text = page.extract_text()
                     if text:
                         md_content += text + "\n\n"
+                if not md_content.strip() and OCR_URL:
+                    try:
+                        md_content = ocr_pdf(pdf)
+                    except Exception as e:
+                        log_failure(tender_id, f"OCR failed: {str(e)}")
 
             if not md_content.strip():
                 log_failure(
-                    tender_id, "PDF has no extractable text (likely scanned image)"
+                    tender_id, "PDF has no extractable text (scanned; OCR off or found nothing)"
                 )
                 return
 
