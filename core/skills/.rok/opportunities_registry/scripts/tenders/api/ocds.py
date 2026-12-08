@@ -33,7 +33,7 @@ selects the backend script to execute.
 import hashlib, io, os, sys, subprocess, urllib.request, zipfile
 
 # Pinned by tools/gen_protocol_lock.py - do not edit these constants by hand.
-PROTOCOL_REF = "e0b05dca6c9620eba856266c40ffdf8ee457b44b"
+PROTOCOL_REF = "793946a7671dc93469c234e6f810e3068de6d0b4"
 BACKEND_PREFIX = "core/utils/opportunities/"
 GITHUB_ZIP_URL = (
     f"https://github.com/RokctAI/The-Rokct-Protocol/archive/{PROTOCOL_REF}.zip"
@@ -60,12 +60,13 @@ EXPECTED_SHA256 = {
     "core/utils/opportunities/registry_orchestrator/send_registry_emails.py": "30b7f7f24834c02ca65c5f9cfe1bdaf1e43340a5f278b8d3b932e11e0260463c",
     "core/utils/opportunities/registry_orchestrator/updaters.py": "95aa769bf0eabff7f6d67126837107460457378534175ef135a7e92906ef185e",
     "core/utils/opportunities/response_kits/index.py": "962f7df2b43463bfda70564dc8a4c4d91a65821eb5a45e717f4863c3a6fd1d65",
-    "core/utils/opportunities/tenders/api/ocds.py": "e78ef9ff97bcd2255d9581e985138f16b1292154a364cc8df888001efb0b007f",
+    "core/utils/opportunities/tenders/api/ocds.py": "38b5c50c7dacc2a69e5ee84824a214aaeee70c36569299b3a55b104399deb972",
     "core/utils/opportunities/tenders/enrichment/extract_requirements.py": "a41d83139d9538765c03bb34d901e8ce9f298e474387d2b1aa91df959610dab2",
     "core/utils/opportunities/tenders/enrichment/pdf_to_md.py": "3579698ed9c7911fc191fcab29c3ef2855199fb962563ca409d2a5e9b061c735",
     "core/utils/opportunities/tenders/enrichment/test_extract_requirements.py": "0fee0a2843436b78f3dc87f31bf0de608ed3681414e1fedabf610700f92e859a",
-    "core/utils/opportunities/tenders/index.py": "c8fd2cc5e7de619faca823677ef6256db64d64e21124ead685558195fee15001",
+    "core/utils/opportunities/tenders/index.py": "54d884fd7a5957ea19c326853ebd08554004d51e656be0a1baba81bffdf2077a",
     "core/utils/opportunities/tenders/scrapers/musina.py": "ba386d2cee84ff74a4cd8c5f03e7231d522801647c5daf18d317afaa25cf9349",
+    "core/utils/opportunities/tenders/scrapers/thulamela.py": "e092e30e6cb311f0aab04584bca9e22c7ded1f7951c6213d7742bebf72f29018",
     "core/utils/opportunities/tenders/scrapers/test_musina_dates.py": "eda31f0003c8af38be552921bef613f6c42de140666642093e0cfe21328f090e",
     "core/utils/opportunities/tenders/utils/tender_resolver.py": "cc63d3ce227c33ada596441e937e9add05133c69e713a1ebeed9d66b321d1a26",
 }
