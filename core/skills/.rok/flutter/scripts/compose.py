@@ -28,7 +28,7 @@ FETCH_ATTEMPTS = 4
 FETCH_TIMEOUT_SECONDS = 30
 
 # Pinned by tools/gen_protocol_lock.py - do not edit these constants by hand.
-PROTOCOL_REF = "cbe243c0d81d774a0a39956e5b6599fb0d58b871"
+PROTOCOL_REF = "8cce79805e91db418692275ce25be0d0687f7329"
 COMPOSER_PATH = "core/utils/flutter/sdk_composer.py"
 INSTALLER_BASE_PATH = "core/utils/flutter/sdk_installer_base.py"
 GITHUB_RAW_BASE = (
