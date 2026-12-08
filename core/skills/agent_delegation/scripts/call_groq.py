@@ -23,7 +23,7 @@ SHA-256, then executes it.
 import os, sys, subprocess, tempfile, urllib.request
 
 # Pinned by tools/gen_protocol_lock.py - do not edit these constants by hand.
-PROTOCOL_REF = "b75ae1caea4f206a5b752a2828e3d65e1ede7619"
+PROTOCOL_REF = "ba938cb467f5fba25d1ded47a07c8344442cf5ad"
 DELEGATE_PATH = "core/utils/agent_delegation/delegate_to_agent.py"
 DELEGATE_SHA256 = "6878fadabf2fd95772459b82ab1989cb5e3f8db3a112d9040d17c52a9fd0242d"
 GITHUB_RAW_BASE = (
