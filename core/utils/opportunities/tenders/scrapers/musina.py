@@ -313,6 +313,148 @@ def fetch_deep_details(url, existing_pub):
         return val, est, None
 
 
+# Shared by Musina and Collins Chabane: one notice PDF often lists several
+# tenders in a table (Ray 2026-12-08, Musina "Tender notice 18 2026-2027").
+_COLS = {
+    "number": ("BID NUMBER", "NOTICE NO", "BID NO", "RFQ NO", "TENDER NO"),
+    "name": ("PROJECT NAME", "DESCRIPTION"),
+    "available": ("DOCUMENT AVAILABILITY",),
+    "price": ("PRICE",),
+    "briefing": ("BRIEFING", "COMPULSORY BRIEFING"),
+    "grading": ("GRADING",),
+    "closing": ("CLOSING DATE",),
+    "goal": ("SPECIFIC GOAL",),
+    "enquiries": ("BID ENQUIRIES", "CONTACT PERSON", "CONATACT PERSON", "ENQUIRIES"),
+}
+_CARRY = ("available", "price", "closing", "goal", "enquiries")
+
+
+def _cell(text):
+    return re.sub(r"\s+", " ", (text or "").replace("\n", " ")).strip()
+
+
+def split_advert(tables):
+    """Bids from pdfplumber tables: [{number, name, closing, ...}] or []."""
+    bids = []
+    idx, carry = {}, {}
+    for table in tables:
+        # A table without a header row is the same table running onto the
+        # next page: keep the previous header's columns.
+        header = bool(idx)
+        for n, row in enumerate(table):
+            cells = [_cell(c) for c in row]
+            upper = [c.upper() for c in cells]
+            if n == 0 or not header:
+                found = {}
+                for key, names in _COLS.items():
+                    for i, c in enumerate(upper):
+                        if any(c.startswith(nm) for nm in names):
+                            found.setdefault(key, i)
+                if "number" in found and "name" in found:
+                    idx, carry, header = found, {}, True
+                    continue
+                if not header:
+                    continue
+            bid = {k: cells[i] if i < len(cells) else "" for k, i in idx.items()}
+            if not bid.get("number") or not bid.get("name"):
+                continue
+            for k in _CARRY:
+                if bid.get(k):
+                    carry[k] = bid[k]
+                elif k in carry:
+                    bid[k] = carry[k]
+            bids.append(bid)
+    return bids
+
+
+
+def notice_bids(url, session=None):
+    """Bids listed in one tender notice PDF; [] when it has no table."""
+    try:
+        resp = (session or requests).get(url, timeout=60)
+        resp.raise_for_status()
+        with pdfplumber.open(io.BytesIO(resp.content)) as pdf:
+            tables = [t for page in pdf.pages for t in page.extract_tables()]
+    except Exception as e:
+        log_failure(f"Notice PDF failed for {url}: {e}")
+        return []
+    return split_advert(tables)
+
+
+def notice_links(html):
+    """Download URLs of tender notice packages on the advertised-tenders page."""
+    links = []
+    for u in re.findall(r'data-downloadurl="([^"]+)"', html):
+        u = u.replace("&#038;", "&").replace("&amp;", "&")
+        slug = u.split("/download/")[-1].split("/")[0].lower()
+        if "notice" in slug and "erratum" not in slug and u not in links:
+            links.append(u)
+    return links
+
+
+def bid_closing(text):
+    m = re.search(r"(\d{1,2})\s+([A-Za-z]+)\s+(\d{4})", text or "")
+    if not m:
+        return ""
+    norm = normalize_date(" ".join(m.groups()))
+    return norm if re.match(r"\d{4}-\d{2}-\d{2}$", norm or "") else ""
+
+
+def sync_notices(session, base_url, tender_dir, flag, source_ref, generate_md_fn):
+    try:
+        page = session.get(f"{base_url}advertised-tenders/", timeout=30)
+        page.raise_for_status()
+    except Exception as e:
+        log_failure(f"Advertised tenders page failed: {e}")
+        return 0
+    today = datetime.now().date().isoformat()
+    updates = 0
+    for url in notice_links(page.text):
+        for bid in notice_bids(url, session):
+            try:
+                closing = bid_closing(bid.get("closing", ""))
+                if not closing or closing < today:
+                    continue
+                number = re.sub(r"\s+", " ", bid["number"]).strip()
+                key = re.match(r"[\d/ -]+", number)
+                key = re.sub(r"[^0-9]+", "-", (key.group(0) if key else number)).strip("-")
+                fid = f"musina-tender{key}"
+                card_path = resolve_card_path(tender_dir, fid)
+                existing = card_path.read_text(encoding="utf-8") if card_path and card_path.exists() else ""
+                if "VERIFIED" in existing:
+                    continue
+                release = {
+                    "ocid": fid,
+                    "date": pub_date_from_url(url) or today,
+                    "tender": {
+                        "title": number,
+                        "procuringEntity": {"name": "Musina Local Municipality"},
+                        "procurementMethodDetails": "Request for Bid",
+                        "province": "Limpopo",
+                        "deliveryLocation": "Musina",
+                        "category": "General Procurement",
+                        "description": bid["name"],
+                        "tenderPeriod": {"endDate": closing},
+                        "contactPerson": {"name": bid.get("enquiries") or "N/A"},
+                        "documents": [{"title": "Tender Notice", "url": url}],
+                    },
+                }
+                new_c = generate_md_fn(release, flag, source_ref, existing)
+                if [l.strip() for l in existing.splitlines() if l.strip()] == [
+                    l.strip() for l in new_c.splitlines() if l.strip()
+                ]:
+                    continue
+                write_path = resolve_write_path(tender_dir, fid)
+                tmp = write_path.with_name(write_path.name + f".tmp{os.getpid()}")
+                with open(tmp, "w", encoding="utf-8", newline="\n") as fw:
+                    fw.write(new_c)
+                os.replace(tmp, write_path)
+                updates += 1
+            except Exception as e:
+                log_failure(f"Notice bid {bid.get('number')} failed: {e}")
+    return updates
+
+
 def run_sync(tender_dir, sources_dir, generate_md_fn):
     print("[Musina] Starting Scraper Sync...")
     source_file = sources_dir / "musinaZA.md"
@@ -498,6 +640,7 @@ def run_sync(tender_dir, sources_dir, generate_md_fn):
                 for entry in audit_entries:
                     log_f.write(f"{entry}\n")
 
+        updates += sync_notices(session, base_url, tender_dir, flag, source_ref, generate_md_fn)
         print(f"  [+] Musina: Updated {updates} items. Intelligence log updated.")
 
     except Exception as e:
