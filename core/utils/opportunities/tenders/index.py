@@ -34,6 +34,7 @@ sys.path.append(str(current_dir / "scrapers"))
 
 import ocds
 import musina
+import thulamela
 
 # Walk up to the real repo root instead of a fixed parent-count: this script
 # is invoked from more than one on-disk depth (the canonical
@@ -181,22 +182,35 @@ def _norm(value):
     return re.sub(r"[^a-z0-9]", "", (value or "").lower())
 
 
-def _card_key(text):
-    """(is_etenders, buyer, tender number) for a card's text, or None."""
+def _card_keys(text):
+    """(is_etenders, {match keys}) for a card's text, or None.
+
+    Keys are (buyer, "no:" + tender number) and (buyer, "desc:" + description).
+    The description key catches sites like Thulamela whose adverts carry no
+    bid number but the same wording as the eTenders listing.
+    """
     title = re.search(r"^# Tender Opportunity: (.+)$", text, re.M)
     buyer = re.search(r"^- \*\*Institution\*\*: (.+)$", text, re.M)
     source = re.search(r"^- \*\*Source Card\*\*: (.+)$", text, re.M)
+    desc = re.search(r"^### Tender Description\n(.+)$", text, re.M)
     if not (title and buyer and source):
         return None
     is_etenders = "etenders" in source.group(1).lower()
+    b = _norm(buyer.group(1))
+    if not b:
+        return None
+    keys = set()
     # eTenders titles are the bid number; scraped titles start with it.
     number = title.group(1).strip()
     if not is_etenders:
         number = number.split()[0] if number.split() else ""
-    key = (_norm(buyer.group(1)), _norm(number))
-    if not all(key):
-        return None
-    return is_etenders, key
+    n = _norm(number)
+    if n and re.search(r"\d", n):
+        keys.add((b, "no:" + n))
+    d = _norm(desc.group(1)) if desc else ""
+    if len(d) >= 20:
+        keys.add((b, "desc:" + d))
+    return is_etenders, keys
 
 
 def dedupe_cards(tender_dir):
@@ -210,19 +224,19 @@ def dedupe_cards(tender_dir):
     etenders_keys, scraped = set(), []
     for card in cards:
         try:
-            parsed = _card_key(card.read_text(encoding="utf-8"))
+            parsed = _card_keys(card.read_text(encoding="utf-8"))
         except OSError:
             continue
         if parsed is None:
             continue
-        is_etenders, key = parsed
+        is_etenders, keys = parsed
         if is_etenders:
-            etenders_keys.add(key)
+            etenders_keys |= keys
         else:
-            scraped.append((card, key))
+            scraped.append((card, keys))
     removed = 0
-    for card, key in scraped:
-        if key not in etenders_keys:
+    for card, keys in scraped:
+        if not keys & etenders_keys:
             continue
         target = card.parent if card.parent != tender_dir else card
         print(f"  [Dedupe] {target.name} is on eTenders already; removed.")
@@ -252,6 +266,12 @@ if __name__ == "__main__":
         musina.run_sync(TENDER_DIR, SOURCES_DIR, generate_md)
     except Exception as e:
         print(f"  [Error] Musina sync crashed: {e}")
+
+    # Run Scrapers (Thulamela)
+    try:
+        thulamela.run_sync(TENDER_DIR, SOURCES_DIR, generate_md)
+    except Exception as e:
+        print(f"  [Error] Thulamela sync crashed: {e}")
 
     try:
         dedupe_cards(TENDER_DIR)
