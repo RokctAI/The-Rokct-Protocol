@@ -65,7 +65,8 @@ def _date(text):
     m = DATE_RE.search(text or "")
     if m:
         return m.group(0)
-    norm = normalize_date((text or "").strip()) if text else ""
+    m = re.search(r"\d{1,2}[ -][A-Za-z]+[ -]\d{2,4}", text or "")
+    norm = normalize_date(m.group(0) if m else (text or "").strip()) if text else ""
     return norm if norm and DATE_RE.fullmatch(norm) else ""
 
 
@@ -96,6 +97,97 @@ def parse_rows(html, page_url, today=None):
     return out
 
 
+# One advert PDF usually lists several bids in a table (learned from the
+# closed 2025/2026 adverts, Ray 2026-12-08): NO | BID NUMBER | PROJECT NAME |
+# DOCUMENT AVAILABILITY | PRICE | BRIEFING | GRADING | CLOSING DATE |
+# SPECIFIC GOAL | BID ENQUIRIES. Vertically merged cells (closing date, price,
+# enquiries) are blank on later rows and carry down from the row above.
+# RFQ notices use NOTICE NO | DESCRIPTION | ... | CONTACT PERSON the same way.
+_COLS = {
+    "number": ("BID NUMBER", "NOTICE NO", "BID NO", "RFQ NO"),
+    "name": ("PROJECT NAME", "DESCRIPTION"),
+    "available": ("DOCUMENT AVAILABILITY",),
+    "price": ("PRICE",),
+    "briefing": ("BRIEFING", "COMPULSORY BRIEFING"),
+    "grading": ("GRADING",),
+    "closing": ("CLOSING DATE",),
+    "goal": ("SPECIFIC GOAL",),
+    "enquiries": ("BID ENQUIRIES", "CONTACT PERSON", "CONATACT PERSON", "ENQUIRIES"),
+}
+_CARRY = ("available", "price", "closing", "goal", "enquiries")
+
+
+def _cell(text):
+    return re.sub(r"\s+", " ", (text or "").replace("\n", " ")).strip()
+
+
+def split_advert(tables):
+    """Bids from pdfplumber tables: [{number, name, closing, ...}] or []."""
+    bids = []
+    for table in tables:
+        header, idx = None, {}
+        carry = {}
+        for row in table:
+            cells = [_cell(c) for c in row]
+            upper = [c.upper() for c in cells]
+            if header is None:
+                for key, names in _COLS.items():
+                    for i, c in enumerate(upper):
+                        if any(c.startswith(n) for n in names):
+                            idx.setdefault(key, i)
+                if "number" in idx and "name" in idx:
+                    header = cells
+                else:
+                    idx = {}
+                continue
+            bid = {k: cells[i] if i < len(cells) else "" for k, i in idx.items()}
+            if not bid.get("number") or not bid.get("name"):
+                continue
+            for k in _CARRY:
+                if bid.get(k):
+                    carry[k] = bid[k]
+                elif k in carry:
+                    bid[k] = carry[k]
+            bids.append(bid)
+    return bids
+
+
+def _advert_bids(session, url):
+    """Bids listed inside one advert PDF; [] when it has no text table."""
+    import io
+
+    import pdfplumber
+
+    try:
+        resp = session.get(url, timeout=60)
+        resp.raise_for_status()
+        with pdfplumber.open(io.BytesIO(resp.content)) as pdf:
+            tables = [t for page in pdf.pages for t in page.extract_tables()]
+    except Exception as e:
+        print(f"  [Error] Collins Chabane advert {url}: {e}")
+        return []
+    return split_advert(tables)
+
+
+def _write(tender_dir, release, flag, source_ref, generate_md_fn):
+    fid = release["ocid"]
+    card_path = resolve_card_path(tender_dir, fid)
+    existing = card_path.read_text(encoding="utf-8") if card_path and card_path.exists() else ""
+    if "VERIFIED" in existing:
+        return False
+    new_c = generate_md_fn(release, flag, source_ref, existing)
+    if [l.strip() for l in existing.splitlines() if l.strip()] == [
+        l.strip() for l in new_c.splitlines() if l.strip()
+    ]:
+        return False
+    write_path = resolve_write_path(tender_dir, fid)
+    tmp = write_path.with_name(write_path.name + f".tmp{os.getpid()}")
+    with open(tmp, "w", encoding="utf-8", newline="\n") as fw:
+        fw.write(new_c)
+    os.replace(tmp, write_path)
+    return True
+
+
 def run_sync(tender_dir, sources_dir, generate_md_fn):
     print("[Collins Chabane] Starting Scraper Sync...")
     source_file = sources_dir / "collinschabaneZA.md"
@@ -123,37 +215,39 @@ def run_sync(tender_dir, sources_dir, generate_md_fn):
             # Rows without a closing date are old notices, not open tenders.
             if not item["close"]:
                 continue
-            try:
-                fid = tender_id(item["title"])
-                card_path = resolve_card_path(tender_dir, fid)
-                existing = card_path.read_text(encoding="utf-8") if card_path and card_path.exists() else ""
-                if "VERIFIED" in existing:
-                    continue
-                release = {
-                    "ocid": fid,
-                    "date": item["pub"],
-                    "tender": {
-                        "title": item["title"],
-                        "procuringEntity": {"name": BUYER},
-                        "procurementMethodDetails": kind,
-                        "province": "Limpopo",
-                        "deliveryLocation": "Collins Chabane",
-                        "category": "General Procurement",
-                        "description": item["title"],
-                        "tenderPeriod": {"endDate": item["close"]},
-                        "documents": [{"title": "Advert", "url": item["url"]}],
-                    },
-                }
-                new_c = generate_md_fn(release, flag, source_ref, existing)
-                if [l.strip() for l in existing.splitlines() if l.strip()] != [
-                    l.strip() for l in new_c.splitlines() if l.strip()
-                ]:
-                    write_path = resolve_write_path(tender_dir, fid)
-                    tmp = write_path.with_name(write_path.name + f".tmp{os.getpid()}")
-                    with open(tmp, "w", encoding="utf-8", newline="\n") as fw:
-                        fw.write(new_c)
-                    os.replace(tmp, write_path)
-                    updates += 1
-            except Exception as e:
-                print(f"  [Error] Collins Chabane {item['title']}: {e}")
+            bids = _advert_bids(session, item["url"]) or [
+                {"number": "", "name": item["title"], "closing": item["close"]}
+            ]
+            for bid in bids:
+                try:
+                    closing = _date(bid.get("closing", "")) or item["close"]
+                    if closing < date.today().isoformat():
+                        continue
+                    briefing = bid.get("briefing", "")
+                    release = {
+                        "ocid": tender_id(bid["number"] or bid["name"]),
+                        "date": item["pub"],
+                        "tender": {
+                            "title": bid["number"] or bid["name"],
+                            "procuringEntity": {"name": BUYER},
+                            "procurementMethodDetails": kind,
+                            "province": "Limpopo",
+                            "deliveryLocation": "Collins Chabane",
+                            "category": "General Procurement",
+                            "description": bid["name"]
+                            + (f" (CIDB {bid['grading']})" if bid.get("grading") else ""),
+                            "tenderPeriod": {"endDate": closing},
+                            "briefingSession": {
+                                "isSession": bool(briefing),
+                                "compulsory": "COMPULS" in briefing.upper(),
+                                "venue": briefing or "N/A",
+                            },
+                            "contactPerson": {"name": bid.get("enquiries") or "N/A"},
+                            "documents": [{"title": "Advert", "url": item["url"]}],
+                        },
+                    }
+                    if _write(tender_dir, release, flag, source_ref, generate_md_fn):
+                        updates += 1
+                except Exception as e:
+                    print(f"  [Error] Collins Chabane {bid.get('number') or bid.get('name')}: {e}")
     print(f"  [+] Collins Chabane: Updated {updates} items.")
