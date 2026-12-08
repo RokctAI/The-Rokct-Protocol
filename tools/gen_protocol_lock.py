@@ -106,6 +106,8 @@ OPPORTUNITIES_FILES = (
     "tenders/index.py",
     "tenders/scrapers/musina.py",
     "tenders/scrapers/thulamela.py",
+    "tenders/scrapers/thulamela_idp.py",
+    "tenders/scrapers/test_thulamela_idp.py",
     "tenders/scrapers/vhembe.py",
     "tenders/scrapers/collins_chabane.py",
     "tenders/scrapers/test_musina_dates.py",
@@ -242,7 +244,7 @@ CONSUMERS.update(
     }
 )
 
-# The 22 opportunities_registry wrappers: byte-identical copies of one file,
+# The 23 opportunities_registry wrappers: byte-identical copies of one file,
 # each mirroring a backend script's path and carrying the full EXPECTED_SHA256
 # dict for the archive extraction it verifies.
 _OPP_TARGETS = tuple(f"{_OPPORTUNITIES}/{p}" for p in OPPORTUNITIES_FILES)
@@ -251,6 +253,7 @@ for _p in OPPORTUNITIES_FILES:
         "equity/test_funder_filtering.py",
         "registry_orchestrator/test_parse_card.py",
         "tenders/scrapers/test_musina_dates.py",
+        "tenders/scrapers/test_thulamela_idp.py",
         "tenders/enrichment/test_extract_requirements.py",
     ):
         continue  # extracted and pinned with the rest, but have no wrapper

@@ -37,6 +37,7 @@ import musina
 import thulamela
 import vhembe
 import collins_chabane
+import thulamela_idp
 
 # Walk up to the real repo root instead of a fixed parent-count: this script
 # is invoked from more than one on-disk depth (the canonical
@@ -303,6 +304,14 @@ if __name__ == "__main__":
             scraper.run_sync(TENDER_DIR, SOURCES_DIR, generate_md)
         except Exception as e:
             print(f"  [Error] {scraper.__name__} sync crashed: {e}")
+
+    # Planned projects from Thulamela's IDP capital budget (pilot), matched
+    # to open Thulamela tenders for an estimated value. Runs after the
+    # scrapers so today's cards are matched.
+    try:
+        thulamela_idp.run_sync(TENDER_DIR)
+    except Exception as e:
+        print(f"  [Error] Thulamela IDP sync crashed: {e}")
 
     try:
         dedupe_cards(TENDER_DIR)
