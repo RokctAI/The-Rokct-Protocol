@@ -106,6 +106,8 @@ OPPORTUNITIES_FILES = (
     "tenders/index.py",
     "tenders/scrapers/musina.py",
     "tenders/scrapers/thulamela.py",
+    "tenders/scrapers/vhembe.py",
+    "tenders/scrapers/collins_chabane.py",
     "tenders/scrapers/test_musina_dates.py",
     "tenders/utils/tender_resolver.py",
 )

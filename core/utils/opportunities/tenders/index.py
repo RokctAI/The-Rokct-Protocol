@@ -35,6 +35,8 @@ sys.path.append(str(current_dir / "scrapers"))
 import etenders_site
 import musina
 import thulamela
+import vhembe
+import collins_chabane
 
 # Walk up to the real repo root instead of a fixed parent-count: this script
 # is invoked from more than one on-disk depth (the canonical
@@ -294,6 +296,13 @@ if __name__ == "__main__":
         thulamela.run_sync(TENDER_DIR, SOURCES_DIR, generate_md)
     except Exception as e:
         print(f"  [Error] Thulamela sync crashed: {e}")
+
+    # Run Scrapers (Vhembe, Collins Chabane)
+    for scraper in (vhembe, collins_chabane):
+        try:
+            scraper.run_sync(TENDER_DIR, SOURCES_DIR, generate_md)
+        except Exception as e:
+            print(f"  [Error] {scraper.__name__} sync crashed: {e}")
 
     try:
         dedupe_cards(TENDER_DIR)
