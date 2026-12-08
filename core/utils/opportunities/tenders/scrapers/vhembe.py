@@ -54,8 +54,9 @@ def recent_month_categories(html, today=None):
     keep = {(today.year, today.month)}
     keep.add((today.year - 1, 12) if today.month == 1 else (today.year, today.month - 1))
     cats = {}
-    for cid, raw in re.findall(r'data-idcat="(\d+)">([^<]*)<', html):
-        name = re.sub(r"\s+", " ", unescape(raw)).strip()
+    for m_cat in re.finditer(r'data-idcat="(\d+)"[^>]*>(.*?)<a class="catlink"', html, re.S):
+        cid = m_cat.group(1)
+        name = re.sub(r"\s+", " ", unescape(re.sub(r"<[^>]+>", " ", m_cat.group(2)))).strip()
         m = re.fullmatch(r"([A-Za-z]+)\s+(\d{4})", name)
         if m and m.group(1).lower() in MONTHS:
             if (int(m.group(2)), MONTHS.index(m.group(1).lower()) + 1) in keep:
