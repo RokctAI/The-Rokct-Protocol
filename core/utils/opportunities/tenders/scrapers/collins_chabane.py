@@ -44,7 +44,14 @@ from tender_resolver import resolve_card_path, resolve_write_path
 
 BUYER = "Collins Chabane Local Municipality"
 BASE = "https://www.collinschabane.gov.za/"
-PAGES = (("advertised_tenders.php", "Request for Bid"), ("rfq.php", "Request for Quotation"))
+# Ray 2026-12-08: multi-year tenders and 7-day notices are tender sections too.
+PAGES = (
+    ("advertised_tenders.php", "Request for Bid"),
+    ("multi_year_tenders.php", "Request for Bid (Multi-Year)"),
+    ("sevendays_notices.php", "7-Day Notice"),
+    ("rfq.php", "Request for Quotation"),
+)
+NOTICE_WORDS = ("ERRATUM", "EXTENSION OF VALIDIT", "ADDENDUM", "CANCELLATION", "WITHDRAWAL")
 DATE_RE = re.compile(r"\d{4}-\d{2}-\d{2}")
 
 
@@ -81,6 +88,8 @@ def parse_rows(html, page_url, today=None):
             pub = _date(texts[1]) if len(texts) > 2 else ""
             close = _date(texts[2]) if len(texts) > 3 else ""
             if not title or (close and close < today):
+                continue
+            if any(w in title.upper() for w in NOTICE_WORDS):
                 continue
             url = quote(urljoin(page_url, link["href"]), safe=":/?&=%")
             out.append({"title": title, "pub": pub, "close": close, "url": url})
