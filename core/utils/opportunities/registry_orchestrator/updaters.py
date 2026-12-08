@@ -177,7 +177,11 @@ def tender_about(description, title, content_text=""):
         return desc[:300]
     for line in (content_text or "").splitlines()[:400]:
         line = _clean_line(line)
-        if 25 <= len(line) <= 300 and _WORK_WORDS.search(line) and not _BOILERPLATE.search(line):
+        if (
+            25 <= len(line) <= 300
+            and _WORK_WORDS.search(line)
+            and not _BOILERPLATE.search(line)
+        ):
             return line
     return _clean_line(re.sub(r"^Tender Opportunity:\s*", "", title or ""))
 
@@ -213,10 +217,14 @@ def parse_tender_card(content, content_text=""):
     data["category"] = category
 
     # Every tender document as {title, url} (Ray 2026-12-08: all of them).
-    docs_block = re.search(r"- \*\*Tender Documents\*\*:[^\n]*\n((?:[ \t]+- .*\n?)*)", content)
+    docs_block = re.search(
+        r"- \*\*Tender Documents\*\*:[^\n]*\n((?:[ \t]+- .*\n?)*)", content
+    )
     data["documents"] = [
         {"title": t, "url": u}
-        for t, u in re.findall(r"- \[([^\]]*)\]\(([^)\s]+)\)", docs_block.group(1) if docs_block else "")
+        for t, u in re.findall(
+            r"- \[([^\]]*)\]\(([^)\s]+)\)", docs_block.group(1) if docs_block else ""
+        )
     ]
     cond_match = re.search(r"^## Conditions\n(.+)$", content, re.M)
     data["conditions"] = cond_match.group(1).strip() if cond_match else ""

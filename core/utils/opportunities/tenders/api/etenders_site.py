@@ -76,7 +76,11 @@ def _config(sources_dir):
     f = re.search(r"Flag\*\*:\s*([A-Z]{2})", text)
     if not (u and f):
         return None
-    return {"url": u.group(1).strip(), "flag": f.group(1).strip(), "ref": f"sources/{card.name}"}
+    return {
+        "url": u.group(1).strip(),
+        "flag": f.group(1).strip(),
+        "ref": f"sources/{card.name}",
+    }
 
 
 def fetch_open(session, url):
@@ -101,7 +105,9 @@ def fetch_open(session, url):
 
 
 def _clean(text):
-    text = re.sub(r"\s+", " ", (text or "").replace("\r", " ").replace("\n", " ")).strip()
+    text = re.sub(
+        r"\s+", " ", (text or "").replace("\r", " ").replace("\n", " ")
+    ).strip()
     return "" if text.upper() in ("N/A", "NA", "NONE") else text
 
 
@@ -112,7 +118,9 @@ def _documents(row):
             continue
         name = d.get("fileName") or "Document"
         blob = f"{d['supportDocumentID']}{d.get('extension') or ''}"
-        docs.append({"title": name, "url": DOWNLOAD_URL.format(blob=blob, name=quote(name))})
+        docs.append(
+            {"title": name, "url": DOWNLOAD_URL.format(blob=blob, name=quote(name))}
+        )
     return docs
 
 
@@ -122,7 +130,9 @@ def to_release(row):
     venue = _clean(row.get("briefingVenue"))
     teams = TEAMS_RE.search(row.get("briefingVenue") or "")
     place = ", ".join(
-        p for p in (_clean(row.get(k)) for k in ("streetname", "surburb", "town", "code")) if p
+        p
+        for p in (_clean(row.get(k)) for k in ("streetname", "surburb", "town", "code"))
+        if p
     )
     return {
         "ocid": f"{OCID_PREFIX}-{num}",
@@ -130,7 +140,10 @@ def to_release(row):
         "tender": {
             "title": _clean(row.get("tender_No")) or f"{OCID_PREFIX}-{num}",
             "description": _clean(row.get("description")) or "No description provided.",
-            "procuringEntity": {"name": _clean(row.get("department") or row.get("organ_of_State")) or "Unknown"},
+            "procuringEntity": {
+                "name": _clean(row.get("department") or row.get("organ_of_State"))
+                or "Unknown"
+            },
             "procurementMethodDetails": _clean(row.get("type")) or "Tender",
             "province": _clean(row.get("province")) or "National",
             "deliveryLocation": place or "See Documents",

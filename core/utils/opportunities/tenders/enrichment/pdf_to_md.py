@@ -59,6 +59,7 @@ def ocr_pdf(pdf):
             out.append(text)
     return "\n\n".join(out)
 
+
 BASE_DIR = Path(__file__).resolve()
 while not (BASE_DIR / ".rokct").exists():
     if BASE_DIR.parent == BASE_DIR:
@@ -234,7 +235,8 @@ def process_tender(tender_id):
 
             if not md_content.strip():
                 log_failure(
-                    tender_id, "PDF has no extractable text (scanned; OCR off or found nothing)"
+                    tender_id,
+                    "PDF has no extractable text (scanned; OCR off or found nothing)",
                 )
                 return
 

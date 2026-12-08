@@ -43,7 +43,13 @@ from urllib3.util.retry import Retry
 from tender_resolver import resolve_card_path, resolve_write_path
 
 BUYER = "Thulamela Local Municipality"
-NOTICE_WORDS = ("EXTENSION OF VALIDIT", "ERRATUM", "ADDENDUM", "CANCELLATION", "WITHDRAWAL")
+NOTICE_WORDS = (
+    "EXTENSION OF VALIDIT",
+    "ERRATUM",
+    "ADDENDUM",
+    "CANCELLATION",
+    "WITHDRAWAL",
+)
 DATE_RE = re.compile(r"\d{4}-\d{2}-\d{2}")
 
 
@@ -85,11 +91,19 @@ def parse_adverts(html, page_url, today=None):
             continue
         url = quote(urljoin(page_url, link["href"]), safe=":/?&=%")
         fid = tender_id(title)
-        item = found.setdefault(fid, {"title": title, "pub": pub, "close": close, "docs": []})
-        if DATE_RE.fullmatch(pub) and (not DATE_RE.fullmatch(item["pub"]) or pub > item["pub"]):
+        item = found.setdefault(
+            fid, {"title": title, "pub": pub, "close": close, "docs": []}
+        )
+        if DATE_RE.fullmatch(pub) and (
+            not DATE_RE.fullmatch(item["pub"]) or pub > item["pub"]
+        ):
             item["pub"] = pub
         item["close"] = max(item["close"], close)
-        doc_title = "Full Tender Document" if "FULL TENDER DOCUMENT" in raw.upper() else "Advert"
+        doc_title = (
+            "Full Tender Document"
+            if "FULL TENDER DOCUMENT" in raw.upper()
+            else "Advert"
+        )
         if (doc_title, url) not in item["docs"]:
             item["docs"].append((doc_title, url))
     return found
