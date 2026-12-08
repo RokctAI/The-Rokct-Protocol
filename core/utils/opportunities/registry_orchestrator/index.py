@@ -29,6 +29,7 @@ from updaters import (
     update_audit_log,
     update_json_meta,
     update_json_tenders,
+    update_json_registry,
     save_todo,
 )
 
@@ -53,6 +54,8 @@ README_PATH = BASE_DIR / "README.md"
 AUDIT_LOG_PATH = BASE_DIR / "03_tenders" / "registry_audit_log.md"
 META_PATH = BASE_DIR / "published" / "api" / "meta.json"
 TENDERS_PATH = BASE_DIR / "published" / "api" / "tenders.json"
+GRANTS_PATH = BASE_DIR / "published" / "api" / "grants.json"
+EQUITY_PATH = BASE_DIR / "published" / "api" / "equity.json"
 
 
 def run_orchestration():
@@ -104,6 +107,8 @@ def run_orchestration():
             "tenders.json",
             lambda: update_json_tenders(TENDERS_PATH, REGISTRIES["Tenders"]),
         ),
+        ("grants.json", lambda: update_json_registry(GRANTS_PATH, REGISTRIES["Grants"], "grant")),
+        ("equity.json", lambda: update_json_registry(EQUITY_PATH, REGISTRIES["Equity"], "equity")),
     ):
         try:
             update()
