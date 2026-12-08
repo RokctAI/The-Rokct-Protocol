@@ -53,6 +53,24 @@ PAGES = (
 )
 NOTICE_WORDS = ("ERRATUM", "EXTENSION OF VALIDIT", "ADDENDUM", "CANCELLATION", "WITHDRAWAL")
 DATE_RE = re.compile(r"\d{4}-\d{2}-\d{2}")
+# Ray 2026-12-08: the MBD bid forms (in the archived years) go on every card.
+MBD_FORMS_URL = BASE + "mbd_forms.php"
+
+
+def parse_mbd_forms(html, page_url=MBD_FORMS_URL):
+    """[(title, url)] of the MBD forms, from every year's table."""
+    soup = BeautifulSoup(html, "lxml")
+    forms = []
+    for tr in soup.find_all("tr"):
+        a = tr.find("a", href=re.compile(r"\.(pdf|docx?|xlsx?)$", re.I))
+        td = tr.find("td")
+        if not a or not td:
+            continue
+        title = re.sub(r"\s+", " ", td.get_text(" ", strip=True)).strip(" .") or "MBD Form"
+        url = quote(urljoin(page_url, a["href"]), safe=":/?&=%")
+        if url not in [u for _, u in forms]:
+            forms.append((title, url))
+    return forms
 
 
 def tender_id(title):
@@ -202,6 +220,14 @@ def run_sync(tender_dir, sources_dir, generate_md_fn):
     session = requests.Session()
     session.mount("https://", HTTPAdapter(max_retries=Retry(total=4, backoff_factor=2)))
     session.headers.update({"User-Agent": "Mozilla/5.0 RokctAI-Scraper/1.0"})
+    forms = []
+    try:
+        f_resp = session.get(MBD_FORMS_URL, timeout=60)
+        f_resp.raise_for_status()
+        forms = parse_mbd_forms(f_resp.text)
+    except Exception as e:
+        print(f"  [Error] Collins Chabane MBD forms fetch failed: {e}")
+
     updates = 0
     for page, kind in PAGES:
         url = BASE + page
@@ -243,7 +269,8 @@ def run_sync(tender_dir, sources_dir, generate_md_fn):
                                 "venue": briefing or "N/A",
                             },
                             "contactPerson": {"name": bid.get("enquiries") or "N/A"},
-                            "documents": [{"title": "Advert", "url": item["url"]}],
+                            "documents": [{"title": "Advert", "url": item["url"]}]
+                            + [{"title": t, "url": u} for t, u in forms],
                         },
                     }
                     if _write(tender_dir, release, flag, source_ref, generate_md_fn):
