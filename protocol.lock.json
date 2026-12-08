@@ -1,5 +1,5 @@
 {
-  "ref": "e0b05dca6c9620eba856266c40ffdf8ee457b44b",
+  "ref": "793946a7671dc93469c234e6f810e3068de6d0b4",
   "generated_from": "tools/gen_protocol_lock.py",
   "files": {
     "core/templates/.markdownlint.json": "9fed09e4675bcddb2bdc584620d7f3724f165ac1e8871ffa7cd31eea494712f7",
@@ -15,7 +15,7 @@
     "core/utils/agent_delegation/reporter.py": "53bf800992b6e416bc1b86d39fbf76d2bf4901fbac098791e3e5bad58b07e597",
     "core/utils/agent_delegation/update_structure.py": "bc736f306f6067ca19887d15c4df54d6b67581db835684a2f92a040c5c1f95c0",
     "core/utils/flutter/sdk_composer.py": "cfc6ff5ba1aa596fb83839adcf1939e0fa2704e61a8415859c3487d0cf446c0c",
-    "core/utils/flutter/sdk_installer_base.py": "4822ac53a67e4b0264b6902135f270dad9e67c7dd0105412d7903d64cce367b6",
+    "core/utils/flutter/sdk_installer_base.py": "01e100fe6dbc3bf0889f211fe4d7a758ec221957667bb307529ecc47e77f3fee",
     "core/utils/frappe/compose_backend.py": "f0f637b30789965f08608c45d84471c5597df7a50f4c2e13b30ded3d20af43e4",
     "core/utils/opportunities/check_links.py": "03e462c93b4c4b0072a1519f9262a87e775d8f033244ed43d97f5a77718e2e12",
     "core/utils/opportunities/ci/check_links.py": "03e462c93b4c4b0072a1519f9262a87e775d8f033244ed43d97f5a77718e2e12",
@@ -34,13 +34,14 @@
     "core/utils/opportunities/registry_orchestrator/send_registry_emails.py": "30b7f7f24834c02ca65c5f9cfe1bdaf1e43340a5f278b8d3b932e11e0260463c",
     "core/utils/opportunities/registry_orchestrator/updaters.py": "95aa769bf0eabff7f6d67126837107460457378534175ef135a7e92906ef185e",
     "core/utils/opportunities/response_kits/index.py": "962f7df2b43463bfda70564dc8a4c4d91a65821eb5a45e717f4863c3a6fd1d65",
-    "core/utils/opportunities/tenders/api/ocds.py": "e78ef9ff97bcd2255d9581e985138f16b1292154a364cc8df888001efb0b007f",
+    "core/utils/opportunities/tenders/api/ocds.py": "38b5c50c7dacc2a69e5ee84824a214aaeee70c36569299b3a55b104399deb972",
     "core/utils/opportunities/tenders/enrichment/extract_requirements.py": "a41d83139d9538765c03bb34d901e8ce9f298e474387d2b1aa91df959610dab2",
     "core/utils/opportunities/tenders/enrichment/pdf_to_md.py": "3579698ed9c7911fc191fcab29c3ef2855199fb962563ca409d2a5e9b061c735",
     "core/utils/opportunities/tenders/enrichment/test_extract_requirements.py": "0fee0a2843436b78f3dc87f31bf0de608ed3681414e1fedabf610700f92e859a",
-    "core/utils/opportunities/tenders/index.py": "c8fd2cc5e7de619faca823677ef6256db64d64e21124ead685558195fee15001",
+    "core/utils/opportunities/tenders/index.py": "54d884fd7a5957ea19c326853ebd08554004d51e656be0a1baba81bffdf2077a",
     "core/utils/opportunities/tenders/scrapers/musina.py": "ba386d2cee84ff74a4cd8c5f03e7231d522801647c5daf18d317afaa25cf9349",
     "core/utils/opportunities/tenders/scrapers/test_musina_dates.py": "eda31f0003c8af38be552921bef613f6c42de140666642093e0cfe21328f090e",
+    "core/utils/opportunities/tenders/scrapers/thulamela.py": "e092e30e6cb311f0aab04584bca9e22c7ded1f7951c6213d7742bebf72f29018",
     "core/utils/opportunities/tenders/utils/tender_resolver.py": "cc63d3ce227c33ada596441e937e9add05133c69e713a1ebeed9d66b321d1a26",
     "core/utils/startup_os/__init__.py": "d43db69d7accd71a58aedaf92ef1613cc8bd66404fd4becbf92a7884f3eb36ad",
     "core/utils/startup_os/agent_bridge.py": "0e36549068e0361ef62f1bd71ba50dd74666553cf514ce453d5d1101aac5f070",
@@ -58,8 +59,8 @@
     "core/utils/startup_os/safe_io.py": "b3afd716283abc9faa2783469a833a0beb8fb5587c0c7dad373c2492efa20368",
     "core/utils/startup_os/schemas.py": "2a9088ae02a07452b428d149dce035fb5c3ef15a9f4047974ddbd4d319de815b",
     "core/utils/startup_os/template_engine.py": "c665050a1149b7ebc6eb0ad91a2d33a955eaa0edcdba198427419447f958f14f",
-    "profiles/local/initiate.py": "0a33bc6de88db091f57402b9404b6d39d7090b49ab3e67b8254ac3d46ecff209",
-    "profiles/web/initiate.py": "4b3a4a99f0d2586b452ddfcbe2d87885bba8bb428fcd5cba098f86f84f1ebc2a",
+    "profiles/local/initiate.py": "4d9c4aa9f4fb23069af4d80378893c7bb184ba8a3c18aee754c2f83296dd2666",
+    "profiles/web/initiate.py": "854f2358f440f907c5bbd8a1ac3aa7d2a126f69c0fb0129a46af346569c67cc3",
     "workflows/maintenance.yml": "df37cf18061299ce6d413f3f9f5017882a7bd044e56e15bad24a13b03cff473d"
   }
 }
