@@ -178,7 +178,11 @@ def tender_about(description, title, content_text=""):
         return desc[:300]
     for line in (content_text or "").splitlines()[:400]:
         line = _clean_line(line)
-        if 25 <= len(line) <= 300 and _WORK_WORDS.search(line) and not _BOILERPLATE.search(line):
+        if (
+            25 <= len(line) <= 300
+            and _WORK_WORDS.search(line)
+            and not _BOILERPLATE.search(line)
+        ):
             return line
     return _clean_line(re.sub(r"^Tender Opportunity:\s*", "", title or ""))
 
@@ -214,10 +218,14 @@ def parse_tender_card(content, content_text=""):
     data["category"] = category
 
     # Every tender document as {title, url} (Ray 2026-12-08: all of them).
-    docs_block = re.search(r"- \*\*Tender Documents\*\*:[^\n]*\n((?:[ \t]+- .*\n?)*)", content)
+    docs_block = re.search(
+        r"- \*\*Tender Documents\*\*:[^\n]*\n((?:[ \t]+- .*\n?)*)", content
+    )
     data["documents"] = [
         {"title": t, "url": u}
-        for t, u in re.findall(r"- \[([^\]]*)\]\(([^)\s]+)\)", docs_block.group(1) if docs_block else "")
+        for t, u in re.findall(
+            r"- \[([^\]]*)\]\(([^)\s]+)\)", docs_block.group(1) if docs_block else ""
+        )
     ]
     cond_match = re.search(r"^## Conditions\n(.+)$", content, re.M)
     data["conditions"] = cond_match.group(1).strip() if cond_match else ""
@@ -317,7 +325,12 @@ def save_todo(
     print(f"[Done] {filename} saved ({len(todo_list)} items).")
 
 
-_SKIP_CARDS = {"template.md", "readme.md", "registry_audit_log.md", "global_audit_log.md"}
+_SKIP_CARDS = {
+    "template.md",
+    "readme.md",
+    "registry_audit_log.md",
+    "global_audit_log.md",
+}
 _BULLET = re.compile(r"^-\s+\*\*(.+?)\*\*:[ \t]*(.*)$")
 
 
@@ -364,7 +377,11 @@ def update_json_registry(out_path, registry_dir, label):
     items, candidates = [], 0
     for file in registry_dir.rglob("*.md"):
         fname = file.name.lower()
-        if fname in _SKIP_CARDS or fname.startswith("registry_") or fname.endswith("_content.md"):
+        if (
+            fname in _SKIP_CARDS
+            or fname.startswith("registry_")
+            or fname.endswith("_content.md")
+        ):
             continue
         parents = {p.name for p in file.parents}
         if "sources" in parents or "archived" in parents or "archive" in parents:
@@ -379,7 +396,9 @@ def update_json_registry(out_path, registry_dir, label):
         except Exception as e:
             print(f"[Error] Failed to parse {label} card {file}: {e}")
     if candidates > 0 and not items:
-        print(f"[Error] All {candidates} {label} cards failed to parse - keeping the previous file.")
+        print(
+            f"[Error] All {candidates} {label} cards failed to parse - keeping the previous file."
+        )
         return
     items.sort(key=lambda item: item["slug"])
     atomic_write_json(out_path, items)

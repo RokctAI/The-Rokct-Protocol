@@ -367,7 +367,6 @@ def split_advert(tables):
     return bids
 
 
-
 def notice_bids(url, session=None):
     """Bids listed in one tender notice PDF; [] when it has no table."""
     try:
@@ -417,10 +416,16 @@ def sync_notices(session, base_url, tender_dir, flag, source_ref, generate_md_fn
                     continue
                 number = re.sub(r"\s+", " ", bid["number"]).strip()
                 key = re.match(r"[\d/ -]+", number)
-                key = re.sub(r"[^0-9]+", "-", (key.group(0) if key else number)).strip("-")
+                key = re.sub(r"[^0-9]+", "-", (key.group(0) if key else number)).strip(
+                    "-"
+                )
                 fid = f"musina-tender{key}"
                 card_path = resolve_card_path(tender_dir, fid)
-                existing = card_path.read_text(encoding="utf-8") if card_path and card_path.exists() else ""
+                existing = (
+                    card_path.read_text(encoding="utf-8")
+                    if card_path and card_path.exists()
+                    else ""
+                )
                 if "VERIFIED" in existing:
                     continue
                 release = {
@@ -640,7 +645,9 @@ def run_sync(tender_dir, sources_dir, generate_md_fn):
                 for entry in audit_entries:
                     log_f.write(f"{entry}\n")
 
-        updates += sync_notices(session, base_url, tender_dir, flag, source_ref, generate_md_fn)
+        updates += sync_notices(
+            session, base_url, tender_dir, flag, source_ref, generate_md_fn
+        )
         print(f"  [+] Musina: Updated {updates} items. Intelligence log updated.")
 
     except Exception as e:

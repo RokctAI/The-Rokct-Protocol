@@ -51,7 +51,13 @@ PAGES = (
     ("sevendays_notices.php", "7-Day Notice"),
     ("rfq.php", "Request for Quotation"),
 )
-NOTICE_WORDS = ("ERRATUM", "EXTENSION OF VALIDIT", "ADDENDUM", "CANCELLATION", "WITHDRAWAL")
+NOTICE_WORDS = (
+    "ERRATUM",
+    "EXTENSION OF VALIDIT",
+    "ADDENDUM",
+    "CANCELLATION",
+    "WITHDRAWAL",
+)
 DATE_RE = re.compile(r"\d{4}-\d{2}-\d{2}")
 # Ray 2026-12-08: the MBD bid forms (in the archived years) go on every card.
 MBD_FORMS_URL = BASE + "mbd_forms.php"
@@ -66,7 +72,9 @@ def parse_mbd_forms(html, page_url=MBD_FORMS_URL):
         td = tr.find("td")
         if not a or not td:
             continue
-        title = re.sub(r"\s+", " ", td.get_text(" ", strip=True)).strip(" .") or "MBD Form"
+        title = (
+            re.sub(r"\s+", " ", td.get_text(" ", strip=True)).strip(" .") or "MBD Form"
+        )
         url = quote(urljoin(page_url, a["href"]), safe=":/?&=%")
         if url not in [u for _, u in forms]:
             forms.append((title, url))
@@ -141,7 +149,11 @@ def _advert_bids(session, url):
 def _write(tender_dir, release, flag, source_ref, generate_md_fn):
     fid = release["ocid"]
     card_path = resolve_card_path(tender_dir, fid)
-    existing = card_path.read_text(encoding="utf-8") if card_path and card_path.exists() else ""
+    existing = (
+        card_path.read_text(encoding="utf-8")
+        if card_path and card_path.exists()
+        else ""
+    )
     if "VERIFIED" in existing:
         return False
     new_c = generate_md_fn(release, flag, source_ref, existing)
@@ -212,7 +224,11 @@ def run_sync(tender_dir, sources_dir, generate_md_fn):
                             "deliveryLocation": "Collins Chabane",
                             "category": "General Procurement",
                             "description": bid["name"]
-                            + (f" (CIDB {bid['grading']})" if bid.get("grading") else ""),
+                            + (
+                                f" (CIDB {bid['grading']})"
+                                if bid.get("grading")
+                                else ""
+                            ),
                             "tenderPeriod": {"endDate": closing},
                             "briefingSession": {
                                 "isSession": bool(briefing),
@@ -227,5 +243,7 @@ def run_sync(tender_dir, sources_dir, generate_md_fn):
                     if _write(tender_dir, release, flag, source_ref, generate_md_fn):
                         updates += 1
                 except Exception as e:
-                    print(f"  [Error] Collins Chabane {bid.get('number') or bid.get('name')}: {e}")
+                    print(
+                        f"  [Error] Collins Chabane {bid.get('number') or bid.get('name')}: {e}"
+                    )
     print(f"  [+] Collins Chabane: Updated {updates} items.")
