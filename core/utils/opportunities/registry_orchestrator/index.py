@@ -107,8 +107,14 @@ def run_orchestration():
             "tenders.json",
             lambda: update_json_tenders(TENDERS_PATH, REGISTRIES["Tenders"]),
         ),
-        ("grants.json", lambda: update_json_registry(GRANTS_PATH, REGISTRIES["Grants"], "grant")),
-        ("equity.json", lambda: update_json_registry(EQUITY_PATH, REGISTRIES["Equity"], "equity")),
+        (
+            "grants.json",
+            lambda: update_json_registry(GRANTS_PATH, REGISTRIES["Grants"], "grant"),
+        ),
+        (
+            "equity.json",
+            lambda: update_json_registry(EQUITY_PATH, REGISTRIES["Equity"], "equity"),
+        ),
     ):
         try:
             update()

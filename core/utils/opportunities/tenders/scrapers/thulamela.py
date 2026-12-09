@@ -43,7 +43,13 @@ from urllib3.util.retry import Retry
 from tender_resolver import resolve_card_path, resolve_write_path
 
 BUYER = "Thulamela Local Municipality"
-NOTICE_WORDS = ("EXTENSION OF VALIDIT", "ERRATUM", "ADDENDUM", "CANCELLATION", "WITHDRAWAL")
+NOTICE_WORDS = (
+    "EXTENSION OF VALIDIT",
+    "ERRATUM",
+    "ADDENDUM",
+    "CANCELLATION",
+    "WITHDRAWAL",
+)
 DATE_RE = re.compile(r"\d{4}-\d{2}-\d{2}")
 
 
@@ -85,11 +91,19 @@ def parse_adverts(html, page_url, today=None):
             continue
         url = quote(urljoin(page_url, link["href"]), safe=":/?&=%")
         fid = tender_id(title)
-        item = found.setdefault(fid, {"title": title, "pub": pub, "close": close, "docs": []})
-        if DATE_RE.fullmatch(pub) and (not DATE_RE.fullmatch(item["pub"]) or pub > item["pub"]):
+        item = found.setdefault(
+            fid, {"title": title, "pub": pub, "close": close, "docs": []}
+        )
+        if DATE_RE.fullmatch(pub) and (
+            not DATE_RE.fullmatch(item["pub"]) or pub > item["pub"]
+        ):
             item["pub"] = pub
         item["close"] = max(item["close"], close)
-        doc_title = "Full Tender Document" if "FULL TENDER DOCUMENT" in raw.upper() else "Advert"
+        doc_title = (
+            "Full Tender Document"
+            if "FULL TENDER DOCUMENT" in raw.upper()
+            else "Advert"
+        )
         if (doc_title, url) not in item["docs"]:
             item["docs"].append((doc_title, url))
     return found
@@ -106,7 +120,9 @@ def parse_scm_forms(html, page_url=SCM_FORMS_URL):
     for a in soup.find_all("a", href=True):
         if not re.search(r"\.(pdf|docx?|xlsx?)$", a["href"], re.I):
             continue
-        title = re.sub(r"\s+", " ", a.get_text(" ", strip=True)).strip(" .") or "SCM Form"
+        title = (
+            re.sub(r"\s+", " ", a.get_text(" ", strip=True)).strip(" .") or "SCM Form"
+        )
         url = quote(urljoin(page_url, a["href"]), safe=":/?&=%")
         if (title, url) not in forms:
             forms.append((title, url))
@@ -166,7 +182,9 @@ def run_sync(tender_dir, sources_dir, generate_md_fn):
                     "category": "General Procurement",
                     "description": item["title"],
                     "tenderPeriod": {"endDate": item["close"]},
-                    "documents": [{"title": t, "url": u} for t, u in item["docs"] + forms],
+                    "documents": [
+                        {"title": t, "url": u} for t, u in item["docs"] + forms
+                    ],
                 },
             }
             new_c = generate_md_fn(release, flag, source_ref, existing)

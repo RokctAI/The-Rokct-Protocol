@@ -46,19 +46,27 @@ BUYER = "Vhembe District Municipality"
 AJAX = "https://vhembe.gov.za/wp-admin/admin-ajax.php"
 # Ray 2026-12-08: quotations live on their own page, same WP File Download layout.
 RFQ_URL = "https://vhembe.gov.za/request-for-quotation/"
-MONTHS = ("january february march april may june july august september "
-          "october november december").split()
+MONTHS = (
+    "january february march april may june july august september "
+    "october november december"
+).split()
 
 
 def recent_month_categories(html, today=None):
     """{cat_id: name} for 'Month YYYY' categories of this or last month."""
     today = today or date.today()
     keep = {(today.year, today.month)}
-    keep.add((today.year - 1, 12) if today.month == 1 else (today.year, today.month - 1))
+    keep.add(
+        (today.year - 1, 12) if today.month == 1 else (today.year, today.month - 1)
+    )
     cats = {}
-    for m_cat in re.finditer(r'data-idcat="(\d+)"[^>]*>(.*?)<a class="catlink"', html, re.S):
+    for m_cat in re.finditer(
+        r'data-idcat="(\d+)"[^>]*>(.*?)<a class="catlink"', html, re.S
+    ):
         cid = m_cat.group(1)
-        name = re.sub(r"\s+", " ", unescape(re.sub(r"<[^>]+>", " ", m_cat.group(2)))).strip()
+        name = re.sub(
+            r"\s+", " ", unescape(re.sub(r"<[^>]+>", " ", m_cat.group(2)))
+        ).strip()
         m = re.fullmatch(r"([A-Za-z]+)\s+(\d{4})", name)
         if m and m.group(1).lower() in MONTHS:
             if (int(m.group(2)), MONTHS.index(m.group(1).lower()) + 1) in keep:
@@ -95,22 +103,39 @@ def run_sync(tender_dir, sources_dir, generate_md_fn):
     today = date.today().isoformat()
     updates = 0
     cats = []
-    for url, kind in ((page_url, "Request for Bid"), (RFQ_URL, "Request for Quotation")):
+    for url, kind in (
+        (page_url, "Request for Bid"),
+        (RFQ_URL, "Request for Quotation"),
+    ):
         try:
             page = session.get(url, timeout=60)
             page.raise_for_status()
         except Exception as e:
             print(f"  [Error] Vhembe page fetch failed ({url}): {e}")
             continue
-        cats += [(cid, cname, kind) for cid, cname in recent_month_categories(page.text).items()]
+        cats += [
+            (cid, cname, kind)
+            for cid, cname in recent_month_categories(page.text).items()
+        ]
     for cid, cname, kind in cats:
         try:
-            files = session.get(
-                AJAX,
-                params={"juwpfisadmin": "false", "action": "wpfd", "task": "files.display",
-                        "view": "files", "id": cid, "rootcat": cid, "page": 1},
-                timeout=60,
-            ).json().get("files", [])
+            files = (
+                session.get(
+                    AJAX,
+                    params={
+                        "juwpfisadmin": "false",
+                        "action": "wpfd",
+                        "task": "files.display",
+                        "view": "files",
+                        "id": cid,
+                        "rootcat": cid,
+                        "page": 1,
+                    },
+                    timeout=60,
+                )
+                .json()
+                .get("files", [])
+            )
         except Exception as e:
             print(f"  [Error] Vhembe category {cname}: {e}")
             continue
@@ -122,12 +147,22 @@ def run_sync(tender_dir, sources_dir, generate_md_fn):
                     continue
                 fid = tender_id(title)
                 card_path = resolve_card_path(tender_dir, fid)
-                existing = card_path.read_text(encoding="utf-8") if card_path and card_path.exists() else ""
+                existing = (
+                    card_path.read_text(encoding="utf-8")
+                    if card_path and card_path.exists()
+                    else ""
+                )
                 if "VERIFIED" in existing:
                     continue
-                pub = datetime.strptime(f.get("created", ""), "%d-%m-%Y").date().isoformat()
+                pub = (
+                    datetime.strptime(f.get("created", ""), "%d-%m-%Y")
+                    .date()
+                    .isoformat()
+                )
                 m = re.search(r"Closing Date\*\*: (\d{4}-\d{2}-\d{2})", existing)
-                closing = m.group(1) if m else find_closing_date(extract_text_from_pdf(url))
+                closing = (
+                    m.group(1) if m else find_closing_date(extract_text_from_pdf(url))
+                )
                 if closing and closing < today:
                     continue
                 release = {
