@@ -33,7 +33,7 @@ selects the backend script to execute.
 import hashlib, io, os, sys, subprocess, urllib.request, zipfile
 
 # Pinned by tools/gen_protocol_lock.py - do not edit these constants by hand.
-PROTOCOL_REF = "8e2fe4d9e6814ba1da9f28562e37d7ffbfd496f0"
+PROTOCOL_REF = "0b6b1875a400662c175785e8eaebca6919374341"
 BACKEND_PREFIX = "core/utils/opportunities/"
 GITHUB_ZIP_URL = (
     f"https://github.com/RokctAI/The-Rokct-Protocol/archive/{PROTOCOL_REF}.zip"
@@ -52,24 +52,24 @@ EXPECTED_SHA256 = {
     "core/utils/opportunities/equity/funder_manager.py": "ab9c151d58cd6c35b876a8e30a00c5cc18366e25f044e19f87f8af0b22a299dd",
     "core/utils/opportunities/equity/test_funder_filtering.py": "cea9ace59810b0f476d5ee5dc58ada6de3e8d320810f65d8c4ce7939f00e0838",
     "core/utils/opportunities/equity/verify_sources.py": "c1cd3d5dacc61b1a81a03da6c310b60d5728c7fb2450633c9eeed0b878109810",
-    "core/utils/opportunities/grants/scrapers/f4c.py": "2bdc2f8ee7ec994b1a3d4b6ba183e73c09e9bdcdf3119af2bd7fc710bc1c1cc3",
+    "core/utils/opportunities/grants/scrapers/f4c.py": "dcf852483b29c6cf5497bd5deb22236a952a3a54ce7175e3e28f9c10e3fe171c",
     "core/utils/opportunities/maintenance/index.py": "baddb01cf8b729bc4688cb0a49f85114bd90f490cedb0d49f316eb86aac1b7f3",
     "core/utils/opportunities/registry_orchestrator/healers.py": "16f9221248092e40e8301d3cab3f918d1339ec3d07e587d5555461f68d11c301",
-    "core/utils/opportunities/registry_orchestrator/index.py": "7b96a33a477fd597555e5a6fd1d0c278809ea2c4028c1b58554e84d5ff71043c",
+    "core/utils/opportunities/registry_orchestrator/index.py": "0ef60e83721cd81ef2e828b5c44c9c2273250c847a3777abd8a482e2b77f9412",
     "core/utils/opportunities/registry_orchestrator/scanners.py": "a5c160be6b3367f845e9bd34d311cbf18b02119067ce7f2bfdec4bbf8c3d02c4",
     "core/utils/opportunities/registry_orchestrator/send_registry_emails.py": "30b7f7f24834c02ca65c5f9cfe1bdaf1e43340a5f278b8d3b932e11e0260463c",
     "core/utils/opportunities/registry_orchestrator/test_parse_card.py": "bf43e56feea88e2025c79e494ea5e9d3b6804a0ee28b17955e2e3715265a83c2",
-    "core/utils/opportunities/registry_orchestrator/updaters.py": "71ac3362519d66ec924556b648fce3f435a8ceb5bbd8e1c0fd9272e3da903bdb",
+    "core/utils/opportunities/registry_orchestrator/updaters.py": "ba264a78f57804eb2af8ee8ab5753fea3bd09d314d85b1ef5c20421148a5ecc2",
     "core/utils/opportunities/response_kits/index.py": "962f7df2b43463bfda70564dc8a4c4d91a65821eb5a45e717f4863c3a6fd1d65",
-    "core/utils/opportunities/tenders/api/etenders_site.py": "5a34b16c3a1c3a37e3e81d087aa610b76a534ff81334fe35a0a8a8483e97aebf",
+    "core/utils/opportunities/tenders/api/etenders_site.py": "548abfc5195ba6f0cecf44d311c194d5f43b485192ab31dc4d7962e9b3fed691",
     "core/utils/opportunities/tenders/enrichment/extract_requirements.py": "a41d83139d9538765c03bb34d901e8ce9f298e474387d2b1aa91df959610dab2",
-    "core/utils/opportunities/tenders/enrichment/pdf_to_md.py": "d68457e136c7c40295c37424e976a15d9954a314777725c3edda99bc688314ae",
+    "core/utils/opportunities/tenders/enrichment/pdf_to_md.py": "168b15c30a1ea0bd0a0b53e4e91dcf8efd5b36e29be8e61d8ee462fd619e94aa",
     "core/utils/opportunities/tenders/enrichment/test_extract_requirements.py": "0fee0a2843436b78f3dc87f31bf0de608ed3681414e1fedabf610700f92e859a",
     "core/utils/opportunities/tenders/index.py": "64ae4dcf37cd8daa2ee7a031f6541a467097be9f39fff108a870c68c2b24be58",
-    "core/utils/opportunities/tenders/scrapers/musina.py": "3669d654f6a423afb58d2ecefa7f19af177e75f29cbb9179531c8f2a611953bb",
-    "core/utils/opportunities/tenders/scrapers/thulamela.py": "d8cb8232ccc643bb7293889dbf4b9ff38653e64b60ded087995994447836733f",
-    "core/utils/opportunities/tenders/scrapers/vhembe.py": "58f165e24fae0f84f021543a0c02db1f20e0820fc205c44052ae2c27685b6749",
-    "core/utils/opportunities/tenders/scrapers/collins_chabane.py": "dc55c2441c988a2d02cc725de14f1969675154e0da7b1227fce74540bb1932c9",
+    "core/utils/opportunities/tenders/scrapers/musina.py": "8ea47e0aa7eac095eafd3c15d8ef530a2916ae19d9fa61d8bb870f6724c7c119",
+    "core/utils/opportunities/tenders/scrapers/thulamela.py": "be75ab6c28c32147b1caa7b74a57f6a454d7cb310a9d1b4ca658fc700617bf29",
+    "core/utils/opportunities/tenders/scrapers/vhembe.py": "32ea87762eb7089366c858d27ceb04db1280d8e48bedfdadf61ec09479f566aa",
+    "core/utils/opportunities/tenders/scrapers/collins_chabane.py": "3d3bac7f06e56ac49c43b56a12c90306a623dcc101d78b176d198bf30aa1995b",
     "core/utils/opportunities/tenders/scrapers/test_musina_dates.py": "eda31f0003c8af38be552921bef613f6c42de140666642093e0cfe21328f090e",
     "core/utils/opportunities/tenders/utils/tender_resolver.py": "cc63d3ce227c33ada596441e937e9add05133c69e713a1ebeed9d66b321d1a26",
 }
