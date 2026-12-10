@@ -6,9 +6,9 @@ $ErrorActionPreference = "Stop"
 # Pinned by tools/gen_protocol_lock.py - do not edit these constants by hand.
 # The initiate.py fetch is pinned to this commit and its SHA-256 is verified
 # before it is executed; a mismatch aborts the install.
-$ProtocolRef = "8e2fe4d9e6814ba1da9f28562e37d7ffbfd496f0"
-$InitiateSha256Local = "5ce5e219e0c0f52860047660bba0f4542838cff0f28ff75d7bce532f8c4eec8a"
-$InitiateSha256Web = "8a3bfa1a628ab7e1d260e3090e4a38e14d8dc789b78f6eec4301fceaf8c85f14"
+$ProtocolRef = "0b6b1875a400662c175785e8eaebca6919374341"
+$InitiateSha256Local = "f977a6c5aa42e7d00ef20d3e04ed14599f07e55f5f0ee5c28e2db9056772f6ad"
+$InitiateSha256Web = "2c76f9a7fd265080bf963f19452acf49acae5b7b0c8cc810a28ca1d2edec5e2c"
 
 $ProtocolRaw = "https://raw.githubusercontent.com/RokctAI/The-Rokct-Protocol/$ProtocolRef"
 
