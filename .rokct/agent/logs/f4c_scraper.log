@@ -1,0 +1,438 @@
+2026-12-10 23:00:04,263 - INFO - Loaded 1 existing cards for deduplication (1 need a deadline or apply-link repair).
+2026-12-10 23:00:04,264 - INFO - Starting WP API scrape of https://fundsforcompanies.fundsforngos.org/wp-json/wp/v2/posts
+2026-12-10 23:00:04,999 - INFO - Created card: 2027-04-30_Submit_Applications_for_WADTF_Digital_Trade_Grant_Program.md
+2026-12-10 23:00:05,005 - INFO - Created card: 2026-12-31_Call_for_Applications_develoPPP_Ventures_Growth_Funding_for_Start-ups.md
+2026-12-10 23:00:05,007 - INFO - Created card: 2027-01-15_2nd_Call_of_the_BSGN_Agri-food_Industry_Accelerator.md
+2026-12-10 23:00:05,007 - WARNING - Card 2027-01-15_2nd_Call_of_the_BSGN_Agri-food_Industry_Accelerator.md has unspecified fields (Org: ESA, Funding: Unspecified).
+2026-12-10 23:00:05,013 - INFO - Created card: Ongoing_The_Impact_Accelerator_for_Young_African_Innovators.md
+2026-12-10 23:00:05,013 - WARNING - Card Ongoing_The_Impact_Accelerator_for_Young_African_Innovators.md has unspecified fields (Org: African Masterclass Series, Funding: Unspecified).
+2026-12-10 23:00:05,018 - INFO - Created card: Ongoing_Open_Call_for_Rio_de_Janeiro_Botanical_Garden_Research_Institute_Brazil.md
+2026-12-10 23:00:05,018 - WARNING - Card Ongoing_Open_Call_for_Rio_de_Janeiro_Botanical_Garden_Research_Institute_Brazil.md has unspecified fields (Org: Deadline Date: 31 December 2026 The Rio de Janeiro Botanical Garden Research Institute (JBRJ), Funding: Unspecified).
+2026-12-10 23:00:05,027 - INFO - Created card: Ongoing_NSW_Womens_Week_Grants_for_Gender_Equality_Initiatives_Australia.md
+2026-12-10 23:00:05,038 - INFO - Created card: 2027-03-12_CFPs_Aboriginal_Tourism_Development_Grant_Program_Round_2_Australia.md
+2026-12-10 23:00:05,045 - INFO - Created card: 2027-02-05_Call_for_Applications_Community_Fund_New_Zealand.md
+2026-12-10 23:00:05,051 - INFO - Created card: 2027-05-27_US-Africa_Strategic_Investment_Program.md
+2026-12-10 23:00:05,060 - INFO - Created card: Ongoing_RFPs_Regional_Events_Fund_New_Zealand.md
+2026-12-10 23:00:05,064 - INFO - Created card: 2027-03-05_Open_Call_for_Feasibility_Fund_New_Zealand.md
+2026-12-10 23:00:05,071 - INFO - Created card: 2027-04-30_Call_for_Applications_Small_Grants_20262027_Australia.md
+2026-12-10 23:00:05,077 - INFO - Created card: 2027-04-30_Applications_open_for_Medium_Grants_Program_20262027_Australia.md
+2026-12-10 23:00:05,083 - INFO - Created card: 2027-04-30_Submit_Applications_for_Large_Grants_20262027_Australia.md
+2026-12-10 23:00:05,092 - INFO - Created card: Ongoing_Applications_open_for_Street_Banner_Hire_Support_Program_Australia.md
+2026-12-10 23:00:05,092 - WARNING - Card Ongoing_Applications_open_for_Street_Banner_Hire_Support_Program_Australia.md has unspecified fields (Org: City of Sydney, Funding: Unspecified).
+2026-12-10 23:00:05,098 - INFO - Created card: Ongoing_Submit_Applications_for_Venue_Hire_Support_Grant_Program_Australia.md
+2026-12-10 23:00:05,098 - WARNING - Card Ongoing_Submit_Applications_for_Venue_Hire_Support_Grant_Program_Australia.md has unspecified fields (Org: City of Sydney, Funding: Unspecified).
+2026-12-10 23:00:05,105 - INFO - Created card: 2027-04-30_Open_Call_Unincorporated_Group_Grant_2026-2027_Australia.md
+2026-12-10 23:00:05,113 - INFO - Created card: 2027-04-30_Request_for_Applications_Emergency_Grant_20262027_Australia.md
+2026-12-10 23:00:05,612 - INFO - Created card: Ongoing_Applications_open_for_Angling_Improvement_Fund_UK.md
+2026-12-10 23:00:05,620 - INFO - Created card: Ongoing_Apply_for_Film_Fund_Pandemic_Guarantee_Scheme_Netherlands.md
+2026-12-10 23:00:05,625 - INFO - Created card: 2026-12-31_Broadband_Austria_2030_Access_Funding_Programme.md
+2026-12-10 23:00:05,631 - INFO - Created card: 2026-12-31_Broadband_GigaApp_Program_2030_Austria.md
+2026-12-10 23:00:05,631 - WARNING - Card 2026-12-31_Broadband_GigaApp_Program_2030_Austria.md has unspecified fields (Org: Austrian Research Promotion Agency, Funding: Unspecified).
+2026-12-10 23:00:05,643 - INFO - Created card: 2027-09-30_AgriAssurance_Program_Kosher_and_Halal_Investment_Component_Canada.md
+2026-12-10 23:00:05,647 - INFO - Created card: 2030-09-30_AgriMarketing_Grant_Programme_for_Small_and_Medium_Enterprises_Canada.md
+2026-12-10 23:00:05,653 - INFO - Created card: Ongoing_Broadband_Austria_2030_Connect__2nd_Tender.md
+2026-12-10 23:00:05,661 - INFO - Created card: Ongoing_Apply_for_Canadian_Agricultural_Strategic_Priorities_Program.md
+2026-12-10 23:00:05,665 - INFO - Created card: Ongoing_Funding_Available_for_Fish_Protection_and_Predation_Management_UK.md
+2026-12-10 23:00:05,672 - INFO - Created card: 2027-04-30_Applications_open_for_Rapid_Response_Grant_Australia.md
+2026-12-10 23:00:05,679 - INFO - Created card: Ongoing_RFAs_Finishing_Independent_Film_Production_Long_Documentary.md
+2026-12-10 23:00:05,691 - INFO - Created card: Ongoing_Applications_Open_for_Art_Commission_Grant.md
+2026-12-10 23:00:05,701 - INFO - Created card: Ongoing_Innovation_and_Technology_Lending_Program_for_Filipino_Inventors_Philippines.md
+2026-12-10 23:00:05,701 - WARNING - Card Ongoing_Innovation_and_Technology_Lending_Program_for_Filipino_Inventors_Philippines.md has unspecified fields (Org: Department of Science and Technology, Funding: Unspecified).
+2026-12-10 23:00:05,711 - INFO - Created card: Ongoing_Funding_for_Projects_Supporting_Business_and_Industry_Sustainability_Australia.md
+2026-12-10 23:00:05,711 - WARNING - Card Ongoing_Funding_for_Projects_Supporting_Business_and_Industry_Sustainability_Australia.md has unspecified fields (Org: Australian Government, Funding: Unspecified).
+2026-12-10 23:00:05,718 - INFO - Created card: Ongoing_Request_for_Applications_Short_Animation_Development_Grant.md
+2026-12-10 23:00:05,727 - INFO - Created card: Ongoing_Open_Call_for_Research_and_Experiment_Film_Grant.md
+2026-12-10 23:00:05,740 - INFO - Created card: Ongoing_Call_for_Applications_Film_Meeting_Grant_Program.md
+2026-12-10 23:00:06,210 - INFO - Created card: Ongoing_Applications_open_for_Industrial_Cybersecurity_Grant_2026_Spain.md
+2026-12-10 23:00:06,230 - INFO - Created card: 2027-04-15_Energy_Management__Increased_Flexibility_in_the_Distribution_Network_for_Households_Au.md
+2026-12-10 23:00:06,242 - INFO - Created card: 2027-12-31_Apply_Now_Sustainable_Ground_Power_Supply_at_Airports_2026_Austria.md
+2026-12-10 23:00:06,254 - INFO - Created card: 2027-04-15_CFAs_Flexibility_in_the_Distribution_Network_for_Businesses_Municipalities_and_Associa.md
+2026-12-10 23:00:06,274 - INFO - Created card: 2026-12-11_Call_for_Proposals_Ekintzaile_Program_2026_Spain.md
+2026-12-10 23:00:06,280 - INFO - Created card: Ongoing_Apply_for_Dubbing_High-Quality_Foreign_Childrens_Films.md
+2026-12-10 23:00:06,306 - INFO - Created card: 2027-01-26_SMART_Call_10_Funding_Opportunity_for_Research_and_Development_Projects_2026.md
+2026-12-10 23:00:06,311 - INFO - Created card: Ongoing_Funding_Opportunity_for_Folk_Theatre_Production_Switzerland.md
+2026-12-10 23:00:06,311 - WARNING - Card Ongoing_Funding_Opportunity_for_Folk_Theatre_Production_Switzerland.md has unspecified fields (Org: Pro Helvetia, Funding: Unspecified).
+2026-12-10 23:00:06,316 - INFO - Created card: Ongoing_Grants_for_Artistic_or_Thematic_Research_Projects_Switzerland.md
+2026-12-10 23:00:06,316 - WARNING - Card Ongoing_Grants_for_Artistic_or_Thematic_Research_Projects_Switzerland.md has unspecified fields (Org: Pro Helvetia, Funding: Unspecified).
+2026-12-10 23:00:06,322 - INFO - Created card: Ongoing_Call_for_Applications_Idea_Grant_India.md
+2026-12-10 23:00:06,323 - WARNING - Card Ongoing_Call_for_Applications_Idea_Grant_India.md has unspecified fields (Org: Kerala Startup Mission, Funding: Unspecified).
+2026-12-10 23:00:06,327 - INFO - Created card: Ongoing_Applications_Open_for_Productisation_Grant_for_Startups_in_India.md
+2026-12-10 23:00:06,327 - WARNING - Card Ongoing_Applications_Open_for_Productisation_Grant_for_Startups_in_India.md has unspecified fields (Org: Kerala Startup Mission, Funding: Unspecified).
+2026-12-10 23:00:06,332 - INFO - Created card: Ongoing_Apply_for_the_WomenTransgender_Productisation_Grant_India.md
+2026-12-10 23:00:06,332 - WARNING - Card Ongoing_Apply_for_the_WomenTransgender_Productisation_Grant_India.md has unspecified fields (Org: Kerala Startup Mission, Funding: Unspecified).
+2026-12-10 23:00:06,335 - INFO - Created card: Ongoing_Open_Call_for_Market_Acceleration_Grant_India.md
+2026-12-10 23:00:06,335 - WARNING - Card Ongoing_Open_Call_for_Market_Acceleration_Grant_India.md has unspecified fields (Org: Kerala Startup Mission, Funding: Unspecified).
+2026-12-10 23:00:06,338 - INFO - Created card: Ongoing_Applications_open_for_Scale-up_Grant_India.md
+2026-12-10 23:00:06,338 - WARNING - Card Ongoing_Applications_open_for_Scale-up_Grant_India.md has unspecified fields (Org: Kerala Startup Mission, Funding: Unspecified).
+2026-12-10 23:00:06,344 - INFO - Created card: Ongoing_Request_for_Applications_BCDD_Startup_Grant_India.md
+2026-12-10 23:00:06,344 - WARNING - Card Ongoing_Request_for_Applications_BCDD_Startup_Grant_India.md has unspecified fields (Org: Kerala Startup Mission, Funding: Unspecified).
+2026-12-10 23:00:06,348 - INFO - Created card: Ongoing_Apply_now_for_Startup_India_Seed_Fund_Scheme.md
+2026-12-10 23:00:06,348 - WARNING - Card Ongoing_Apply_now_for_Startup_India_Seed_Fund_Scheme.md has unspecified fields (Org: Kerala Startup Mission, Funding: Unspecified).
+2026-12-10 23:00:06,351 - INFO - Created card: Ongoing_Pan-African_Incubation_Programme_for_EdTech_Startups.md
+2026-12-10 23:00:06,351 - WARNING - Card Ongoing_Pan-African_Incubation_Programme_for_EdTech_Startups.md has unspecified fields (Org: United Nations, Funding: Unspecified).
+2026-12-10 23:00:06,360 - INFO - Created card: Ongoing_Request_for_Proposals_Fast-Track_To_Impact_Programme.md
+2026-12-10 23:00:06,360 - WARNING - Card Ongoing_Request_for_Proposals_Fast-Track_To_Impact_Programme.md has unspecified fields (Org: ProVeg, Funding: Unspecified).
+2026-12-10 23:00:06,844 - INFO - Created card: 2027-06-30_Ignite_Program__Stream_A_Planning_in_Australia.md
+2026-12-10 23:00:06,862 - INFO - Created card: Ongoing_Applications_open_for_Results-Based_Finance_Programme_Kenya.md
+2026-12-10 23:00:06,862 - WARNING - Card Ongoing_Applications_open_for_Results-Based_Finance_Programme_Kenya.md has unspecified fields (Org: AECF, Funding: Unspecified).
+2026-12-10 23:00:06,867 - INFO - Created card: Ongoing_Apply_now_for_Milestone-Based_Grants_Programme_Kenya.md
+2026-12-10 23:00:06,867 - WARNING - Card Ongoing_Apply_now_for_Milestone-Based_Grants_Programme_Kenya.md has unspecified fields (Org: AECF, Funding: Unspecified).
+2026-12-10 23:00:06,871 - INFO - Created card: Ongoing_Call_for_Climate-Resilient_Agriculture_and_Energy_Access_Initiative_Ethiopia.md
+2026-12-10 23:00:06,888 - INFO - Created card: 2026-12-31_Apply_for_Primary_Producer_Recovery_Grants_Program_Australia.md
+2026-12-10 23:00:06,892 - INFO - Created card: 2027-06-30_Request_for_Proposals_Collie_Futures_Small_Grants_Program_Australia.md
+2026-12-10 23:00:06,905 - INFO - Created card: Ongoing_Open_Call_Powering_the_Regions_Industrial_Transformation_Stream_Australia.md
+2026-12-10 23:00:07,370 - INFO - Created card: Ongoing_St_John_Ambulance_Mental_Health_Literacy_Grant_Canada.md
+2026-12-10 23:00:07,371 - WARNING - Card Ongoing_St_John_Ambulance_Mental_Health_Literacy_Grant_Canada.md has unspecified fields (Org: Mental Health Foundation of Nova Scotia, Funding: Unspecified).
+2026-12-10 23:00:07,375 - INFO - Created card: Ongoing_Open_Call_SWEF_Enterprise_Fund_Business_Grant_UK.md
+2026-12-10 23:00:07,378 - INFO - Created card: Ongoing_Start-Up_Grant_to_support_Young_Entrepreneurs_in_United_Kingdom.md
+2026-12-10 23:00:07,386 - INFO - Created card: Ongoing_RFPs_Economic_Growth_Community_Grant_Program_Australia.md
+2026-12-10 23:00:07,402 - INFO - Created card: Ongoing_Apply_for_Greenovation_Agri_Mechanization_Challenge_India.md
+2026-12-10 23:00:07,402 - WARNING - Card Ongoing_Apply_for_Greenovation_Agri_Mechanization_Challenge_India.md has unspecified fields (Org: EarthON, Funding: Unspecified).
+2026-12-10 23:00:07,412 - INFO - Created card: 2026-12-31_Pan-African_MineTech_Startup_Incubation_Programme.md
+2026-12-10 23:00:07,412 - WARNING - Card 2026-12-31_Pan-African_MineTech_Startup_Incubation_Programme.md has unspecified fields (Org: United Nations, Funding: Unspecified).
+2026-12-10 23:00:07,419 - INFO - Created card: 2026-12-31_Call_for_Applications_Promoting_Understanding_Science_Austria.md
+2026-12-10 23:00:07,423 - INFO - Created card: 2026-12-31_Apply_Now_Agri-Food_Cluster_Transformation_Fund_Singapore.md
+2026-12-10 23:00:07,427 - INFO - Created card: Ongoing_Call_for_CreativeTech_Startups_to_join_Timbuktoo_Launchpad.md
+2026-12-10 23:00:07,427 - WARNING - Card Ongoing_Call_for_CreativeTech_Startups_to_join_Timbuktoo_Launchpad.md has unspecified fields (Org: United Nations, Funding: Unspecified).
+2026-12-10 23:00:07,428 - INFO - Created card: 2026-12-31_RFAs_Creative_Industries_Market_Entry_Funding_Program_Austria.md
+2026-12-10 23:00:07,865 - INFO - Created card: Ongoing_Open_Call_for_Regulatory_Engagement_Grants_Australia.md
+2026-12-10 23:00:07,865 - WARNING - Card Ongoing_Open_Call_for_Regulatory_Engagement_Grants_Australia.md has unspecified fields (Org: Energy Consumers Australia, Funding: Unspecified).
+2026-12-10 23:00:07,870 - INFO - Created card: Ongoing_Applications_open_for_Small_Research_Projects_Grants_Australia.md
+2026-12-10 23:00:07,870 - WARNING - Card Ongoing_Applications_open_for_Small_Research_Projects_Grants_Australia.md has unspecified fields (Org: Energy Consumers Australia, Funding: Unspecified).
+2026-12-10 23:00:07,884 - INFO - Created card: Ongoing_RFAs_Energy_Audit_Support_Program_for_Small_and_Medium-sized_Enterprises_Republic_of_Mold.md
+2026-12-10 23:00:07,884 - WARNING - Card Ongoing_RFAs_Energy_Audit_Support_Program_for_Small_and_Medium-sized_Enterprises_Republic_of_Mold.md has unspecified fields (Org: United Nations, Funding: Unspecified).
+2026-12-10 23:00:07,899 - INFO - Created card: 2026-12-31_CFAs_Development_Cooperation_Fund_for_Lithuania_2026.md
+2026-12-10 23:00:07,918 - INFO - Created card: Ongoing_Reckitt_Catalyst_Accelerator_Program_2026-2027.md
+2026-12-10 23:00:07,923 - INFO - Created card: Ongoing_CFPs_Regional_Tariff_Response_Initiative_in_British_Columbia_Canada.md
+2026-12-10 23:00:07,928 - INFO - Created card: Ongoing_Apply_Now_Regional_Quantum_Initiative_in_British_Columbia_Canada.md
+2026-12-10 23:00:08,349 - INFO - Created card: 2027-01-22_Great_Western_Highway_Closure_Small_Business_Support_Grant_Australia.md
+2026-12-10 23:00:08,359 - INFO - Created card: 2026-12-31_RFPs_South_West_Enterprise_Fund_Business_Grant_UK.md
+2026-12-10 23:00:08,370 - INFO - Created card: 2027-02-16_Call_for_Applications_Air_and_Missile_Defence_Procurement_Support.md
+2026-12-10 23:00:08,371 - INFO - Created card: 2027-02-16_RFPs_Ground_and_Naval_Defence_Platforms_and_Systems.md
+2026-12-10 23:00:08,373 - INFO - Created card: 2027-02-16_Apply_for_Unmanned_Systems_Industrial_Support_Fund_2027.md
+2026-12-10 23:00:08,381 - INFO - Created card: 2027-02-16_Call_for_C5ISR_and_Space_Systems_Common_Procurement_Initiative.md
+2026-12-10 23:00:08,389 - INFO - Created card: 2027-01-21_Eureka_Xecs_Call_6_for_Electronics_Innovation_Projects_Turkey.md
+2026-12-10 23:00:08,389 - WARNING - Card 2027-01-21_Eureka_Xecs_Call_6_for_Electronics_Innovation_Projects_Turkey.md has unspecified fields (Org: TUBITAK, Funding: Unspecified).
+2026-12-10 23:00:08,390 - INFO - Created card: 2027-01-21_Eureka_Xecs_Call_for_Electronic_Components_and_Systems_Projects_Canada.md
+2026-12-10 23:00:08,393 - INFO - Created card: Ongoing_Applications_open_for_Project_Support_Grant_Canada.md
+2026-12-10 23:00:08,399 - INFO - Created card: 2026-12-17_POLNORIS_Research_and_Innovation_Partnership_Programme_Poland.md
+2026-12-10 23:00:08,405 - INFO - Created card: 2027-02-16_Call_for_Defence_Platforms_Industrial_Reinforcement.md
+2026-12-10 23:00:08,406 - INFO - Created card: 2027-02-16_Call_for_Defence_Electronics_Manufacturing_Support.md
+2026-12-10 23:00:08,818 - INFO - Created card: 2026-12-31_2026_Innovation_Voucher_with_Deductible_Funding_Program_Austria.md
+2026-12-10 23:00:08,822 - INFO - Created card: 2026-12-31_Call_for_Applications_Market_Entry_Grant_Program_2026_Austria.md
+2026-12-10 23:00:08,826 - INFO - Created card: 2026-12-31_Applications_open_for_Basic_Program_2026_Austria.md
+2026-12-10 23:00:08,831 - INFO - Created card: 2026-12-31_Open_Call_for_Collective_Research_2026_Austria.md
+2026-12-10 23:00:08,836 - INFO - Created card: 2026-12-31_Apply_Now_Basic_Program_Small_Project_Austria.md
+2026-12-10 23:00:08,849 - INFO - Created card: 2027-01-02_Call_for_Expression_of_Interest_for_Tech-Savvy_SMEs.md
+2026-12-10 23:00:09,243 - INFO - Created card: Ongoing_SWEF_Enterprise_Fund_Business_Grant_for_Young_Entrepreneurs_United_Kingdom.md
+2026-12-10 23:00:09,248 - INFO - Created card: Ongoing_SWEF_Enterprise_Fund_Start-Up_Grant_United_Kingdom.md
+2026-12-10 23:00:09,253 - INFO - Created card: Ongoing_Seed_to_Scale_Program_for_Startup_Growth_and_Capital_Access_India.md
+2026-12-10 23:00:09,253 - WARNING - Card Ongoing_Seed_to_Scale_Program_for_Startup_Growth_and_Capital_Access_India.md has unspecified fields (Org: Whether founders are just beginning their journey or have already, Funding: Unspecified).
+2026-12-10 23:00:09,268 - INFO - Created card: Ongoing_Magic_Mind_AI_Accelerator_for_Startups_and_Scaleups.md
+2026-12-10 23:00:09,270 - INFO - Created card: Ongoing_GreenMantis_First_Open_Call_for_Net-Zero_Technology_Innovation_Projects.md
+2026-12-10 23:00:09,270 - INFO - Scrape completed. Created 100 new cards.
+2026-12-10 23:00:28,255 - INFO - Loaded 1 existing cards for deduplication (1 need a deadline or apply-link repair).
+2026-12-10 23:00:28,255 - INFO - Starting WP API scrape of https://fundsforcompanies.fundsforngos.org/wp-json/wp/v2/posts
+2026-12-10 23:00:28,866 - INFO - Created card: 2027-04-30_Submit_Applications_for_WADTF_Digital_Trade_Grant_Program.md
+2026-12-10 23:00:28,872 - INFO - Created card: 2026-12-31_Call_for_Applications_develoPPP_Ventures_Growth_Funding_for_Start-ups.md
+2026-12-10 23:00:28,874 - INFO - Created card: 2027-01-15_2nd_Call_of_the_BSGN_Agri-food_Industry_Accelerator.md
+2026-12-10 23:00:28,874 - WARNING - Card 2027-01-15_2nd_Call_of_the_BSGN_Agri-food_Industry_Accelerator.md has unspecified fields (Org: ESA, Funding: Unspecified).
+2026-12-10 23:00:28,880 - INFO - Created card: Ongoing_The_Impact_Accelerator_for_Young_African_Innovators.md
+2026-12-10 23:00:28,880 - WARNING - Card Ongoing_The_Impact_Accelerator_for_Young_African_Innovators.md has unspecified fields (Org: African Masterclass Series, Funding: Unspecified).
+2026-12-10 23:00:28,885 - INFO - Created card: 2026-12-31_Open_Call_for_Rio_de_Janeiro_Botanical_Garden_Research_Institute_Brazil.md
+2026-12-10 23:00:28,885 - WARNING - Card 2026-12-31_Open_Call_for_Rio_de_Janeiro_Botanical_Garden_Research_Institute_Brazil.md has unspecified fields (Org: Deadline Date: 31 December 2026 The Rio de Janeiro Botanical Garden Research Institute (JBRJ), Funding: Unspecified).
+2026-12-10 23:00:28,893 - INFO - Created card: Ongoing_NSW_Womens_Week_Grants_for_Gender_Equality_Initiatives_Australia.md
+2026-12-10 23:00:28,904 - INFO - Created card: 2027-03-12_CFPs_Aboriginal_Tourism_Development_Grant_Program_Round_2_Australia.md
+2026-12-10 23:00:28,912 - INFO - Created card: 2027-02-05_Call_for_Applications_Community_Fund_New_Zealand.md
+2026-12-10 23:00:28,917 - INFO - Created card: 2027-05-27_US-Africa_Strategic_Investment_Program.md
+2026-12-10 23:00:28,927 - INFO - Created card: 2026-12-31_RFPs_Regional_Events_Fund_New_Zealand.md
+2026-12-10 23:00:28,932 - INFO - Created card: 2027-03-05_Open_Call_for_Feasibility_Fund_New_Zealand.md
+2026-12-10 23:00:28,939 - INFO - Created card: 2027-04-30_Call_for_Applications_Small_Grants_20262027_Australia.md
+2026-12-10 23:00:28,945 - INFO - Created card: 2027-04-30_Applications_open_for_Medium_Grants_Program_20262027_Australia.md
+2026-12-10 23:00:28,952 - INFO - Created card: 2027-04-30_Submit_Applications_for_Large_Grants_20262027_Australia.md
+2026-12-10 23:00:28,961 - INFO - Created card: 2026-12-31_Applications_open_for_Street_Banner_Hire_Support_Program_Australia.md
+2026-12-10 23:00:28,961 - WARNING - Card 2026-12-31_Applications_open_for_Street_Banner_Hire_Support_Program_Australia.md has unspecified fields (Org: City of Sydney, Funding: Unspecified).
+2026-12-10 23:00:28,966 - INFO - Created card: 2026-12-31_Submit_Applications_for_Venue_Hire_Support_Grant_Program_Australia.md
+2026-12-10 23:00:28,966 - WARNING - Card 2026-12-31_Submit_Applications_for_Venue_Hire_Support_Grant_Program_Australia.md has unspecified fields (Org: City of Sydney, Funding: Unspecified).
+2026-12-10 23:00:28,973 - INFO - Created card: 2027-04-30_Open_Call_Unincorporated_Group_Grant_2026-2027_Australia.md
+2026-12-10 23:00:28,981 - INFO - Created card: 2027-04-30_Request_for_Applications_Emergency_Grant_20262027_Australia.md
+2026-12-10 23:00:29,481 - INFO - Created card: 2026-12-31_Applications_open_for_Angling_Improvement_Fund_UK.md
+2026-12-10 23:00:29,493 - INFO - Created card: 2026-12-31_Apply_for_Film_Fund_Pandemic_Guarantee_Scheme_Netherlands.md
+2026-12-10 23:00:29,498 - INFO - Created card: 2026-12-31_Broadband_Austria_2030_Access_Funding_Programme.md
+2026-12-10 23:00:29,504 - INFO - Created card: 2026-12-31_Broadband_GigaApp_Program_2030_Austria.md
+2026-12-10 23:00:29,504 - WARNING - Card 2026-12-31_Broadband_GigaApp_Program_2030_Austria.md has unspecified fields (Org: Austrian Research Promotion Agency, Funding: Unspecified).
+2026-12-10 23:00:29,516 - INFO - Created card: 2027-09-30_AgriAssurance_Program_Kosher_and_Halal_Investment_Component_Canada.md
+2026-12-10 23:00:29,519 - INFO - Created card: 2030-09-30_AgriMarketing_Grant_Programme_for_Small_and_Medium_Enterprises_Canada.md
+2026-12-10 23:00:29,525 - INFO - Created card: 2026-12-31_Broadband_Austria_2030_Connect__2nd_Tender.md
+2026-12-10 23:00:29,534 - INFO - Created card: 2026-12-31_Apply_for_Canadian_Agricultural_Strategic_Priorities_Program.md
+2026-12-10 23:00:29,537 - INFO - Created card: 2026-12-31_Funding_Available_for_Fish_Protection_and_Predation_Management_UK.md
+2026-12-10 23:00:29,545 - INFO - Created card: 2027-04-30_Applications_open_for_Rapid_Response_Grant_Australia.md
+2026-12-10 23:00:29,552 - INFO - Created card: Ongoing_RFAs_Finishing_Independent_Film_Production_Long_Documentary.md
+2026-12-10 23:00:29,562 - INFO - Created card: 2026-12-31_Applications_Open_for_Art_Commission_Grant.md
+2026-12-10 23:00:29,568 - INFO - Created card: 2026-12-31_Innovation_and_Technology_Lending_Program_for_Filipino_Inventors_Philippines.md
+2026-12-10 23:00:29,568 - WARNING - Card 2026-12-31_Innovation_and_Technology_Lending_Program_for_Filipino_Inventors_Philippines.md has unspecified fields (Org: Department of Science and Technology, Funding: Unspecified).
+2026-12-10 23:00:29,574 - INFO - Created card: Ongoing_Funding_for_Projects_Supporting_Business_and_Industry_Sustainability_Australia.md
+2026-12-10 23:00:29,574 - WARNING - Card Ongoing_Funding_for_Projects_Supporting_Business_and_Industry_Sustainability_Australia.md has unspecified fields (Org: Australian Government, Funding: Unspecified).
+2026-12-10 23:00:29,579 - INFO - Created card: 2026-12-31_Request_for_Applications_Short_Animation_Development_Grant.md
+2026-12-10 23:00:29,585 - INFO - Created card: 2026-12-31_Open_Call_for_Research_and_Experiment_Film_Grant.md
+2026-12-10 23:00:29,591 - INFO - Created card: 2026-12-31_Call_for_Applications_Film_Meeting_Grant_Program.md
+2026-12-10 23:00:30,013 - INFO - Created card: 2027-04-15_Energy_Management__Increased_Flexibility_in_the_Distribution_Network_for_Households_Au.md
+2026-12-10 23:00:30,020 - INFO - Created card: 2027-12-31_Apply_Now_Sustainable_Ground_Power_Supply_at_Airports_2026_Austria.md
+2026-12-10 23:00:30,029 - INFO - Created card: 2027-04-15_CFAs_Flexibility_in_the_Distribution_Network_for_Businesses_Municipalities_and_Associa.md
+2026-12-10 23:00:30,037 - INFO - Created card: 2026-12-11_Call_for_Proposals_Ekintzaile_Program_2026_Spain.md
+2026-12-10 23:00:30,040 - INFO - Created card: 2026-12-31_Apply_for_Dubbing_High-Quality_Foreign_Childrens_Films.md
+2026-12-10 23:00:30,056 - INFO - Created card: 2027-01-26_SMART_Call_10_Funding_Opportunity_for_Research_and_Development_Projects_2026.md
+2026-12-10 23:00:30,061 - INFO - Created card: 2026-12-31_Funding_Opportunity_for_Folk_Theatre_Production_Switzerland.md
+2026-12-10 23:00:30,061 - WARNING - Card 2026-12-31_Funding_Opportunity_for_Folk_Theatre_Production_Switzerland.md has unspecified fields (Org: Pro Helvetia, Funding: Unspecified).
+2026-12-10 23:00:30,066 - INFO - Created card: 2026-12-31_Grants_for_Artistic_or_Thematic_Research_Projects_Switzerland.md
+2026-12-10 23:00:30,066 - WARNING - Card 2026-12-31_Grants_for_Artistic_or_Thematic_Research_Projects_Switzerland.md has unspecified fields (Org: Pro Helvetia, Funding: Unspecified).
+2026-12-10 23:00:30,072 - INFO - Created card: 2026-12-31_Call_for_Applications_Idea_Grant_India.md
+2026-12-10 23:00:30,073 - WARNING - Card 2026-12-31_Call_for_Applications_Idea_Grant_India.md has unspecified fields (Org: Kerala Startup Mission, Funding: Unspecified).
+2026-12-10 23:00:30,077 - INFO - Created card: 2026-12-31_Applications_Open_for_Productisation_Grant_for_Startups_in_India.md
+2026-12-10 23:00:30,077 - WARNING - Card 2026-12-31_Applications_Open_for_Productisation_Grant_for_Startups_in_India.md has unspecified fields (Org: Kerala Startup Mission, Funding: Unspecified).
+2026-12-10 23:00:30,082 - INFO - Created card: 2026-12-31_Apply_for_the_WomenTransgender_Productisation_Grant_India.md
+2026-12-10 23:00:30,082 - WARNING - Card 2026-12-31_Apply_for_the_WomenTransgender_Productisation_Grant_India.md has unspecified fields (Org: Kerala Startup Mission, Funding: Unspecified).
+2026-12-10 23:00:30,085 - INFO - Created card: 2026-12-31_Open_Call_for_Market_Acceleration_Grant_India.md
+2026-12-10 23:00:30,085 - WARNING - Card 2026-12-31_Open_Call_for_Market_Acceleration_Grant_India.md has unspecified fields (Org: Kerala Startup Mission, Funding: Unspecified).
+2026-12-10 23:00:30,088 - INFO - Created card: 2026-12-31_Applications_open_for_Scale-up_Grant_India.md
+2026-12-10 23:00:30,088 - WARNING - Card 2026-12-31_Applications_open_for_Scale-up_Grant_India.md has unspecified fields (Org: Kerala Startup Mission, Funding: Unspecified).
+2026-12-10 23:00:30,094 - INFO - Created card: 2026-12-31_Request_for_Applications_BCDD_Startup_Grant_India.md
+2026-12-10 23:00:30,094 - WARNING - Card 2026-12-31_Request_for_Applications_BCDD_Startup_Grant_India.md has unspecified fields (Org: Kerala Startup Mission, Funding: Unspecified).
+2026-12-10 23:00:30,098 - INFO - Created card: 2026-12-31_Apply_now_for_Startup_India_Seed_Fund_Scheme.md
+2026-12-10 23:00:30,098 - WARNING - Card 2026-12-31_Apply_now_for_Startup_India_Seed_Fund_Scheme.md has unspecified fields (Org: Kerala Startup Mission, Funding: Unspecified).
+2026-12-10 23:00:30,101 - INFO - Created card: 2026-12-31_Pan-African_Incubation_Programme_for_EdTech_Startups.md
+2026-12-10 23:00:30,101 - WARNING - Card 2026-12-31_Pan-African_Incubation_Programme_for_EdTech_Startups.md has unspecified fields (Org: United Nations, Funding: Unspecified).
+2026-12-10 23:00:30,109 - INFO - Created card: 2026-12-31_Request_for_Proposals_Fast-Track_To_Impact_Programme.md
+2026-12-10 23:00:30,110 - WARNING - Card 2026-12-31_Request_for_Proposals_Fast-Track_To_Impact_Programme.md has unspecified fields (Org: ProVeg, Funding: Unspecified).
+2026-12-10 23:00:30,517 - INFO - Created card: 2027-06-30_Ignite_Program__Stream_A_Planning_in_Australia.md
+2026-12-10 23:00:30,548 - INFO - Created card: 2026-12-31_Apply_for_Primary_Producer_Recovery_Grants_Program_Australia.md
+2026-12-10 23:00:30,551 - INFO - Created card: 2027-06-30_Request_for_Proposals_Collie_Futures_Small_Grants_Program_Australia.md
+2026-12-10 23:00:30,564 - INFO - Created card: Ongoing_Open_Call_Powering_the_Regions_Industrial_Transformation_Stream_Australia.md
+2026-12-10 23:00:30,967 - INFO - Created card: Ongoing_St_John_Ambulance_Mental_Health_Literacy_Grant_Canada.md
+2026-12-10 23:00:30,967 - WARNING - Card Ongoing_St_John_Ambulance_Mental_Health_Literacy_Grant_Canada.md has unspecified fields (Org: Mental Health Foundation of Nova Scotia, Funding: Unspecified).
+2026-12-10 23:00:30,971 - INFO - Created card: Ongoing_Open_Call_SWEF_Enterprise_Fund_Business_Grant_UK.md
+2026-12-10 23:00:30,975 - INFO - Created card: Ongoing_Start-Up_Grant_to_support_Young_Entrepreneurs_in_United_Kingdom.md
+2026-12-10 23:00:30,985 - INFO - Created card: Ongoing_RFPs_Economic_Growth_Community_Grant_Program_Australia.md
+2026-12-10 23:00:31,002 - INFO - Created card: Ongoing_Apply_for_Greenovation_Agri_Mechanization_Challenge_India.md
+2026-12-10 23:00:31,002 - WARNING - Card Ongoing_Apply_for_Greenovation_Agri_Mechanization_Challenge_India.md has unspecified fields (Org: EarthON, Funding: Unspecified).
+2026-12-10 23:00:31,012 - INFO - Created card: 2026-12-31_Pan-African_MineTech_Startup_Incubation_Programme.md
+2026-12-10 23:00:31,012 - WARNING - Card 2026-12-31_Pan-African_MineTech_Startup_Incubation_Programme.md has unspecified fields (Org: United Nations, Funding: Unspecified).
+2026-12-10 23:00:31,020 - INFO - Created card: 2026-12-31_Call_for_Applications_Promoting_Understanding_Science_Austria.md
+2026-12-10 23:00:31,025 - INFO - Created card: 2026-12-31_Apply_Now_Agri-Food_Cluster_Transformation_Fund_Singapore.md
+2026-12-10 23:00:31,029 - INFO - Created card: Ongoing_Call_for_CreativeTech_Startups_to_join_Timbuktoo_Launchpad.md
+2026-12-10 23:00:31,029 - WARNING - Card Ongoing_Call_for_CreativeTech_Startups_to_join_Timbuktoo_Launchpad.md has unspecified fields (Org: United Nations, Funding: Unspecified).
+2026-12-10 23:00:31,031 - INFO - Created card: 2026-12-31_RFAs_Creative_Industries_Market_Entry_Funding_Program_Austria.md
+2026-12-10 23:00:31,417 - INFO - Created card: Ongoing_Open_Call_for_Regulatory_Engagement_Grants_Australia.md
+2026-12-10 23:00:31,417 - WARNING - Card Ongoing_Open_Call_for_Regulatory_Engagement_Grants_Australia.md has unspecified fields (Org: Energy Consumers Australia, Funding: Unspecified).
+2026-12-10 23:00:31,422 - INFO - Created card: Ongoing_Applications_open_for_Small_Research_Projects_Grants_Australia.md
+2026-12-10 23:00:31,423 - WARNING - Card Ongoing_Applications_open_for_Small_Research_Projects_Grants_Australia.md has unspecified fields (Org: Energy Consumers Australia, Funding: Unspecified).
+2026-12-10 23:00:31,441 - INFO - Created card: Ongoing_RFAs_Energy_Audit_Support_Program_for_Small_and_Medium-sized_Enterprises_Republic_of_Mold.md
+2026-12-10 23:00:31,441 - WARNING - Card Ongoing_RFAs_Energy_Audit_Support_Program_for_Small_and_Medium-sized_Enterprises_Republic_of_Mold.md has unspecified fields (Org: United Nations, Funding: Unspecified).
+2026-12-10 23:00:31,457 - INFO - Created card: 2026-12-31_CFAs_Development_Cooperation_Fund_for_Lithuania_2026.md
+2026-12-10 23:00:31,477 - INFO - Created card: 2026-12-31_CFPs_Regional_Tariff_Response_Initiative_in_British_Columbia_Canada.md
+2026-12-10 23:00:31,483 - INFO - Created card: 2026-12-31_Apply_Now_Regional_Quantum_Initiative_in_British_Columbia_Canada.md
+2026-12-10 23:00:31,858 - INFO - Created card: 2027-01-22_Great_Western_Highway_Closure_Small_Business_Support_Grant_Australia.md
+2026-12-10 23:00:31,869 - INFO - Created card: 2026-12-31_RFPs_South_West_Enterprise_Fund_Business_Grant_UK.md
+2026-12-10 23:00:31,880 - INFO - Created card: 2027-02-16_Call_for_Applications_Air_and_Missile_Defence_Procurement_Support.md
+2026-12-10 23:00:31,882 - INFO - Created card: 2027-02-16_RFPs_Ground_and_Naval_Defence_Platforms_and_Systems.md
+2026-12-10 23:00:31,884 - INFO - Created card: 2027-02-16_Apply_for_Unmanned_Systems_Industrial_Support_Fund_2027.md
+2026-12-10 23:00:31,893 - INFO - Created card: 2027-02-16_Call_for_C5ISR_and_Space_Systems_Common_Procurement_Initiative.md
+2026-12-10 23:00:31,901 - INFO - Created card: 2027-01-21_Eureka_Xecs_Call_6_for_Electronics_Innovation_Projects_Turkey.md
+2026-12-10 23:00:31,901 - WARNING - Card 2027-01-21_Eureka_Xecs_Call_6_for_Electronics_Innovation_Projects_Turkey.md has unspecified fields (Org: TUBITAK, Funding: Unspecified).
+2026-12-10 23:00:31,902 - INFO - Created card: 2027-01-21_Eureka_Xecs_Call_for_Electronic_Components_and_Systems_Projects_Canada.md
+2026-12-10 23:00:31,905 - INFO - Created card: Ongoing_Applications_open_for_Project_Support_Grant_Canada.md
+2026-12-10 23:00:31,912 - INFO - Created card: 2026-12-17_POLNORIS_Research_and_Innovation_Partnership_Programme_Poland.md
+2026-12-10 23:00:31,918 - INFO - Created card: 2027-02-16_Call_for_Defence_Platforms_Industrial_Reinforcement.md
+2026-12-10 23:00:31,920 - INFO - Created card: 2027-02-16_Call_for_Defence_Electronics_Manufacturing_Support.md
+2026-12-10 23:00:32,405 - INFO - Created card: 2026-12-31_2026_Innovation_Voucher_with_Deductible_Funding_Program_Austria.md
+2026-12-10 23:00:32,412 - INFO - Created card: 2026-12-31_Call_for_Applications_Market_Entry_Grant_Program_2026_Austria.md
+2026-12-10 23:00:32,419 - INFO - Created card: 2026-12-31_Applications_open_for_Basic_Program_2026_Austria.md
+2026-12-10 23:00:32,425 - INFO - Created card: 2026-12-31_Open_Call_for_Collective_Research_2026_Austria.md
+2026-12-10 23:00:32,432 - INFO - Created card: 2026-12-31_Apply_Now_Basic_Program_Small_Project_Austria.md
+2026-12-10 23:00:32,452 - INFO - Created card: 2027-01-02_Call_for_Expression_of_Interest_for_Tech-Savvy_SMEs.md
+2026-12-10 23:00:32,873 - INFO - Created card: Ongoing_SWEF_Enterprise_Fund_Business_Grant_for_Young_Entrepreneurs_United_Kingdom.md
+2026-12-10 23:00:32,878 - INFO - Created card: Ongoing_SWEF_Enterprise_Fund_Start-Up_Grant_United_Kingdom.md
+2026-12-10 23:00:32,884 - INFO - Created card: Ongoing_Seed_to_Scale_Program_for_Startup_Growth_and_Capital_Access_India.md
+2026-12-10 23:00:32,884 - WARNING - Card Ongoing_Seed_to_Scale_Program_for_Startup_Growth_and_Capital_Access_India.md has unspecified fields (Org: Whether founders are just beginning their journey or have already, Funding: Unspecified).
+2026-12-10 23:00:32,900 - INFO - Created card: Ongoing_Magic_Mind_AI_Accelerator_for_Startups_and_Scaleups.md
+2026-12-10 23:00:32,902 - INFO - Created card: Ongoing_GreenMantis_First_Open_Call_for_Net-Zero_Technology_Innovation_Projects.md
+2026-12-10 23:00:32,910 - INFO - Created card: 2027-01-26_Apply_Now_Large-Scale_Photonic_Quantum_Computing_Platform_Technologies.md
+2026-12-10 23:00:32,913 - INFO - Created card: 2027-01-14_Call_for_Grand_Challenge_on_Quantum_Sensors_for_Inertial_Navigation.md
+2026-12-10 23:00:32,915 - INFO - Created card: 2027-01-19_Call_for_Applications_Standards_for_Quantum_Technologies.md
+2026-12-10 23:00:33,341 - INFO - Created card: Ongoing_Applications_open_for_Kaleidoscope_Feature_Film_Support.md
+2026-12-10 23:00:33,349 - INFO - Created card: Ongoing_Apply_Now_Feature_Film_and_Long_Animation_Project_Development.md
+2026-12-10 23:16:27,120 - INFO - Loaded 41 existing cards for deduplication (41 need a deadline or apply-link repair).
+2026-12-10 23:16:27,120 - INFO - Starting WP API scrape of https://fundsforcompanies.fundsforngos.org/wp-json/wp/v2/posts
+2026-12-10 23:16:27,602 - INFO - Retired closed card: Ongoing_2026_Market-Oriented_Health_Technologies_Innovation_Call_Denmark.md
+2026-12-10 23:16:27,603 - INFO - Retired closed card: Ongoing_Adaptation_and_Resilience_ClimAccelerator_in_Tanzania_20262027.md
+2026-12-10 23:16:27,604 - INFO - Retired closed card: Ongoing_2026_Zagarolo_Game_City_Acceleration_Program_Italy.md
+2026-12-10 23:16:27,605 - INFO - Retired closed card: Ongoing_AWE_Tech_Innovation_Challenge_for_Indian_Startups.md
+2026-12-10 23:16:27,605 - INFO - Retired closed card: Ongoing_2026_Global_FinTech_Hackcelerator_Award.md
+2026-12-10 23:16:27,606 - INFO - Retired closed card: Ongoing_2026_BeActive_Sport_Awards_for_Peace_and_Unity.md
+2026-12-10 23:16:27,607 - INFO - Retired closed card: Ongoing_2026_BeActive_Sport_Awards_Inclusion_Initiative.md
+2026-12-10 23:16:27,607 - INFO - Retired closed card: Ongoing_2026_Africa_Earth_Observation_Challenge.md
+2026-12-10 23:16:27,609 - INFO - Created card: Ongoing_Advancing_Agri-tech_Manufacturing_and_Market_Readiness_Funding_Programme_UK.md
+2026-12-10 23:16:27,615 - INFO - Created card: Ongoing_2026_BioMedTech_Incubator_Grant_Opportunity_8211_Australia.md
+2026-12-10 23:16:27,616 - INFO - Retired closed card: Ongoing_202627_Building_Excellence_in_Support_and_Training_Program_Australia.md
+2026-12-10 23:16:27,619 - INFO - Created card: Ongoing_AI_Accelerator_for_Early-Stage_Startups_Estonia.md
+2026-12-10 23:16:27,621 - INFO - Created card: Ongoing_AIC_Raise_Startup_Challenge_for_Climate_and_Green_Solutions_India.md
+2026-12-10 23:16:27,621 - WARNING - Card Ongoing_AIC_Raise_Startup_Challenge_for_Climate_and_Green_Solutions_India.md has unspecified fields (Org: line: 31-January-2026 The AIC RAISE Business Incubator, in collaboration with Startup India (DPIIT),, Funding: Unspecified).
+2026-12-10 23:16:27,628 - INFO - Created card: Ongoing_Accelerator_for_Early-Stage_and_Growth_Startups_2026.md
+2026-12-10 23:16:27,628 - WARNING - Card Ongoing_Accelerator_for_Early-Stage_and_Growth_Startups_2026.md has unspecified fields (Org: Deadline: 4-March-2026 MassChallenge Switzerland, Funding: Unspecified).
+2026-12-10 23:16:27,633 - INFO - Created card: Ongoing_ACT_Energy_Innovation_Technology_Demonstration_Grant_Australia.md
+2026-12-10 23:16:27,636 - INFO - Created card: Ongoing_ACT_Policy_Challenge_Grant_for_Energy_Transition_Innovation_Australia.md
+2026-12-10 23:16:27,639 - INFO - Created card: Ongoing_ACT_Innovation_Ecosystem_Grant_for_Energy_Technology_Development_Australia.md
+2026-12-10 23:16:27,644 - INFO - Created card: Ongoing_African_Women_Entrepreneurship_Cooperative_Building_Leaders_and_Businesses.md
+2026-12-10 23:16:27,644 - WARNING - Card Ongoing_African_Women_Entrepreneurship_Cooperative_Building_Leaders_and_Businesses.md has unspecified fields (Org: African Women Entrepreneurship Cooperative, Funding: Unspecified).
+2026-12-10 23:16:27,645 - INFO - Created card: Ongoing_ADOPT_Programme_Funding_Support_for_Agricultural_Projects_UK.md
+2026-12-10 23:16:27,646 - INFO - Retired closed card: Ongoing_ATI_Programme_Strategic_Batch_EoI_2025_to_Strengthen_UK_Civil_Aerospace_Competitiveness.md
+2026-12-10 23:16:27,646 - INFO - Retired closed card: Ongoing_28th_Call_for_Proposals_by_CFC_to_Strengthen_Smallholder_Livelihoods.md
+2026-12-10 23:16:27,646 - INFO - Retired closed card: Ongoing_ACCESS_Program_to_Empower_Social_Startups_and_SMEs_with_Funding_and_Training_Myanmar.md
+2026-12-10 23:16:27,647 - INFO - Retired closed card: Ongoing_6th_REINFORCING_Open_Call_on_Responsible_Innovation.md
+2026-12-10 23:16:27,647 - INFO - Retired closed card: Ongoing_AI_Accelerator_Program_for_Early-Stage_Startups_Estonia.md
+2026-12-10 23:16:27,647 - INFO - Retired closed card: Ongoing_Accelerate_Your_Early-Stage_AI_Startup_with_the_AI_NATION_GRANT_Germany.md
+2026-12-10 23:16:27,648 - INFO - Retired closed card: Ongoing_ATMAN_30_HealthTech_Startup_Acceleration_Program_India.md
+2026-12-10 23:16:27,648 - INFO - Retired closed card: Ongoing_ASEAN-Australia_Centre_Grants_Program_2025-26.md
+2026-12-10 23:16:27,649 - INFO - Retired closed card: Ongoing_Africa_PachiPanda_Challenge_2025_Zambia.md
+2026-12-10 23:16:27,649 - INFO - Retired closed card: Ongoing_7th_Annual_Enthuse_Foundation_Pitch_Competition_to_Celebrate_Women_Entrepreneurs_US.md
+2026-12-10 23:16:27,650 - INFO - Retired closed card: Ongoing_3ZERO_Circular_and_Eco-Innovative_Entrepreneurship_Program_Myanmar.md
+2026-12-10 23:16:27,650 - INFO - Retired closed card: Ongoing_9th_Edition_of_The_Liveability_Challenge_Cool_Earth_Theme.md
+2026-12-10 23:16:27,651 - INFO - Retired closed card: Ongoing_AIM-AHEAD_and_NCATS_Health_Data_Science_Training_Program__Cohort_3_US.md
+2026-12-10 23:16:27,651 - INFO - Retired closed card: Ongoing_AIM-AHEAD_Bridge2AI_for_Clinical_Care_Training_Program_US.md
+2026-12-10 23:16:27,652 - INFO - Retired closed card: Ongoing_AIM-AHEAD_Bridge2AI_AI-READI_Training_Program_2025-26_US.md
+2026-12-10 23:16:27,652 - INFO - Retired closed card: Ongoing_8th_Annual_DataTribe_Challenge_for_Cybersecurity_Startups_North_America.md
+2026-12-10 23:16:27,652 - INFO - Retired closed card: Ongoing_AgTech_and_FoodTech_Incubation_and_Sandbox_Programs_for_Entrepreneurs_Thailand.md
+2026-12-10 23:16:27,653 - INFO - Retired closed card: Ongoing_Active_Travel_Business_Grants_to_Support_Greener_Commuting_United_Kingdom.md
+2026-12-10 23:16:27,653 - INFO - Retired closed card: Ongoing_Aboriginal_Tourism_Grant_Program_Round_9_to_Support_Cultural_Tourism_Development_Australi.md
+2026-12-10 23:16:27,653 - INFO - Retired closed card: Ongoing_Google_for_Startups_Accelerator_Africa_to_Empower_Seed_to_Series_A_Tech_Startups_South_Af.md
+2026-12-10 23:16:27,654 - INFO - Retired closed card: Ongoing_ABBA_Open_Call_for_Blue_Economy_Innovators.md
+2026-12-10 23:16:27,654 - INFO - Retired closed card: Ongoing_African_Women_in_Digital_Health_Mentorship_Program.md
+2026-12-10 23:16:28,119 - INFO - Created card: 2027-04-30_Submit_Applications_for_WADTF_Digital_Trade_Grant_Program.md
+2026-12-10 23:16:28,127 - INFO - Created card: 2026-12-31_Call_for_Applications_develoPPP_Ventures_Growth_Funding_for_Start-ups.md
+2026-12-10 23:16:28,129 - INFO - Created card: 2027-01-15_2nd_Call_of_the_BSGN_Agri-food_Industry_Accelerator.md
+2026-12-10 23:16:28,129 - WARNING - Card 2027-01-15_2nd_Call_of_the_BSGN_Agri-food_Industry_Accelerator.md has unspecified fields (Org: ESA, Funding: Unspecified).
+2026-12-10 23:16:28,138 - INFO - Created card: Ongoing_The_Impact_Accelerator_for_Young_African_Innovators.md
+2026-12-10 23:16:28,138 - WARNING - Card Ongoing_The_Impact_Accelerator_for_Young_African_Innovators.md has unspecified fields (Org: African Masterclass Series, Funding: Unspecified).
+2026-12-10 23:16:28,147 - INFO - Created card: 2026-12-31_Open_Call_for_Rio_de_Janeiro_Botanical_Garden_Research_Institute_Brazil.md
+2026-12-10 23:16:28,147 - WARNING - Card 2026-12-31_Open_Call_for_Rio_de_Janeiro_Botanical_Garden_Research_Institute_Brazil.md has unspecified fields (Org: Deadline Date: 31 December 2026 The Rio de Janeiro Botanical Garden Research Institute (JBRJ), Funding: Unspecified).
+2026-12-10 23:16:28,159 - INFO - Created card: Ongoing_NSW_Womens_Week_Grants_for_Gender_Equality_Initiatives_Australia.md
+2026-12-10 23:16:28,174 - INFO - Created card: 2027-03-12_CFPs_Aboriginal_Tourism_Development_Grant_Program_Round_2_Australia.md
+2026-12-10 23:16:28,185 - INFO - Created card: 2027-02-05_Call_for_Applications_Community_Fund_New_Zealand.md
+2026-12-10 23:16:28,193 - INFO - Created card: 2027-05-27_US-Africa_Strategic_Investment_Program.md
+2026-12-10 23:16:28,204 - INFO - Created card: 2026-12-31_RFPs_Regional_Events_Fund_New_Zealand.md
+2026-12-10 23:16:28,208 - INFO - Created card: 2027-03-05_Open_Call_for_Feasibility_Fund_New_Zealand.md
+2026-12-10 23:16:28,214 - INFO - Created card: 2027-04-30_Call_for_Applications_Small_Grants_20262027_Australia.md
+2026-12-10 23:16:28,220 - INFO - Created card: 2027-04-30_Applications_open_for_Medium_Grants_Program_20262027_Australia.md
+2026-12-10 23:16:28,226 - INFO - Created card: 2027-04-30_Submit_Applications_for_Large_Grants_20262027_Australia.md
+2026-12-10 23:16:28,235 - INFO - Created card: 2026-12-31_Applications_open_for_Street_Banner_Hire_Support_Program_Australia.md
+2026-12-10 23:16:28,235 - WARNING - Card 2026-12-31_Applications_open_for_Street_Banner_Hire_Support_Program_Australia.md has unspecified fields (Org: City of Sydney, Funding: Unspecified).
+2026-12-10 23:16:28,240 - INFO - Created card: 2026-12-31_Submit_Applications_for_Venue_Hire_Support_Grant_Program_Australia.md
+2026-12-10 23:16:28,240 - WARNING - Card 2026-12-31_Submit_Applications_for_Venue_Hire_Support_Grant_Program_Australia.md has unspecified fields (Org: City of Sydney, Funding: Unspecified).
+2026-12-10 23:16:28,246 - INFO - Created card: 2027-04-30_Open_Call_Unincorporated_Group_Grant_2026-2027_Australia.md
+2026-12-10 23:16:28,254 - INFO - Created card: 2027-04-30_Request_for_Applications_Emergency_Grant_20262027_Australia.md
+2026-12-10 23:16:28,701 - INFO - Created card: 2026-12-31_Applications_open_for_Angling_Improvement_Fund_UK.md
+2026-12-10 23:16:28,709 - INFO - Created card: 2026-12-31_Apply_for_Film_Fund_Pandemic_Guarantee_Scheme_Netherlands.md
+2026-12-10 23:16:28,713 - INFO - Created card: 2026-12-31_Broadband_Austria_2030_Access_Funding_Programme.md
+2026-12-10 23:16:28,719 - INFO - Created card: 2026-12-31_Broadband_GigaApp_Program_2030_Austria.md
+2026-12-10 23:16:28,719 - WARNING - Card 2026-12-31_Broadband_GigaApp_Program_2030_Austria.md has unspecified fields (Org: Austrian Research Promotion Agency, Funding: Unspecified).
+2026-12-10 23:16:28,729 - INFO - Created card: 2027-09-30_AgriAssurance_Program_Kosher_and_Halal_Investment_Component_Canada.md
+2026-12-10 23:16:28,732 - INFO - Created card: 2030-09-30_AgriMarketing_Grant_Programme_for_Small_and_Medium_Enterprises_Canada.md
+2026-12-10 23:16:28,738 - INFO - Created card: 2026-12-31_Broadband_Austria_2030_Connect__2nd_Tender.md
+2026-12-10 23:16:28,746 - INFO - Created card: 2026-12-31_Apply_for_Canadian_Agricultural_Strategic_Priorities_Program.md
+2026-12-10 23:16:28,749 - INFO - Created card: 2026-12-31_Funding_Available_for_Fish_Protection_and_Predation_Management_UK.md
+2026-12-10 23:16:28,756 - INFO - Created card: 2027-04-30_Applications_open_for_Rapid_Response_Grant_Australia.md
+2026-12-10 23:16:28,763 - INFO - Created card: Ongoing_RFAs_Finishing_Independent_Film_Production_Long_Documentary.md
+2026-12-10 23:16:28,772 - INFO - Created card: 2026-12-31_Applications_Open_for_Art_Commission_Grant.md
+2026-12-10 23:16:28,778 - INFO - Created card: 2026-12-31_Innovation_and_Technology_Lending_Program_for_Filipino_Inventors_Philippines.md
+2026-12-10 23:16:28,778 - WARNING - Card 2026-12-31_Innovation_and_Technology_Lending_Program_for_Filipino_Inventors_Philippines.md has unspecified fields (Org: Department of Science and Technology, Funding: Unspecified).
+2026-12-10 23:16:28,783 - INFO - Created card: Ongoing_Funding_for_Projects_Supporting_Business_and_Industry_Sustainability_Australia.md
+2026-12-10 23:16:28,783 - WARNING - Card Ongoing_Funding_for_Projects_Supporting_Business_and_Industry_Sustainability_Australia.md has unspecified fields (Org: Australian Government, Funding: Unspecified).
+2026-12-10 23:16:28,788 - INFO - Created card: 2026-12-31_Request_for_Applications_Short_Animation_Development_Grant.md
+2026-12-10 23:16:28,794 - INFO - Created card: 2026-12-31_Open_Call_for_Research_and_Experiment_Film_Grant.md
+2026-12-10 23:16:28,801 - INFO - Created card: 2026-12-31_Call_for_Applications_Film_Meeting_Grant_Program.md
+2026-12-10 23:16:29,185 - INFO - Created card: 2027-04-15_Energy_Management__Increased_Flexibility_in_the_Distribution_Network_for_Households_Au.md
+2026-12-10 23:16:29,191 - INFO - Created card: 2027-12-31_Apply_Now_Sustainable_Ground_Power_Supply_at_Airports_2026_Austria.md
+2026-12-10 23:16:29,200 - INFO - Created card: 2027-04-15_CFAs_Flexibility_in_the_Distribution_Network_for_Businesses_Municipalities_and_Associa.md
+2026-12-10 23:16:29,209 - INFO - Created card: 2026-12-11_Call_for_Proposals_Ekintzaile_Program_2026_Spain.md
+2026-12-10 23:16:29,212 - INFO - Created card: 2026-12-31_Apply_for_Dubbing_High-Quality_Foreign_Childrens_Films.md
+2026-12-10 23:16:29,230 - INFO - Created card: 2027-01-26_SMART_Call_10_Funding_Opportunity_for_Research_and_Development_Projects_2026.md
+2026-12-10 23:16:29,235 - INFO - Created card: 2026-12-31_Funding_Opportunity_for_Folk_Theatre_Production_Switzerland.md
+2026-12-10 23:16:29,235 - WARNING - Card 2026-12-31_Funding_Opportunity_for_Folk_Theatre_Production_Switzerland.md has unspecified fields (Org: Pro Helvetia, Funding: Unspecified).
+2026-12-10 23:16:29,240 - INFO - Created card: 2026-12-31_Grants_for_Artistic_or_Thematic_Research_Projects_Switzerland.md
+2026-12-10 23:16:29,240 - WARNING - Card 2026-12-31_Grants_for_Artistic_or_Thematic_Research_Projects_Switzerland.md has unspecified fields (Org: Pro Helvetia, Funding: Unspecified).
+2026-12-10 23:16:29,246 - INFO - Created card: 2026-12-31_Call_for_Applications_Idea_Grant_India.md
+2026-12-10 23:16:29,246 - WARNING - Card 2026-12-31_Call_for_Applications_Idea_Grant_India.md has unspecified fields (Org: Kerala Startup Mission, Funding: Unspecified).
+2026-12-10 23:16:29,251 - INFO - Created card: 2026-12-31_Applications_Open_for_Productisation_Grant_for_Startups_in_India.md
+2026-12-10 23:16:29,251 - WARNING - Card 2026-12-31_Applications_Open_for_Productisation_Grant_for_Startups_in_India.md has unspecified fields (Org: Kerala Startup Mission, Funding: Unspecified).
+2026-12-10 23:16:29,256 - INFO - Created card: 2026-12-31_Apply_for_the_WomenTransgender_Productisation_Grant_India.md
+2026-12-10 23:16:29,256 - WARNING - Card 2026-12-31_Apply_for_the_WomenTransgender_Productisation_Grant_India.md has unspecified fields (Org: Kerala Startup Mission, Funding: Unspecified).
+2026-12-10 23:16:29,259 - INFO - Created card: 2026-12-31_Open_Call_for_Market_Acceleration_Grant_India.md
+2026-12-10 23:16:29,259 - WARNING - Card 2026-12-31_Open_Call_for_Market_Acceleration_Grant_India.md has unspecified fields (Org: Kerala Startup Mission, Funding: Unspecified).
+2026-12-10 23:16:29,262 - INFO - Created card: 2026-12-31_Applications_open_for_Scale-up_Grant_India.md
+2026-12-10 23:16:29,262 - WARNING - Card 2026-12-31_Applications_open_for_Scale-up_Grant_India.md has unspecified fields (Org: Kerala Startup Mission, Funding: Unspecified).
+2026-12-10 23:16:29,266 - INFO - Created card: 2026-12-31_Request_for_Applications_BCDD_Startup_Grant_India.md
+2026-12-10 23:16:29,266 - WARNING - Card 2026-12-31_Request_for_Applications_BCDD_Startup_Grant_India.md has unspecified fields (Org: Kerala Startup Mission, Funding: Unspecified).
+2026-12-10 23:16:29,270 - INFO - Created card: 2026-12-31_Apply_now_for_Startup_India_Seed_Fund_Scheme.md
+2026-12-10 23:16:29,270 - WARNING - Card 2026-12-31_Apply_now_for_Startup_India_Seed_Fund_Scheme.md has unspecified fields (Org: Kerala Startup Mission, Funding: Unspecified).
+2026-12-10 23:16:29,273 - INFO - Created card: 2026-12-31_Pan-African_Incubation_Programme_for_EdTech_Startups.md
+2026-12-10 23:16:29,273 - WARNING - Card 2026-12-31_Pan-African_Incubation_Programme_for_EdTech_Startups.md has unspecified fields (Org: United Nations, Funding: Unspecified).
+2026-12-10 23:16:29,281 - INFO - Created card: 2026-12-31_Request_for_Proposals_Fast-Track_To_Impact_Programme.md
+2026-12-10 23:16:29,281 - WARNING - Card 2026-12-31_Request_for_Proposals_Fast-Track_To_Impact_Programme.md has unspecified fields (Org: ProVeg, Funding: Unspecified).
+2026-12-10 23:16:29,666 - INFO - Created card: 2027-06-30_Ignite_Program__Stream_A_Planning_in_Australia.md
+2026-12-10 23:16:29,699 - INFO - Created card: 2026-12-31_Apply_for_Primary_Producer_Recovery_Grants_Program_Australia.md
+2026-12-10 23:16:29,703 - INFO - Created card: 2027-06-30_Request_for_Proposals_Collie_Futures_Small_Grants_Program_Australia.md
+2026-12-10 23:16:29,715 - INFO - Created card: Ongoing_Open_Call_Powering_the_Regions_Industrial_Transformation_Stream_Australia.md
+2026-12-10 23:16:30,130 - INFO - Created card: Ongoing_St_John_Ambulance_Mental_Health_Literacy_Grant_Canada.md
+2026-12-10 23:16:30,130 - WARNING - Card Ongoing_St_John_Ambulance_Mental_Health_Literacy_Grant_Canada.md has unspecified fields (Org: Mental Health Foundation of Nova Scotia, Funding: Unspecified).
+2026-12-10 23:16:30,136 - INFO - Created card: Ongoing_Open_Call_SWEF_Enterprise_Fund_Business_Grant_UK.md
+2026-12-10 23:16:30,140 - INFO - Created card: Ongoing_Start-Up_Grant_to_support_Young_Entrepreneurs_in_United_Kingdom.md
+2026-12-10 23:16:30,151 - INFO - Created card: Ongoing_RFPs_Economic_Growth_Community_Grant_Program_Australia.md
+2026-12-10 23:16:30,173 - INFO - Created card: Ongoing_Apply_for_Greenovation_Agri_Mechanization_Challenge_India.md
+2026-12-10 23:16:30,173 - WARNING - Card Ongoing_Apply_for_Greenovation_Agri_Mechanization_Challenge_India.md has unspecified fields (Org: EarthON, Funding: Unspecified).
+2026-12-10 23:16:30,191 - INFO - Created card: 2026-12-31_Pan-African_MineTech_Startup_Incubation_Programme.md
+2026-12-10 23:16:30,191 - WARNING - Card 2026-12-31_Pan-African_MineTech_Startup_Incubation_Programme.md has unspecified fields (Org: United Nations, Funding: Unspecified).
+2026-12-10 23:16:30,201 - INFO - Created card: 2026-12-31_Call_for_Applications_Promoting_Understanding_Science_Austria.md
+2026-12-10 23:16:30,208 - INFO - Created card: 2026-12-31_Apply_Now_Agri-Food_Cluster_Transformation_Fund_Singapore.md
+2026-12-10 23:16:30,214 - INFO - Created card: Ongoing_Call_for_CreativeTech_Startups_to_join_Timbuktoo_Launchpad.md
+2026-12-10 23:16:30,214 - WARNING - Card Ongoing_Call_for_CreativeTech_Startups_to_join_Timbuktoo_Launchpad.md has unspecified fields (Org: United Nations, Funding: Unspecified).
+2026-12-10 23:16:30,216 - INFO - Created card: 2026-12-31_RFAs_Creative_Industries_Market_Entry_Funding_Program_Austria.md
+2026-12-10 23:16:30,626 - INFO - Created card: Ongoing_Open_Call_for_Regulatory_Engagement_Grants_Australia.md
+2026-12-10 23:16:30,626 - WARNING - Card Ongoing_Open_Call_for_Regulatory_Engagement_Grants_Australia.md has unspecified fields (Org: Energy Consumers Australia, Funding: Unspecified).
+2026-12-10 23:16:30,633 - INFO - Created card: Ongoing_Applications_open_for_Small_Research_Projects_Grants_Australia.md
+2026-12-10 23:16:30,633 - WARNING - Card Ongoing_Applications_open_for_Small_Research_Projects_Grants_Australia.md has unspecified fields (Org: Energy Consumers Australia, Funding: Unspecified).
+2026-12-10 23:16:30,647 - INFO - Created card: Ongoing_RFAs_Energy_Audit_Support_Program_for_Small_and_Medium-sized_Enterprises_Republic_of_Mold.md
+2026-12-10 23:16:30,647 - WARNING - Card Ongoing_RFAs_Energy_Audit_Support_Program_for_Small_and_Medium-sized_Enterprises_Republic_of_Mold.md has unspecified fields (Org: United Nations, Funding: Unspecified).
+2026-12-10 23:16:30,664 - INFO - Created card: 2026-12-31_CFAs_Development_Cooperation_Fund_for_Lithuania_2026.md
+2026-12-10 23:16:30,684 - INFO - Created card: 2026-12-31_CFPs_Regional_Tariff_Response_Initiative_in_British_Columbia_Canada.md
+2026-12-10 23:16:30,689 - INFO - Created card: 2026-12-31_Apply_Now_Regional_Quantum_Initiative_in_British_Columbia_Canada.md
+2026-12-10 23:16:31,095 - INFO - Created card: 2027-01-22_Great_Western_Highway_Closure_Small_Business_Support_Grant_Australia.md
+2026-12-10 23:16:31,109 - INFO - Created card: 2026-12-31_RFPs_South_West_Enterprise_Fund_Business_Grant_UK.md
+2026-12-10 23:16:31,119 - INFO - Created card: 2027-02-16_Call_for_Applications_Air_and_Missile_Defence_Procurement_Support.md
+2026-12-10 23:16:31,121 - INFO - Created card: 2027-02-16_RFPs_Ground_and_Naval_Defence_Platforms_and_Systems.md
+2026-12-10 23:16:31,122 - INFO - Created card: 2027-02-16_Apply_for_Unmanned_Systems_Industrial_Support_Fund_2027.md
+2026-12-10 23:16:31,130 - INFO - Created card: 2027-02-16_Call_for_C5ISR_and_Space_Systems_Common_Procurement_Initiative.md
+2026-12-10 23:16:31,137 - INFO - Created card: 2027-01-21_Eureka_Xecs_Call_6_for_Electronics_Innovation_Projects_Turkey.md
+2026-12-10 23:16:31,137 - WARNING - Card 2027-01-21_Eureka_Xecs_Call_6_for_Electronics_Innovation_Projects_Turkey.md has unspecified fields (Org: TUBITAK, Funding: Unspecified).
+2026-12-10 23:16:31,138 - INFO - Created card: 2027-01-21_Eureka_Xecs_Call_for_Electronic_Components_and_Systems_Projects_Canada.md
+2026-12-10 23:16:31,142 - INFO - Created card: Ongoing_Applications_open_for_Project_Support_Grant_Canada.md
+2026-12-10 23:16:31,148 - INFO - Created card: 2026-12-17_POLNORIS_Research_and_Innovation_Partnership_Programme_Poland.md
+2026-12-10 23:16:31,155 - INFO - Created card: 2027-02-16_Call_for_Defence_Platforms_Industrial_Reinforcement.md
+2026-12-10 23:16:31,156 - INFO - Created card: 2027-02-16_Call_for_Defence_Electronics_Manufacturing_Support.md
+2026-12-10 23:16:31,567 - INFO - Created card: 2026-12-31_2026_Innovation_Voucher_with_Deductible_Funding_Program_Austria.md
+2026-12-10 23:16:31,572 - INFO - Created card: 2026-12-31_Call_for_Applications_Market_Entry_Grant_Program_2026_Austria.md
+2026-12-10 23:16:31,576 - INFO - Created card: 2026-12-31_Applications_open_for_Basic_Program_2026_Austria.md
+2026-12-10 23:16:31,580 - INFO - Created card: 2026-12-31_Open_Call_for_Collective_Research_2026_Austria.md
+2026-12-10 23:16:31,585 - INFO - Created card: 2026-12-31_Apply_Now_Basic_Program_Small_Project_Austria.md
+2026-12-10 23:16:31,604 - INFO - Created card: 2027-01-02_Call_for_Expression_of_Interest_for_Tech-Savvy_SMEs.md
+2026-12-10 23:16:32,010 - INFO - Created card: Ongoing_SWEF_Enterprise_Fund_Business_Grant_for_Young_Entrepreneurs_United_Kingdom.md
+2026-12-10 23:16:32,015 - INFO - Created card: Ongoing_SWEF_Enterprise_Fund_Start-Up_Grant_United_Kingdom.md
+2026-12-10 23:16:32,020 - INFO - Created card: Ongoing_Seed_to_Scale_Program_for_Startup_Growth_and_Capital_Access_India.md
+2026-12-10 23:16:32,020 - WARNING - Card Ongoing_Seed_to_Scale_Program_for_Startup_Growth_and_Capital_Access_India.md has unspecified fields (Org: Whether founders are just beginning their journey or have already, Funding: Unspecified).
+2026-12-10 23:16:32,037 - INFO - Created card: Ongoing_Magic_Mind_AI_Accelerator_for_Startups_and_Scaleups.md
+2026-12-10 23:16:32,039 - INFO - Created card: Ongoing_GreenMantis_First_Open_Call_for_Net-Zero_Technology_Innovation_Projects.md
+2026-12-10 23:16:32,048 - INFO - Created card: 2027-01-26_Apply_Now_Large-Scale_Photonic_Quantum_Computing_Platform_Technologies.md
+2026-12-10 23:16:32,050 - INFO - Created card: 2027-01-14_Call_for_Grand_Challenge_on_Quantum_Sensors_for_Inertial_Navigation.md
+2026-12-10 23:16:32,052 - INFO - Created card: 2027-01-19_Call_for_Applications_Standards_for_Quantum_Technologies.md
+2026-12-10 23:16:32,486 - INFO - Created card: Ongoing_Applications_open_for_Kaleidoscope_Feature_Film_Support.md
+2026-12-10 23:16:32,493 - INFO - Created card: Ongoing_Apply_Now_Feature_Film_and_Long_Animation_Project_Development.md
+2026-12-10 23:16:32,493 - INFO - Scrape completed. Created 100 new cards.

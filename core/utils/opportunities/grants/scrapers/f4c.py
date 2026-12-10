@@ -61,10 +61,14 @@ ffh.setFormatter(logging.Formatter("%(asctime)s - %(levelname)s - %(message)s"))
 failure_logger.addHandler(ffh)
 
 
+# Old cards re-read per run to fill a missing deadline or apply link.
+MAX_REPAIRS = 400
+
+
 def normalize_date(date_str):
     if not date_str:
         return None
-    date_str = date_str.strip()
+    date_str = re.sub(r"[\s-]+", " ", date_str.strip().replace(",", ""))
     for fmt in ("%B %d, %Y", "%B %d %Y", "%d %B %Y", "%Y-%m-%d"):
         try:
             return datetime.strptime(date_str, fmt).strftime("%Y-%m-%d")
@@ -73,11 +77,17 @@ def normalize_date(date_str):
     return None
 
 
-def get_existing_urls():
-    urls = set()
+def get_existing_cards():
+    """Source URL -> (card path, needs_repair) for every grant card.
+
+    A card needs repair (Ray 2026-12-10) when its deadline fell back to
+    "Ongoing" or its Applying Link is the source page itself: every grant
+    has a closing date, and the source must never be shown as the place to
+    apply. Repair re-reads the post and rewrites (or retires) the card."""
+    cards = {}
     grants_dir = BASE_DIR / "02_grants"
     if not grants_dir.exists():
-        return urls
+        return cards
     for f in grants_dir.glob("*.md"):
         if f.name == "template.md" or f.name == "registry_audit_log.md":
             continue
@@ -85,10 +95,17 @@ def get_existing_urls():
             content = f.read_text(encoding="utf-8")
             match = re.search(r"\*\*Source\*\*:\s*(https?://[^\s\n\)]+)", content)
             if match:
-                urls.add(match.group(1).strip())
+                url = match.group(1).strip()
+                link = re.search(r"\*\*Applying Link\*\*:\s*(\S+)", content)
+                verified = re.search(r"Verification Status\*\*:\s*VERIFIED", content)
+                needs_repair = not verified and (
+                    re.search(r"\*\*Deadline\*\*:\s*Ongoing", content) is not None
+                    or (link is not None and link.group(1).strip() == url)
+                )
+                cards[url] = (f, needs_repair)
         except:
             continue
-    return urls
+    return cards
 
 
 def get_active_source():
@@ -117,8 +134,11 @@ def run():
         return
 
     api_url = f"{base_url.rstrip('/')}/wp-json/wp/v2/posts"
-    existing_urls = get_existing_urls()
-    scraper_logger.info(f"Loaded {len(existing_urls)} existing URLs for deduplication.")
+    existing_cards = get_existing_cards()
+    scraper_logger.info(
+        f"Loaded {len(existing_cards)} existing cards for deduplication "
+        f"({sum(1 for _, r in existing_cards.values() if r)} need a deadline or apply-link repair)."
+    )
 
     session = requests.Session()
     # Retries with backoff on every API call: a transient upstream error
@@ -143,12 +163,22 @@ def run():
 
     scraper_logger.info(f"Starting WP API scrape of {api_url}")
 
-    while len(new_opportunities) < 100:
-        params = {
-            "per_page": 100,
-            "page": page,
-            "_fields": "id,title,link,date,content,tags,area,grant-size,grant-duration,class_list",
-        }
+    fields = "id,title,link,date,content,tags,area,grant-size,grant-duration,class_list"
+    # Cards to repair are fetched by slug first (old posts sit deep in the
+    # paging), 50 per request; then the newest pages for new cards.
+    repair_slugs = [
+        u.rstrip("/").rsplit("/", 1)[-1]
+        for u, (_, needs) in existing_cards.items()
+        if needs
+    ][:MAX_REPAIRS]
+    repair_batches = [repair_slugs[i : i + 50] for i in range(0, len(repair_slugs), 50)]
+
+    while repair_batches or len(new_opportunities) < 100:
+        repairing = bool(repair_batches)
+        if repairing:
+            params = {"slug": ",".join(repair_batches.pop(0)), "per_page": 100, "_fields": fields}
+        else:
+            params = {"per_page": 100, "page": page, "_fields": fields}
         try:
             resp = session.get(api_url, params=params, timeout=30)
             if resp.status_code != 200:
@@ -159,6 +189,8 @@ def run():
 
             posts = resp.json()
             if not posts:
+                if repairing:
+                    continue
                 break
             if not isinstance(posts, list):
                 # WP error payloads are dicts ({"code": ..., "message": ...});
@@ -172,13 +204,19 @@ def run():
             total_pages = int(resp.headers.get("X-WP-TotalPages", 1))
 
             for post in posts:
-                if len(new_opportunities) >= 100:
-                    break
 
                 try:
                     source_url = post["link"]
-                    if source_url in existing_urls:
+                    old_card = None
+                    if source_url not in existing_cards and len(new_opportunities) >= 100:
                         continue
+                    if source_url in existing_cards:
+                        path, needs_repair = existing_cards[source_url]
+                        if not needs_repair:
+                            continue
+                        # Repair once per run.
+                        existing_cards[source_url] = (path, False)
+                        old_card = path
 
                     title = post["title"]["rendered"]
                     raw_content = post["content"]["rendered"]
@@ -186,8 +224,9 @@ def run():
                     text_content = soup.get_text(" ", strip=True)
 
                     # Deadline
+                    # Both "Deadline Date: May 1, 2026" and "Deadline: May 1, 2026".
                     deadline_match = re.search(
-                        r"Deadline Date:\s*([A-Z][a-z]+\s+\d{1,2},?\s+\d{4})",
+                        r"Deadline(?: Date)?\s*:\s*(\d{1,2}[\s-]+[A-Z][a-z]+,?[\s-]+\d{4}|[A-Z][a-z]+\s+\d{1,2},?\s+\d{4})",
                         text_content,
                     )
                     deadline = (
@@ -196,6 +235,9 @@ def run():
                         else None
                     )
                     if deadline and deadline < today:
+                        if old_card is not None and old_card.exists():
+                            old_card.unlink()
+                            scraper_logger.info(f"Retired closed card: {old_card.name}")
                         continue
 
                     # Funding - FIXED: escaped $ sign
@@ -225,8 +267,13 @@ def run():
                         "instagram",
                         "youtube",
                         "quora",
-                        "google",
-                        "apple",
+                        # Trackers and widgets only: a funder's own site
+                        # (startup.google.com) is the real apply link.
+                        "googletagmanager",
+                        "google-analytics",
+                        "googleapis",
+                        "googlesyndication",
+                        "apps.apple.com",
                         "eepurl.com",
                         "wordpress.org",
                         "cookieconsent",
@@ -268,6 +315,11 @@ def run():
                                     applying_link = l["href"]
                                     applying_org_candidate = l.get_text().strip()
                                     break
+
+                    # Never point applicants at the source page: no official
+                    # link found means no apply link on the card.
+                    if applying_link == source_url:
+                        applying_link = "N/A"
 
                     # Organization detection
                     org = "Unspecified"
@@ -515,8 +567,11 @@ def run():
                     tmp_path = filepath.with_name(filepath.name + f".tmp{os.getpid()}")
                     tmp_path.write_text(card_content, encoding="utf-8")
                     os.replace(tmp_path, filepath)
+                    if old_card is not None and old_card != filepath and old_card.exists():
+                        old_card.unlink()
                     scraper_logger.info(f"Created card: {filename}")
-                    new_opportunities.append(source_url)
+                    if old_card is None:
+                        new_opportunities.append(source_url)
                     if org == "Unspecified" or funding == "Unspecified":
                         scraper_logger.warning(
                             f"Card {filename} has unspecified fields (Org: {org}, Funding: {funding})."
@@ -530,6 +585,8 @@ def run():
                     )
                     continue
 
+            if repairing:
+                continue
             if page >= total_pages:
                 break
             page += 1
