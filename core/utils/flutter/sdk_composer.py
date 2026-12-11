@@ -29,7 +29,7 @@ NL = chr(10)
 FAILED_SDKS = []
 
 # Explicit, loud opt-out for running SDK installers cloned from a mutable ref
-# without a sha256 pin - mirrors the engine's STARTUPOS_ALLOW_UNPINNED gate.
+# without a sha256 pin.
 ALLOW_UNPINNED_ENV = "ROKCT_ALLOW_UNPINNED_SDKS"
 
 # build_runner has no watchdog of its own and inherits this script's stdin, so

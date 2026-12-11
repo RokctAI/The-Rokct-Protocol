@@ -22,7 +22,7 @@ import hashlib
 PROJECT_ROOT = os.getcwd()
 
 # Explicit, loud opt-out for running SDK installers cloned from a mutable ref
-# without a sha256 pin - mirrors the engine's STARTUPOS_ALLOW_UNPINNED gate.
+# without a sha256 pin.
 ALLOW_UNPINNED_ENV = "ROKCT_ALLOW_UNPINNED_SDKS"
 
 

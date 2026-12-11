@@ -51,30 +51,9 @@ GITHUB_REPO = "RokctAI/The-Rokct-Protocol"
 LOCKFILE_NAME = "protocol.lock.json"
 
 _DELEGATES = "core/utils/agent_delegation"
-_ENGINE = "core/utils/startup_os"
 _SCRIPTS = "core/skills/agent_delegation/scripts"
 _OPPORTUNITIES = "core/utils/opportunities"
 _OPP_SCRIPTS = "core/skills/.rok/opportunities_registry/scripts"
-
-# Must match ENGINE_MODULES in core/skills/.rok/startup_os/scripts/_bootstrap.py.
-ENGINE_MODULES = (
-    "__init__.py",
-    "errors.py",
-    "paths.py",
-    "parser.py",
-    "jurisdictions.py",
-    "compliance.py",
-    "template_engine.py",
-    "documents.py",
-    "safe_io.py",
-    "schemas.py",
-    "compiler.py",
-    "agent_bridge.py",
-    "polish.py",
-    "branding.py",
-    "render_pptx.py",
-    "render_xlsx.py",
-)
 
 # Every backend file the opportunities_registry wrappers extract from the
 # pinned repository archive into their cache. The wrappers pull the whole
@@ -139,7 +118,6 @@ LOCK_TARGETS = (
         "core/utils/flutter/sdk_composer.py",
         "core/utils/flutter/sdk_installer_base.py",
     )
-    + tuple(f"{_ENGINE}/{m}" for m in ENGINE_MODULES)
     + (
         "profiles/local/initiate.py",
         "profiles/web/initiate.py",
@@ -196,14 +174,6 @@ CONSUMERS.update(
                     "core/utils/flutter/sdk_composer.py",
                     "core/utils/flutter/sdk_installer_base.py",
                 ),
-            ),
-        ],
-        "core/skills/.rok/startup_os/scripts/_bootstrap.py": [
-            ("ref",),
-            (
-                "dict",
-                "EXPECTED_SHA256",
-                tuple(f"{_ENGINE}/{m}" for m in ENGINE_MODULES),
             ),
         ],
         "profiles/local/initiate.py": [
