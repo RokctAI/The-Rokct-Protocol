@@ -1,6 +1,6 @@
 # Packaging for the Rokct media engine (rokct-media).
 #
-# Mirrors core/utils/startup_os/: its own pyproject in the directory,
+# Its own pyproject in the directory,
 # setuptools, the version read from rokct_media.__version__, a console
 # script, and tests/ left out of the wheel.
 #

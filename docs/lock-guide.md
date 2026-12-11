@@ -2,7 +2,7 @@
 
 `protocol.lock.json` (repo root) pins **this repository's own code** — the
 scripts the protocol fetches from GitHub and executes at runtime (the skill
-wrappers' backends, the compose scripts, the StartupOS engine, the installers
+wrappers' backends, the compose scripts, the installers
 and `initiate.py`). It records one commit SHA (`ref`) plus the SHA-256 of every
 one of those files at that commit. Every fetch at runtime goes to that exact
 commit and the bytes are hash-checked before anything runs.

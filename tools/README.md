@@ -1,8 +1,8 @@
 # Protocol pinning and integrity tools
 
 The protocol fetches parts of its own repository at runtime (the
-`agent_delegation` scaffold wrappers, the `.rok` skill composers, the StartupOS
-engine loader, the installers and bootstrappers) and executes what it
+`agent_delegation` scaffold wrappers, the `.rok` skill composers,
+the installers and bootstrappers) and executes what it
 downloads. Left unpinned, that means "run whatever is on `main` right now" —
 anyone who can move `main` or tamper with the transport owns every consumer.
 
@@ -20,8 +20,7 @@ anyone who can move `main` or tamper with the transport owns every consumer.
   and the downloaded bytes are SHA-256 verified against the embedded hash
   **before** anything is executed (or written where it will be executed).
   A mismatch or a failed fetch aborts loudly with exit 1 — there is no
-  unverified fallback. Cached fallbacks (e.g. `.rokct/tmp/delegate_cache/`,
-  the StartupOS engine cache) are verified against the same hashes, which is
+  unverified fallback. Cached fallbacks (e.g. `.rokct/tmp/delegate_cache/`) are verified against the same hashes, which is
   what makes offline operation safe.
 
 ## Bumping the pin
@@ -60,9 +59,3 @@ old-but-verified, never unverified.
   to verify its hash. `--offline` skips the download; `--git` verifies against
   the local git object store instead of the network.
 
-## Development escape hatch (StartupOS)
-
-`STARTUPOS_PROTOCOL_REF=<ref>` still lets developers run the engine from
-another ref, but since the embedded hashes cannot vouch for other refs it
-bypasses verification: it warns loudly and requires an explicit
-`STARTUPOS_ALLOW_UNPINNED=1` to proceed.
