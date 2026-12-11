@@ -176,7 +176,11 @@ def run():
     while repair_batches or len(new_opportunities) < 100:
         repairing = bool(repair_batches)
         if repairing:
-            params = {"slug": ",".join(repair_batches.pop(0)), "per_page": 100, "_fields": fields}
+            params = {
+                "slug": ",".join(repair_batches.pop(0)),
+                "per_page": 100,
+                "_fields": fields,
+            }
         else:
             params = {"per_page": 100, "page": page, "_fields": fields}
         try:
@@ -204,11 +208,13 @@ def run():
             total_pages = int(resp.headers.get("X-WP-TotalPages", 1))
 
             for post in posts:
-
                 try:
                     source_url = post["link"]
                     old_card = None
-                    if source_url not in existing_cards and len(new_opportunities) >= 100:
+                    if (
+                        source_url not in existing_cards
+                        and len(new_opportunities) >= 100
+                    ):
                         continue
                     if source_url in existing_cards:
                         path, needs_repair = existing_cards[source_url]
@@ -567,7 +573,11 @@ def run():
                     tmp_path = filepath.with_name(filepath.name + f".tmp{os.getpid()}")
                     tmp_path.write_text(card_content, encoding="utf-8")
                     os.replace(tmp_path, filepath)
-                    if old_card is not None and old_card != filepath and old_card.exists():
+                    if (
+                        old_card is not None
+                        and old_card != filepath
+                        and old_card.exists()
+                    ):
                         old_card.unlink()
                     scraper_logger.info(f"Created card: {filename}")
                     if old_card is None:
