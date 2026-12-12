@@ -1,5 +1,5 @@
 {
-  "ref": "9236545e629ec34643223c263ddba8b908131fbb",
+  "ref": "cddfe52568454cd0786b32e4851f52e1cfa7abd4",
   "generated_from": "tools/gen_protocol_lock.py",
   "files": {
     "core/templates/.markdownlint.json": "9fed09e4675bcddb2bdc584620d7f3724f165ac1e8871ffa7cd31eea494712f7",
@@ -26,7 +26,7 @@
     "core/utils/opportunities/equity/funder_manager.py": "ab9c151d58cd6c35b876a8e30a00c5cc18366e25f044e19f87f8af0b22a299dd",
     "core/utils/opportunities/equity/test_funder_filtering.py": "cea9ace59810b0f476d5ee5dc58ada6de3e8d320810f65d8c4ce7939f00e0838",
     "core/utils/opportunities/equity/verify_sources.py": "c1cd3d5dacc61b1a81a03da6c310b60d5728c7fb2450633c9eeed0b878109810",
-    "core/utils/opportunities/grants/scrapers/f4c.py": "dcf852483b29c6cf5497bd5deb22236a952a3a54ce7175e3e28f9c10e3fe171c",
+    "core/utils/opportunities/grants/scrapers/f4c.py": "4f3df7566e480ee1613cadfe72fd6db293c516b5668cb3a715b75680fca825f1",
     "core/utils/opportunities/maintenance/index.py": "baddb01cf8b729bc4688cb0a49f85114bd90f490cedb0d49f316eb86aac1b7f3",
     "core/utils/opportunities/registry_orchestrator/healers.py": "16f9221248092e40e8301d3cab3f918d1339ec3d07e587d5555461f68d11c301",
     "core/utils/opportunities/registry_orchestrator/index.py": "0ef60e83721cd81ef2e828b5c44c9c2273250c847a3777abd8a482e2b77f9412",
@@ -62,8 +62,8 @@
     "core/utils/startup_os/safe_io.py": "b3afd716283abc9faa2783469a833a0beb8fb5587c0c7dad373c2492efa20368",
     "core/utils/startup_os/schemas.py": "2a9088ae02a07452b428d149dce035fb5c3ef15a9f4047974ddbd4d319de815b",
     "core/utils/startup_os/template_engine.py": "c665050a1149b7ebc6eb0ad91a2d33a955eaa0edcdba198427419447f958f14f",
-    "profiles/local/initiate.py": "1edf987b7f112a2d62d9be9b3e561726380c1e07956937afdefd8a7448419b4a",
-    "profiles/web/initiate.py": "f598e1ab0370710038c02cd59f66f0aafe20238d508e9bfd2334f2361ffac78f",
+    "profiles/local/initiate.py": "c15c161011c5510a428ca11f9fad49e3515ffaeaebea7025bd114d0618e10f27",
+    "profiles/web/initiate.py": "109de97a40e6dc7e9e0800a0b0a97bcb0c1c158fad6cd3d62c0c6c82dd88b57e",
     "workflows/maintenance.yml": "df37cf18061299ce6d413f3f9f5017882a7bd044e56e15bad24a13b03cff473d"
   }
 }

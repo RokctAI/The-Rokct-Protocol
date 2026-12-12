@@ -30,9 +30,9 @@ import zipfile
 # Every fetch below is pinned to this commit, so what this script downloads is
 # immutable; the executable targets are additionally SHA-256 verified against
 # EXPECTED_SHA256 before they are written anywhere.
-PROTOCOL_REF = "9236545e629ec34643223c263ddba8b908131fbb"
+PROTOCOL_REF = "cddfe52568454cd0786b32e4851f52e1cfa7abd4"
 EXPECTED_SHA256 = {
-    "profiles/web/initiate.py": "f598e1ab0370710038c02cd59f66f0aafe20238d508e9bfd2334f2361ffac78f",
+    "profiles/web/initiate.py": "109de97a40e6dc7e9e0800a0b0a97bcb0c1c158fad6cd3d62c0c6c82dd88b57e",
     "workflows/maintenance.yml": "df37cf18061299ce6d413f3f9f5017882a7bd044e56e15bad24a13b03cff473d",
 }
 GITHUB_ZIP_BASE = (
