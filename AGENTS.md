@@ -16,3 +16,6 @@ Your **State** (Memory) lives locally in the project's `.rokct/` folder.
 
 ## Your Goal
 Maximize productivity. Maintain your own memory. Follow the rules.
+
+## House rules (checked on every PR)
+PRs that break our standing rules are rejected (auto-merge bot and verifier). Rules and fixes: RokctAI/shared-workflows `scripts/house_rules/RULES.md`; this repo's settings: `.rokct/house-rules.json`.
