@@ -1,1 +1,8 @@
-{ "_comment": "House rules for this repo. See RokctAI/shared-workflows scripts/house_rules/RULES.md.", "conventional_title": true }
+{
+  "_comment": "House rules for this repo. See RokctAI/shared-workflows scripts/house_rules/RULES.md.",
+  "conventional_title": true,
+  "_frozen_allow": "core/skills/.rok/frappe/scripts/compose.py only changes when tools/gen_protocol_lock.py repins PROTOCOL_REF/COMPOSER_SHA256 (generated, every lock bump). The Frappe composer itself (core/utils/frappe/) stays frozen.",
+  "frozen_allow": [
+    "core/skills/.rok/frappe/scripts/compose.py"
+  ]
+}
