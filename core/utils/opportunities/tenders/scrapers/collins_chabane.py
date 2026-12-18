@@ -156,7 +156,7 @@ def _write(tender_dir, release, flag, source_ref, generate_md_fn):
     )
     if "VERIFIED" in existing:
         return False
-    new_c = generate_md_fn(release, flag, source_ref, existing)
+    new_c = generate_md_fn(release, flag, source_ref)
     if [l.strip() for l in existing.splitlines() if l.strip()] == [
         l.strip() for l in new_c.splitlines() if l.strip()
     ]:

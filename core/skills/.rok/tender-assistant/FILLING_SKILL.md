@@ -48,10 +48,4 @@ Evaluators score 0, 1, 3, or 5. To get a 5:
 
 ---
 
-## 4. Automation Utility: `extract_requirements.py`
-The repository includes a Python utility at `core/utils/opportunities/tenders/enrichment/extract_requirements.py` that uses `pdfplumber` to automatically extract:
-1.  **Gate 1 Checklist:** Mandatory SBD/MBD forms and certificates.
-2.  **Gate 2 Weights:** Scoring criteria and functionality thresholds.
-3.  **Pricing System:** (80/20 vs 90/10).
-
 **The Final Golden Rule:** If I read your SBD 1, your Pricing Schedule, and your Methodology, do they all tell the same story about the same scope at the same price? If yes, you have a winning bid.
