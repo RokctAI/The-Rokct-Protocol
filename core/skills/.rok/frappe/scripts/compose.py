@@ -22,7 +22,7 @@ SHA-256, then executes it locally in the target app shell.
 import hashlib, os, sys, subprocess, tempfile, urllib.request
 
 # Pinned by tools/gen_protocol_lock.py - do not edit these constants by hand.
-PROTOCOL_REF = "832634eb67e2f8736f6f1a6b6aa771539e21e59b"
+PROTOCOL_REF = "288472e52f09c7352d53a346925439e9b98c9c69"
 COMPOSER_PATH = "core/utils/frappe/compose_backend.py"
 COMPOSER_SHA256 = "f0f637b30789965f08608c45d84471c5597df7a50f4c2e13b30ded3d20af43e4"
 GITHUB_RAW_BASE = (
