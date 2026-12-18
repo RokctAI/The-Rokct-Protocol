@@ -32,6 +32,7 @@ import requests
 import pdfplumber
 import shutil
 import multiprocessing as mp
+import resource
 import xml.etree.ElementTree as ET
 from collections import Counter
 from pathlib import Path
@@ -56,6 +57,11 @@ OCR_MAX_PAGES = int(os.environ.get("OCR_MAX_PAGES", "20"))
 # timed out (2026-12-14: 60 minutes, only part of the list reached).
 WORKERS = max(1, int(os.environ.get("PDF_WORKERS", "6")))
 PER_TENDER_TIMEOUT_SECONDS = int(os.environ.get("PDF_TENDER_TIMEOUT", "300"))
+# Most memory one tender's process may take (MB, 0 = no limit). A huge or
+# broken document then fails on its own (MemoryError, logged) instead of
+# using up the machine: 2026-12-18 the CI runner was shut down 11 minutes
+# into a run with 6 tenders reading at once, and nothing it read was saved.
+CHILD_MEMORY_MB = int(os.environ.get("PDF_CHILD_MEMORY_MB", "2048"))
 # Stop starting new tenders after this many seconds (0 = no limit), so the
 # step ends by itself and its output is committed instead of being cut off.
 TIME_BUDGET_SECONDS = int(os.environ.get("PDF_TIME_BUDGET_SECONDS", "0"))
@@ -473,9 +479,26 @@ def _has_content(tender_id):
     return f.exists() and f.stat().st_size > 0
 
 
+def _cap_memory():
+    if CHILD_MEMORY_MB <= 0:
+        return
+    limit = CHILD_MEMORY_MB * 1024 * 1024
+    try:
+        _, hard = resource.getrlimit(resource.RLIMIT_AS)
+        if hard != resource.RLIM_INFINITY:
+            limit = min(limit, hard)
+        resource.setrlimit(resource.RLIMIT_AS, (limit, hard))
+    except (ValueError, OSError):
+        pass
+
+
 def _child(tender_id, queue):
+    _cap_memory()
     try:
         status = process_tender(tender_id) or "done"
+    except MemoryError:
+        log_failure(tender_id, f"Needed more than {CHILD_MEMORY_MB} MB - skipped")
+        status = "too big"
     except Exception as e:  # process_tender logs its own; this is a last net
         status = f"error: {e}"
     queue.put((tender_id, status))
