@@ -33,7 +33,7 @@ selects the backend script to execute.
 import hashlib, io, os, sys, subprocess, urllib.request, zipfile
 
 # Pinned by tools/gen_protocol_lock.py - do not edit these constants by hand.
-PROTOCOL_REF = "288472e52f09c7352d53a346925439e9b98c9c69"
+PROTOCOL_REF = "18c8a5957261dd4e222517dd73ed3ad79c33a047"
 BACKEND_PREFIX = "core/utils/opportunities/"
 GITHUB_ZIP_URL = (
     f"https://github.com/RokctAI/The-Rokct-Protocol/archive/{PROTOCOL_REF}.zip"
@@ -62,7 +62,7 @@ EXPECTED_SHA256 = {
     "core/utils/opportunities/registry_orchestrator/updaters.py": "be974f06d655af33c55856a0b5229a9a0082a2f3f012e8ea59f5f51973699e37",
     "core/utils/opportunities/response_kits/index.py": "962f7df2b43463bfda70564dc8a4c4d91a65821eb5a45e717f4863c3a6fd1d65",
     "core/utils/opportunities/tenders/api/etenders_site.py": "6ba457d5d519afeab36417197fb02864ac7b24706959c7c82bbec4f0b3a772ad",
-    "core/utils/opportunities/tenders/enrichment/pdf_to_md.py": "e6185ae1940387246139167b8bf46778ccc51194d043c5be590d140607e5dca1",
+    "core/utils/opportunities/tenders/enrichment/pdf_to_md.py": "1a2907559a3eae0c3520bae07bd4c851fcfb125e6fb7bff14b35fea369b26d13",
     "core/utils/opportunities/tenders/index.py": "6e3f99e0d6a27bee01c4e089aa963a45a50b59a797d44a086df6a7230cf5a182",
     "core/utils/opportunities/tenders/scrapers/musina.py": "ef6907a5b204196852a8bf78a59b0f11fa0013eec9bf9e1ce472bc0eb518067a",
     "core/utils/opportunities/tenders/scrapers/thulamela.py": "64e135dfe93f701c2a8a0dbdf831bdd482c6b4deda9ca2478b53a415ab04f56b",

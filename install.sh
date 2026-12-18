@@ -8,9 +8,9 @@ set -e
 # Pinned by tools/gen_protocol_lock.py - do not edit these constants by hand.
 # The initiate.py fetch is pinned to this commit and its SHA-256 is verified
 # before it is executed; a mismatch aborts the install.
-PROTOCOL_REF="288472e52f09c7352d53a346925439e9b98c9c69"
-INITIATE_SHA256_LOCAL="04eb4053d3da0c864a820b848b95318b82fbe9d5c09dea8579592e94afb7d274"
-INITIATE_SHA256_WEB="0eb04a16360719ce2b1e908957c9de169558b717928d367ce4c1f88f644295d5"
+PROTOCOL_REF="18c8a5957261dd4e222517dd73ed3ad79c33a047"
+INITIATE_SHA256_LOCAL="1be5ddf8a355c0a79f4d01b4565360a2461b9f25ba0cb1134aae26eebc3306c7"
+INITIATE_SHA256_WEB="f4acb72f1044a84994d1cdb1aaff1397a5817e2babf861febdb69ce87ade2a7f"
 
 PROTOCOL_RAW="https://raw.githubusercontent.com/RokctAI/The-Rokct-Protocol/$PROTOCOL_REF"
 
