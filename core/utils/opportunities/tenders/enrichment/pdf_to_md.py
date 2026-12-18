@@ -21,17 +21,21 @@
 # gitignored) - this IS the checked-in source, at its permanent,
 # allowed location.
 
+import io
 import os
 import re
 import sys
 import json
 import time
+import zipfile
 import requests
 import pdfplumber
 import shutil
+import multiprocessing as mp
+import xml.etree.ElementTree as ET
+from collections import Counter
 from pathlib import Path
 from datetime import datetime
-from concurrent.futures import ThreadPoolExecutor, TimeoutError as FutureTimeoutError
 
 # Add utils to path
 sys.path.append(str(Path(__file__).parent.parent / "utils"))
@@ -41,23 +45,172 @@ from tender_resolver import resolve_card_path
 # (RokctAI/core pulsar/services/ocr; POST /ocr with image bytes -> {text}).
 # The sync job runs it beside the scripts. Unset PULSAR_OCR_URL = no OCR.
 OCR_URL = os.environ.get("PULSAR_OCR_URL", "").rstrip("/")
-OCR_MAX_PAGES = int(os.environ.get("OCR_MAX_PAGES", "40"))
+# Tender notices put what matters (scope, briefing, closing date, returnable
+# documents) in the first pages; OCR of all 40 pages of a scanned bid pack
+# took longer than a tender's whole time budget.
+OCR_MAX_PAGES = int(os.environ.get("OCR_MAX_PAGES", "20"))
+
+# How the batch runs (see main()). Every tender runs in its own process so a
+# hung parse or OCR can be killed: the old single worker thread could not be
+# stopped, so one stuck PDF held up every tender after it until the step
+# timed out (2026-12-14: 60 minutes, only part of the list reached).
+WORKERS = max(1, int(os.environ.get("PDF_WORKERS", "6")))
+PER_TENDER_TIMEOUT_SECONDS = int(os.environ.get("PDF_TENDER_TIMEOUT", "300"))
+# Stop starting new tenders after this many seconds (0 = no limit), so the
+# step ends by itself and its output is committed instead of being cut off.
+TIME_BUDGET_SECONDS = int(os.environ.get("PDF_TIME_BUDGET_SECONDS", "0"))
+# Largest file we download or unpack (bytes).
+MAX_DOC_BYTES = int(os.environ.get("PDF_MAX_DOC_BYTES", str(80 * 1024 * 1024)))
+MAX_ZIP_MEMBERS = 10
+
+_W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
+_S = "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}"
+_A = "{http://schemas.openxmlformats.org/drawingml/2006/main}"
+
+
+def ocr_image_bytes(data):
+    r = requests.post(f"{OCR_URL}/ocr", data=data, timeout=120)
+    r.raise_for_status()
+    return (r.json() or {}).get("text") or ""
 
 
 def ocr_pdf(pdf):
     """Text of a scanned PDF via pulsar-ocr, first OCR_MAX_PAGES pages."""
-    import io
-
     out = []
     for page in pdf.pages[:OCR_MAX_PAGES]:
         buf = io.BytesIO()
         page.to_image(resolution=200).original.save(buf, format="PNG")
-        r = requests.post(f"{OCR_URL}/ocr", data=buf.getvalue(), timeout=120)
-        r.raise_for_status()
-        text = (r.json() or {}).get("text") or ""
+        text = ocr_image_bytes(buf.getvalue())
         if text.strip():
             out.append(text)
     return "\n\n".join(out)
+
+
+def pdf_text(data):
+    """Text layer of a PDF; falls back to OCR for scanned PDFs."""
+    md = ""
+    with pdfplumber.open(io.BytesIO(data)) as pdf:
+        for page in pdf.pages:
+            text = page.extract_text()
+            if text:
+                md += text + "\n\n"
+        if not md.strip() and OCR_URL:
+            md = ocr_pdf(pdf)
+    return md
+
+
+def docx_text(zf):
+    """Paragraph text of a .docx (stdlib only: the XML inside the zip)."""
+    root = ET.fromstring(zf.read("word/document.xml"))
+    paras = []
+    for p in root.iter(f"{_W}p"):
+        parts = []
+        for node in p.iter():
+            if node.tag == f"{_W}t" and node.text:
+                parts.append(node.text)
+            elif node.tag == f"{_W}tab":
+                parts.append("    ")
+        line = "".join(parts).strip()
+        if line:
+            paras.append(line)
+    return "\n\n".join(paras)
+
+
+def xlsx_text(zf):
+    """Cell values of every sheet of an .xlsx, one row per line."""
+    shared = []
+    if "xl/sharedStrings.xml" in zf.namelist():
+        for si in ET.fromstring(zf.read("xl/sharedStrings.xml")).iter(f"{_S}si"):
+            shared.append("".join(t.text or "" for t in si.iter(f"{_S}t")))
+    out = []
+    sheets = sorted(
+        n for n in zf.namelist() if re.match(r"xl/worksheets/sheet\d+\.xml$", n)
+    )
+    for name in sheets:
+        for row in ET.fromstring(zf.read(name)).iter(f"{_S}row"):
+            cells = []
+            for c in row.iter(f"{_S}c"):
+                v = c.find(f"{_S}v")
+                if c.get("t") == "s" and v is not None and v.text:
+                    try:
+                        cells.append(shared[int(v.text)])
+                    except (ValueError, IndexError):
+                        pass
+                elif c.get("t") == "inlineStr":
+                    cells.append("".join(t.text or "" for t in c.iter(f"{_S}t")))
+                elif v is not None and v.text:
+                    cells.append(v.text)
+            cells = [x.strip() for x in cells if x and x.strip()]
+            if cells:
+                out.append(" | ".join(cells))
+    return "\n".join(out)
+
+
+def pptx_text(zf):
+    out = []
+    slides = sorted(
+        (n for n in zf.namelist() if re.match(r"ppt/slides/slide\d+\.xml$", n)),
+        key=lambda n: int(re.search(r"(\d+)", n.rsplit("/", 1)[1]).group(1)),
+    )
+    for name in slides:
+        texts = [t.text for t in ET.fromstring(zf.read(name)).iter(f"{_A}t") if t.text]
+        if texts:
+            out.append(" ".join(texts))
+    return "\n\n".join(out)
+
+
+def document_text(data, name="", depth=0):
+    """Text of a downloaded tender document, by what its bytes are.
+
+    PDF (text layer, or OCR when scanned), Word .docx, Excel .xlsx,
+    PowerPoint .pptx, a picture (OCR), or a .zip holding any of these.
+    Returns (text, kind); kind names what was read, or why nothing was.
+    """
+    if data.startswith(b"%PDF"):
+        return pdf_text(data), "pdf"
+    if data[:3] == b"\xff\xd8\xff" or data.startswith(b"\x89PNG"):
+        if not OCR_URL:
+            return "", "image (OCR off)"
+        return ocr_image_bytes(data), "image"
+    if not data.startswith(b"PK"):
+        if data[:8] == b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1":
+            return "", "old Office format (.doc/.xls), not read"
+        head = data[:200].lower()
+        if b"<html" in head or b"<!doctype" in head:
+            return "", "link gives a web page, not a document"
+        return "", f"unknown file type {name!r}"
+    try:
+        zf = zipfile.ZipFile(io.BytesIO(data))
+    except zipfile.BadZipFile:
+        return "", "broken zip"
+    names = zf.namelist()
+    if "word/document.xml" in names:
+        return docx_text(zf), "docx"
+    if "xl/workbook.xml" in names:
+        return xlsx_text(zf), "xlsx"
+    if "ppt/presentation.xml" in names:
+        return pptx_text(zf), "pptx"
+    if depth > 0:
+        return "", "zip inside zip, not read"
+    # A plain .zip of bid documents: read each document inside, in name order.
+    parts, kinds = [], []
+    members = [
+        i for i in zf.infolist()
+        if not i.is_dir() and not i.filename.startswith("__MACOSX/")
+    ]
+    for info in sorted(members, key=lambda i: i.filename)[:MAX_ZIP_MEMBERS]:
+        if info.file_size > MAX_DOC_BYTES:
+            continue
+        try:
+            text, kind = document_text(zf.read(info), info.filename, depth + 1)
+        except Exception:
+            continue
+        if text.strip():
+            parts.append(f"## {Path(info.filename).name}\n\n{text}")
+            kinds.append(kind)
+    if not parts:
+        return "", "zip with no readable documents"
+    return "\n\n".join(parts), "zip(" + ",".join(sorted(set(kinds))) + ")"
 
 
 BASE_DIR = Path(__file__).resolve()
@@ -160,12 +313,12 @@ def process_tender(tender_id):
 
         card_path = resolve_card_path(TENDER_DIR, tender_id)
         if not card_path:
-            return
+            return "no card"
 
         direct_link = extract_direct_link(card_path)
         if not direct_link:
             log_failure(tender_id, "No Direct Link found in card")
-            return
+            return "no link"
 
         # Folder Migration Logic
         if card_path.parent == TENDER_DIR:
@@ -186,10 +339,10 @@ def process_tender(tender_id):
             content_mtime = datetime.fromtimestamp(content_file.stat().st_mtime)
             if last_verified and last_verified <= content_mtime:
                 # Content is up to date
-                return
+                return "up to date"
 
-        # Fetch PDF (bounded retries with backoff: a transient network
-        # error must not cost the tender its extraction pass)
+        # Fetch the document (bounded retries with backoff: a transient
+        # network error must not cost the tender its extraction pass)
         try:
             resp = None
             last_err = None
@@ -206,54 +359,39 @@ def process_tender(tender_id):
             if resp is None:
                 raise last_err
             resp.raise_for_status()
-            if "application/pdf" not in resp.headers.get(
-                "Content-Type", ""
-            ).lower() and not direct_link.lower().endswith(".pdf"):
-                # Try to check if it's actually a PDF even if header is missing
-                if not resp.content.startswith(b"%PDF"):
-                    log_failure(tender_id, f"URL is not a PDF: {direct_link}")
-                    return
         except Exception as e:
             log_failure(tender_id, f"Fetch failed: {str(e)}")
-            return
+            return "fetch failed"
+        if len(resp.content) > MAX_DOC_BYTES:
+            log_failure(tender_id, f"Document too large ({len(resp.content)} bytes)")
+            return "too large"
 
         # Convert to Markdown
         try:
-            md_content = ""
-            import io
-
-            with pdfplumber.open(io.BytesIO(resp.content)) as pdf:
-                for page in pdf.pages:
-                    text = page.extract_text()
-                    if text:
-                        md_content += text + "\n\n"
-                if not md_content.strip() and OCR_URL:
-                    try:
-                        md_content = ocr_pdf(pdf)
-                    except Exception as e:
-                        log_failure(tender_id, f"OCR failed: {str(e)}")
-
-            if not md_content.strip():
-                log_failure(
-                    tender_id,
-                    "PDF has no extractable text (scanned; OCR off or found nothing)",
-                )
-                return
-
-            md_content = clean_markdown(md_content)
-
-            # Atomic replace: a crash or timeout mid-write must never
-            # leave a truncated content file behind.
-            tmp_file = content_file.with_name(content_file.name + f".tmp{os.getpid()}")
-            with open(tmp_file, "w", encoding="utf-8") as f:
-                f.write(md_content)
-            os.replace(tmp_file, content_file)
-
+            md_content, kind = document_text(resp.content, direct_link)
         except Exception as e:
-            log_failure(tender_id, f"PDF extraction error: {str(e)}")
+            log_failure(tender_id, f"Document read error: {str(e)}")
+            return "read error"
+
+        if not md_content.strip():
+            if kind == "pdf":
+                kind = "PDF has no extractable text (scanned; OCR off or found nothing)"
+            log_failure(tender_id, f"No text: {kind} ({direct_link})")
+            return "no text: " + kind.split(" (")[0]
+
+        md_content = clean_markdown(md_content)
+
+        # Atomic replace: a crash or timeout mid-write must never
+        # leave a truncated content file behind.
+        tmp_file = content_file.with_name(content_file.name + f".tmp{os.getpid()}")
+        with open(tmp_file, "w", encoding="utf-8") as f:
+            f.write(md_content)
+        os.replace(tmp_file, content_file)
+        return "written " + kind.split("(")[0]
 
     except Exception as e:
         log_failure(tender_id, f"Unexpected error: {str(e)}")
+        return "error"
 
 
 def main():
@@ -282,30 +420,112 @@ def main():
         print(f"Invalid format in {todo_path}")
         return
 
-    # PER_TENDER_TIMEOUT_SECONDS: pdfplumber's page-by-page parse has no
-    # timeout of its own, unlike every network call in this file (60s PDF
-    # fetch above, 15s in extract_requirements.py). A single hung or
-    # pathological PDF here previously stalled the whole SEQUENTIAL run
-    # indefinitely - consistent with the scheduled Jul 27 run dying after
-    # 2h29m with "runner lost communication" (a crashed/unresponsive VM,
-    # not the 6-hour default job timeout). This bounds the damage to one
-    # tender's wall-clock budget and lets the batch continue past it.
-    PER_TENDER_TIMEOUT_SECONDS = 180
-    with ThreadPoolExecutor(max_workers=1) as executor:
-        for item in todo_list:
-            # item might be "03_tenders/ocds-xxx.md" or "ocds-xxx"
-            tender_id = str(item).replace(".md", "")
-            print(f"Processing {tender_id}...")
-            future = executor.submit(process_tender, tender_id)
+    ids = [Path(str(item).replace(".md", "")).stem for item in todo_list]
+    # Tenders with no text yet go first; refreshes of ones we have come after.
+    ids.sort(key=lambda t: 0 if not _has_content(t) else 1)
+    print(
+        f"{len(ids)} tenders, {sum(1 for t in ids if not _has_content(t))} "
+        f"without text. {WORKERS} at a time, {PER_TENDER_TIMEOUT_SECONDS}s each"
+        + (f", stop starting new ones after {TIME_BUDGET_SECONDS}s" if TIME_BUDGET_SECONDS else ""),
+        flush=True,
+    )
+    stats = run_batch(ids)
+    print("Results:", flush=True)
+    for k, v in stats.most_common():
+        print(f"  {v:5d}  {k}", flush=True)
+    print(
+        f"Tenders with text now: {sum(1 for t in ids if _has_content(t))} of {len(ids)}",
+        flush=True,
+    )
+
+
+def _has_content(tender_id):
+    card = resolve_card_path(TENDER_DIR, tender_id)
+    if not card:
+        return False
+    f = card.parent / f"{tender_id}_content.md"
+    return f.exists() and f.stat().st_size > 0
+
+
+def _child(tender_id, queue):
+    try:
+        status = process_tender(tender_id) or "done"
+    except Exception as e:  # process_tender logs its own; this is a last net
+        status = f"error: {e}"
+    queue.put((tender_id, status))
+
+
+def _clean_tmp(tender_id):
+    for tmp in TENDER_DIR.rglob(f"{tender_id}_content.md.tmp*"):
+        try:
+            tmp.unlink()
+        except OSError:
+            pass
+
+
+def run_batch(ids):
+    """Run process_tender for every id, WORKERS processes at a time.
+
+    A process that runs past PER_TENDER_TIMEOUT_SECONDS is killed, so one
+    bad document costs only its own time. When TIME_BUDGET_SECONDS is set,
+    no new tender starts after it; the ones running finish or time out.
+    """
+    methods = mp.get_all_start_methods()
+    ctx = mp.get_context("fork" if "fork" in methods else methods[0])
+    queue = ctx.Queue()
+    stats = Counter()
+    pending = list(ids)
+    running = {}  # tender_id -> (process, started)
+    t0 = time.monotonic()
+    done = 0
+
+    def drain():
+        nonlocal done
+        while True:
             try:
-                future.result(timeout=PER_TENDER_TIMEOUT_SECONDS)
-            except FutureTimeoutError:
+                tid, status = queue.get_nowait()
+            except Exception:
+                return
+            stats[status] += 1
+            done += 1
+            if status.startswith("written") or done % 50 == 0:
+                print(f"[{done}/{len(ids)}] {tid}: {status}", flush=True)
+
+    while pending or running:
+        over_budget = TIME_BUDGET_SECONDS and time.monotonic() - t0 > TIME_BUDGET_SECONDS
+        if over_budget and pending:
+            print(
+                f"Time budget reached: {len(pending)} tenders left for the next run.",
+                flush=True,
+            )
+            stats["left for next run"] += len(pending)
+            pending = []
+        while pending and len(running) < WORKERS:
+            tid = pending.pop(0)
+            p = ctx.Process(target=_child, args=(tid, queue), daemon=True)
+            p.start()
+            running[tid] = (p, time.monotonic())
+        time.sleep(0.2)
+        drain()
+        for tid, (p, started) in list(running.items()):
+            if not p.is_alive():
+                p.join()
+                del running[tid]
+            elif time.monotonic() - started > PER_TENDER_TIMEOUT_SECONDS:
+                p.kill()
+                p.join()
+                del running[tid]
+                _clean_tmp(tid)
                 log_failure(
-                    tender_id,
-                    f"Timed out after "
-                    f"{PER_TENDER_TIMEOUT_SECONDS}s (likely a "
-                    f"pathological or oversized PDF) - skipped",
+                    tid,
+                    f"Timed out after {PER_TENDER_TIMEOUT_SECONDS}s "
+                    "(likely a pathological or oversized document) - skipped",
                 )
+                stats["timed out"] += 1
+                done += 1
+    time.sleep(0.2)
+    drain()
+    return stats
 
 
 if __name__ == "__main__":
