@@ -1,5 +1,5 @@
 {
-  "ref": "673ad9f687adba4186ceedb7748fc8e8b1c10d92",
+  "ref": "292b1a18bc3a47faa3ae4fdbfa24425fe634fa05",
   "generated_from": "tools/gen_protocol_lock.py",
   "files": {
     "core/templates/.markdownlint.json": "9fed09e4675bcddb2bdc584620d7f3724f165ac1e8871ffa7cd31eea494712f7",
@@ -60,8 +60,8 @@
     "core/utils/startup_os/safe_io.py": "b3afd716283abc9faa2783469a833a0beb8fb5587c0c7dad373c2492efa20368",
     "core/utils/startup_os/schemas.py": "2a9088ae02a07452b428d149dce035fb5c3ef15a9f4047974ddbd4d319de815b",
     "core/utils/startup_os/template_engine.py": "c665050a1149b7ebc6eb0ad91a2d33a955eaa0edcdba198427419447f958f14f",
-    "profiles/local/initiate.py": "7e3534e176ec2854df8f919f5011a8afbf972bb165887a17ba77d13c0f3ca87c",
-    "profiles/web/initiate.py": "eac7b127593f18db5775e893279f277381d33c242127bcde9e6ab537dc20038b",
+    "profiles/local/initiate.py": "fc0f026796ec936dcc40b6798bc1a4e3e90c466e034ba4c030bc7a8becb78ac1",
+    "profiles/web/initiate.py": "1e285822ec7aa9ea899c78f46cc2cf64973e5208a04b8c9245506cbcc06b728b",
     "workflows/maintenance.yml": "df37cf18061299ce6d413f3f9f5017882a7bd044e56e15bad24a13b03cff473d"
   }
 }
