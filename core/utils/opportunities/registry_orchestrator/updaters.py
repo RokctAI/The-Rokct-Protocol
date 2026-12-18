@@ -28,9 +28,6 @@ import json
 from datetime import datetime
 from pathlib import Path
 
-GLOBAL_DEFAULT_TASKS = ["Review Tender Documents", "Prepare Initial Response"]
-
-
 def atomic_write_text(path, content):
     """Write-temp-then-rename so a crash mid-write can never truncate a
     published file: either the old version survives intact or the fully
@@ -64,7 +61,7 @@ def update_readme(readme_path, stats):
     icons = {"Equity": "🏦", "Grants": "📜", "Tenders": "🏗️", "EEIP": "🤝"}
 
     for name, data in stats.items():
-        total, verified, _, _, _, _ = data
+        total, verified, _, _, _ = data
         health = "🟢" if verified > (total * 0.5) else "🟡"
         rows.append(
             f"| {icons.get(name, '📁')} **{name}** | {total} | {total} | {verified} | {health} |"
@@ -122,14 +119,14 @@ def update_audit_log(audit_path, total, verified, incomplete=0):
     atomic_write_text(audit_path, "".join(new_lines))
 
 
-def update_json_meta(meta_path, stats, advanced_data):
+def update_json_meta(meta_path, stats):
     """Generates a rich meta.json with full classification data."""
     meta_path.parent.mkdir(parents=True, exist_ok=True)
 
     # Flatten registry stats and classifications
     registry_details = {}
     for name, data in stats.items():
-        total, verified, incomplete, aggregations, _, _ = data
+        total, verified, incomplete, aggregations, _ = data
         registry_details[name] = {
             "total": total,
             "verified": verified,
@@ -140,9 +137,7 @@ def update_json_meta(meta_path, stats, advanced_data):
     meta_data = {
         "last_sync": datetime.now().isoformat(),
         "total_verified_all": sum(v["verified"] for v in registry_details.values()),
-        "global_defaults": GLOBAL_DEFAULT_TASKS,
         "registries": registry_details,
-        "advanced_enrichment": advanced_data,
     }
 
     atomic_write_json(meta_path, meta_data)

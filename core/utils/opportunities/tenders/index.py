@@ -52,7 +52,7 @@ TENDER_DIR = BASE_DIR / "03_tenders"
 SOURCES_DIR = TENDER_DIR / "sources"
 
 
-def generate_md(release, flag, source_ref, existing_content=""):
+def generate_md(release, flag, source_ref):
     """Universal Markdown Generator with AI Preservation."""
     tender = release.get("tender", {})
     ocid = release.get("ocid")
@@ -137,20 +137,6 @@ def generate_md(release, flag, source_ref, existing_content=""):
         f"INCOMPLETE — missing: {', '.join(missing)}" if missing else "COMPLETE"
     )
 
-    # --- AI SECTION PRESERVATION ---
-    # Default Checklist
-    ai_section = """## AI Checklist
-<!-- This section is populated during enrichment. -->
-- [ ] Review Tender Documents | 1
-- [ ] Prepare Initial Response | 3
-"""
-    # If the card exists and has an AI section, preserve the enriched tasks.
-    if "## AI Checklist" in existing_content:
-        # Extract everything from the checklist header to the end
-        match = re.search(r"(## AI Checklist[\s\S]*)$", existing_content)
-        if match:
-            ai_section = match.group(1).strip() + "\n"
-
     # --- FINAL ASSEMBLY ---
     return f"""# Tender Opportunity: {title}
 
@@ -193,8 +179,7 @@ def generate_md(release, flag, source_ref, existing_content=""):
 - **Status**: ACTIVE
 - **Data Completeness**: {completeness}
 - **Last Verified**: {datetime.now().strftime("%Y-%m-%d")}
-
-{ai_section}"""
+"""
 
 
 # --- CROSS-SOURCE DEDUPE ---

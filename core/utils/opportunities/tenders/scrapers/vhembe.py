@@ -180,7 +180,7 @@ def run_sync(tender_dir, sources_dir, generate_md_fn):
                         "documents": [{"title": "Advert", "url": url}],
                     },
                 }
-                new_c = generate_md_fn(release, flag, source_ref, existing)
+                new_c = generate_md_fn(release, flag, source_ref)
                 if [l.strip() for l in existing.splitlines() if l.strip()] != [
                     l.strip() for l in new_c.splitlines() if l.strip()
                 ]:

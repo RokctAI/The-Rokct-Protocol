@@ -100,9 +100,7 @@ OPPORTUNITIES_FILES = (
     "registry_orchestrator/updaters.py",
     "response_kits/index.py",
     "tenders/api/etenders_site.py",
-    "tenders/enrichment/extract_requirements.py",
     "tenders/enrichment/pdf_to_md.py",
-    "tenders/enrichment/test_extract_requirements.py",
     "tenders/index.py",
     "tenders/scrapers/musina.py",
     "tenders/scrapers/thulamela.py",
@@ -242,7 +240,7 @@ CONSUMERS.update(
     }
 )
 
-# The 22 opportunities_registry wrappers: byte-identical copies of one file,
+# The 21 opportunities_registry wrappers: byte-identical copies of one file,
 # each mirroring a backend script's path and carrying the full EXPECTED_SHA256
 # dict for the archive extraction it verifies.
 _OPP_TARGETS = tuple(f"{_OPPORTUNITIES}/{p}" for p in OPPORTUNITIES_FILES)
@@ -251,7 +249,6 @@ for _p in OPPORTUNITIES_FILES:
         "equity/test_funder_filtering.py",
         "registry_orchestrator/test_parse_card.py",
         "tenders/scrapers/test_musina_dates.py",
-        "tenders/enrichment/test_extract_requirements.py",
     ):
         continue  # extracted and pinned with the rest, but have no wrapper
     CONSUMERS[f"{_OPP_SCRIPTS}/{_p}"] = [

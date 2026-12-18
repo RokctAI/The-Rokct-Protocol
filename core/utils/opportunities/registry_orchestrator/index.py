@@ -63,7 +63,6 @@ def run_orchestration():
 
     stats = {}
     tender_categories = {}
-    all_advanced_data = {}
 
     tenders_todo = []
     equity_todo = []
@@ -71,14 +70,13 @@ def run_orchestration():
     eeip_todo = []
 
     for name, path in REGISTRIES.items():
-        total, verified, incomplete, cats, advanced, todo = scan_registry(
+        total, verified, incomplete, cats, todo = scan_registry(
             name, path, BASE_DIR
         )
-        stats[name] = (total, verified, incomplete, cats, advanced, todo)
+        stats[name] = (total, verified, incomplete, cats, todo)
 
         if name == "Tenders":
             tender_categories = cats
-            all_advanced_data = advanced
             tenders_todo = todo
         elif name == "Equity":
             equity_todo = todo
@@ -102,7 +100,7 @@ def run_orchestration():
                 stats["Tenders"][2],
             ),
         ),
-        ("meta.json", lambda: update_json_meta(META_PATH, stats, all_advanced_data)),
+        ("meta.json", lambda: update_json_meta(META_PATH, stats)),
         (
             "tenders.json",
             lambda: update_json_tenders(TENDERS_PATH, REGISTRIES["Tenders"]),

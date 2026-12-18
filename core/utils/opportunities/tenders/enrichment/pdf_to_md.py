@@ -421,11 +421,18 @@ def main():
         return
 
     ids = [Path(str(item).replace(".md", "")).stem for item in todo_list]
-    # Tenders with no text yet go first; refreshes of ones we have come after.
-    ids.sort(key=lambda t: 0 if not _has_content(t) else 1)
+    # Tenders are date sensitive: read the ones closing soonest first, and
+    # skip the ones already closed (the purge removes those). Tenders with
+    # no closing date on the card ("See Documents") go last.
+    today = datetime.now().strftime("%Y-%m-%d")
+    closing = {t: _closing_date(t) for t in ids}
+    closed = {t for t in ids if closing[t] and closing[t] < today}
+    ids = [t for t in ids if t not in closed]
+    ids.sort(key=lambda t: (_has_content(t), closing[t] is None, closing[t] or "", t))
     print(
         f"{len(ids)} tenders, {sum(1 for t in ids if not _has_content(t))} "
-        f"without text. {WORKERS} at a time, {PER_TENDER_TIMEOUT_SECONDS}s each"
+        f"without text, closing soonest first ({len(closed)} already closed, skipped). "
+        f"{WORKERS} at a time, {PER_TENDER_TIMEOUT_SECONDS}s each"
         + (f", stop starting new ones after {TIME_BUDGET_SECONDS}s" if TIME_BUDGET_SECONDS else ""),
         flush=True,
     )
@@ -437,6 +444,25 @@ def main():
         f"Tenders with text now: {sum(1 for t in ids if _has_content(t))} of {len(ids)}",
         flush=True,
     )
+    # The workflow starts another run the same day while tenders are left.
+    left = stats.get("left for next run", 0)
+    out = os.environ.get("GITHUB_OUTPUT")
+    if out:
+        with open(out, "a", encoding="utf-8") as f:
+            f.write(f"left={left}\n")
+
+
+def _closing_date(tender_id):
+    """The card's closing date as YYYY-MM-DD, or None when it has none."""
+    card = resolve_card_path(TENDER_DIR, tender_id)
+    if not card:
+        return None
+    try:
+        text = card.read_text(encoding="utf-8", errors="ignore")
+    except OSError:
+        return None
+    m = re.search(r"-\s+\*\*Closing Date\*\*:\s*(\d{4}-\d{2}-\d{2})", text)
+    return m.group(1) if m else None
 
 
 def _has_content(tender_id):

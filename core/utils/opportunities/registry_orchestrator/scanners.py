@@ -25,52 +25,6 @@ import re
 from pathlib import Path
 from healers import heal_equity_flags
 
-# --- THE GOLDEN DEFAULTS ---
-DEFAULT_AI_BLOCK = """- [ ] Review Tender Documents | 1
-- [ ] Prepare Initial Response | 3"""
-
-# Boilerplate the extractor writes when it can't pull anything specific out
-# of a tender's PDF (tenders/enrichment/extract_requirements.py,
-# generate_actionable_tasks fallback). It differs from DEFAULT_AI_BLOCK, so
-# the scan used to count these cards as ADVANCED forever instead of queueing
-# them for another enrichment pass.
-EXTRACTOR_FALLBACK_BLOCK = """- [ ] Analyze Tender Documents for specific requirements | 1
-- [ ] Identify Mandatory Compliance items | 2
-- [ ] Prepare Initial Response Proposal | 3"""
-
-# Every checklist body that means "no real enrichment happened yet".
-FALLBACK_AI_BLOCKS = (DEFAULT_AI_BLOCK, EXTRACTOR_FALLBACK_BLOCK)
-
-
-def _normalize_checklist(block):
-    """Reduce a checklist block to its task lines for fallback comparison.
-
-    Strips checkbox markers (ticked or not), bullet dashes and surrounding
-    whitespace so a hand-ticked box or re-rendered card still matches its
-    fallback signature.
-    """
-    lines = []
-    for line in block.splitlines():
-        line = re.sub(r"^\s*-\s*\[[ xX]?\]\s*", "", line.strip())
-        line = line.strip("- ").strip()
-        if line:
-            lines.append(line)
-    return tuple(lines)
-
-
-_FALLBACK_SIGNATURES = {_normalize_checklist(b) for b in FALLBACK_AI_BLOCKS}
-
-
-def is_fallback_checklist(tasks):
-    """True when a card's AI Checklist is known generic boilerplate.
-
-    Such a card was never really enriched — the writer (tenders/index.py) or
-    the extractor's no-data fallback stamped placeholder tasks — so the scan
-    must requeue it instead of counting it as done.
-    """
-    return _normalize_checklist(tasks) in _FALLBACK_SIGNATURES
-
-
 # --- THE WHITELIST (Only aggregate these for the JSON) ---
 # We use 'Flag' instead of 'Country' for more deterministic counting
 INTERESTING_KEYS = [
@@ -96,11 +50,10 @@ def scan_registry(name, path, base_dir):
     verified = 0
     incomplete = 0
     stats_aggregation = {}
-    advanced_tenders = {}
     todo_list = []
 
     if not path.exists():
-        return 0, 0, 0, {}, {}, []
+        return 0, 0, 0, {}, []
 
     for file in path.rglob("*.md"):
         fname = file.name.lower()
@@ -171,27 +124,14 @@ def scan_registry(name, path, base_dir):
                                         stats_aggregation[key].get(tag, 0) + 1
                                     )
 
-                # 4. Tender AI Logic
+                # 4. Tenders still without their document's text go on the
+                # work list (todo.json) that pdf_to_md.py reads. Tenders carry
+                # no tasks: Sticks plans the work after a tender is accepted
+                # (Ray 2026-12-18).
                 if name == "Tenders":
-                    match = re.search(
-                        r"## AI Checklist[^\n]*\n[\s\S]*?-->\s*([\s\S]*)$", content
-                    )
-                    if match:
-                        current_tasks = match.group(1).strip()
-                        if (
-                            not is_fallback_checklist(current_tasks)
-                            and len(current_tasks) > 10
-                        ):
-                            advanced_tenders[file.stem] = {
-                                "enrichment": "ADVANCED",
-                                "tasks": [
-                                    t.strip("- [ ]").strip()
-                                    for t in current_tasks.splitlines()
-                                    if t.strip()
-                                ],
-                            }
-                        else:
-                            todo_list.append(str(file.relative_to(base_dir)))
+                    text_file = file.parent / f"{file.stem}_content.md"
+                    if not (text_file.exists() and text_file.stat().st_size > 0):
+                        todo_list.append(str(file.relative_to(base_dir)))
 
                 # 5. Equity / Grants / EEIP Unverified Logic
                 if name in ["Equity", "Grants", "EEIP"]:
@@ -204,4 +144,4 @@ def scan_registry(name, path, base_dir):
         except Exception:
             continue
 
-    return total, verified, incomplete, stats_aggregation, advanced_tenders, todo_list
+    return total, verified, incomplete, stats_aggregation, todo_list

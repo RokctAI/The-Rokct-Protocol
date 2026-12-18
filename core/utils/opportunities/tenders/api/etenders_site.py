@@ -183,7 +183,7 @@ def _write_card(tender_dir, cfg, release, generate_md_fn):
         existing = card_path.read_text(encoding="utf-8", errors="ignore")
         if "VERIFIED" in existing:
             return False
-    new_c = generate_md_fn(release, cfg["flag"], cfg["ref"], existing)
+    new_c = generate_md_fn(release, cfg["flag"], cfg["ref"])
     if [l.strip() for l in existing.splitlines() if l.strip()] == [
         l.strip() for l in new_c.splitlines() if l.strip()
     ]:
