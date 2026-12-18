@@ -33,7 +33,7 @@ selects the backend script to execute.
 import hashlib, io, os, sys, subprocess, urllib.request, zipfile
 
 # Pinned by tools/gen_protocol_lock.py - do not edit these constants by hand.
-PROTOCOL_REF = "ebd5a138e74159c70c9583a8dc1d58a2b7a2e02e"
+PROTOCOL_REF = "832634eb67e2f8736f6f1a6b6aa771539e21e59b"
 BACKEND_PREFIX = "core/utils/opportunities/"
 GITHUB_ZIP_URL = (
     f"https://github.com/RokctAI/The-Rokct-Protocol/archive/{PROTOCOL_REF}.zip"
@@ -55,19 +55,19 @@ EXPECTED_SHA256 = {
     "core/utils/opportunities/grants/scrapers/f4c.py": "4f3df7566e480ee1613cadfe72fd6db293c516b5668cb3a715b75680fca825f1",
     "core/utils/opportunities/maintenance/index.py": "baddb01cf8b729bc4688cb0a49f85114bd90f490cedb0d49f316eb86aac1b7f3",
     "core/utils/opportunities/registry_orchestrator/healers.py": "16f9221248092e40e8301d3cab3f918d1339ec3d07e587d5555461f68d11c301",
-    "core/utils/opportunities/registry_orchestrator/index.py": "0ef60e83721cd81ef2e828b5c44c9c2273250c847a3777abd8a482e2b77f9412",
-    "core/utils/opportunities/registry_orchestrator/scanners.py": "a5c160be6b3367f845e9bd34d311cbf18b02119067ce7f2bfdec4bbf8c3d02c4",
+    "core/utils/opportunities/registry_orchestrator/index.py": "6401a28ea1def5e59c6158932343499b89aa5d7006f3445966bd2e8265ac927b",
+    "core/utils/opportunities/registry_orchestrator/scanners.py": "eaac95fbb2f198a39b397314056fcdd0edd78b186ba4eeec7f4f1b687c3e1439",
     "core/utils/opportunities/registry_orchestrator/send_registry_emails.py": "30b7f7f24834c02ca65c5f9cfe1bdaf1e43340a5f278b8d3b932e11e0260463c",
     "core/utils/opportunities/registry_orchestrator/test_parse_card.py": "bf43e56feea88e2025c79e494ea5e9d3b6804a0ee28b17955e2e3715265a83c2",
-    "core/utils/opportunities/registry_orchestrator/updaters.py": "ba264a78f57804eb2af8ee8ab5753fea3bd09d314d85b1ef5c20421148a5ecc2",
+    "core/utils/opportunities/registry_orchestrator/updaters.py": "be974f06d655af33c55856a0b5229a9a0082a2f3f012e8ea59f5f51973699e37",
     "core/utils/opportunities/response_kits/index.py": "962f7df2b43463bfda70564dc8a4c4d91a65821eb5a45e717f4863c3a6fd1d65",
-    "core/utils/opportunities/tenders/api/etenders_site.py": "548abfc5195ba6f0cecf44d311c194d5f43b485192ab31dc4d7962e9b3fed691",
-    "core/utils/opportunities/tenders/enrichment/pdf_to_md.py": "96fa47baf6736618e7caec5111862d7864b087b886a3028afdecc307a8120fd9",
-    "core/utils/opportunities/tenders/index.py": "64ae4dcf37cd8daa2ee7a031f6541a467097be9f39fff108a870c68c2b24be58",
-    "core/utils/opportunities/tenders/scrapers/musina.py": "8ea47e0aa7eac095eafd3c15d8ef530a2916ae19d9fa61d8bb870f6724c7c119",
-    "core/utils/opportunities/tenders/scrapers/thulamela.py": "be75ab6c28c32147b1caa7b74a57f6a454d7cb310a9d1b4ca658fc700617bf29",
-    "core/utils/opportunities/tenders/scrapers/vhembe.py": "32ea87762eb7089366c858d27ceb04db1280d8e48bedfdadf61ec09479f566aa",
-    "core/utils/opportunities/tenders/scrapers/collins_chabane.py": "3d3bac7f06e56ac49c43b56a12c90306a623dcc101d78b176d198bf30aa1995b",
+    "core/utils/opportunities/tenders/api/etenders_site.py": "6ba457d5d519afeab36417197fb02864ac7b24706959c7c82bbec4f0b3a772ad",
+    "core/utils/opportunities/tenders/enrichment/pdf_to_md.py": "e6185ae1940387246139167b8bf46778ccc51194d043c5be590d140607e5dca1",
+    "core/utils/opportunities/tenders/index.py": "6e3f99e0d6a27bee01c4e089aa963a45a50b59a797d44a086df6a7230cf5a182",
+    "core/utils/opportunities/tenders/scrapers/musina.py": "ef6907a5b204196852a8bf78a59b0f11fa0013eec9bf9e1ce472bc0eb518067a",
+    "core/utils/opportunities/tenders/scrapers/thulamela.py": "64e135dfe93f701c2a8a0dbdf831bdd482c6b4deda9ca2478b53a415ab04f56b",
+    "core/utils/opportunities/tenders/scrapers/vhembe.py": "2a485165915d34561bf6ea835ee7a02efeb0cf80a1de86ce9c93be474b5012d1",
+    "core/utils/opportunities/tenders/scrapers/collins_chabane.py": "845e2b07c69d492c50bbdbc2273ab12aa40a6e573284d8a9824994260f7f188b",
     "core/utils/opportunities/tenders/scrapers/test_musina_dates.py": "eda31f0003c8af38be552921bef613f6c42de140666642093e0cfe21328f090e",
     "core/utils/opportunities/tenders/utils/tender_resolver.py": "cc63d3ce227c33ada596441e937e9add05133c69e713a1ebeed9d66b321d1a26",
 }
