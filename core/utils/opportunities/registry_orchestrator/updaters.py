@@ -28,6 +28,7 @@ import json
 from datetime import datetime
 from pathlib import Path
 
+
 def atomic_write_text(path, content):
     """Write-temp-then-rename so a crash mid-write can never truncate a
     published file: either the old version survives intact or the fully
