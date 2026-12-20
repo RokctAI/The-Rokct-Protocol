@@ -169,6 +169,17 @@
       "sha256": "355a4149b7210391386f19cd078880c806c6e7a9ec15542ce623ed517b173238"
     },
     {
+      "name": "projects_sdk",
+      "enabled": true,
+      "source": "git",
+      "git": "https://github.com/RokctAI/productivity",
+      "path": "../productivity/projects/dart",
+      "ref": "main",
+      "sha256": "015538b9a45cef59ad51be3186c22305a26111bbace994f8f540b8e747654c3b",
+      "_sha256_comment": "SHA-256 of projects/dart/install.py at productivity@main (projects_sdk 1.0.0, productivity #180); required by the composer's unpinned-installer gate. Update when upstream install.py changes.",
+      "_comment": "Required by agent_sdk (its pubspec depends on it since queue item 168: the Tasks tab's Projects view draws projects_sdk's list and tasks), so the composed app resolves."
+    },
+    {
       "name": "processing_sdk",
       "enabled": true,
       "source": "git",
