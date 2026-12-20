@@ -1,0 +1,62 @@
+{
+  "name": "rokctapp_composer",
+  "version": "1.0.0",
+  "package_name": "pitchassist",
+  "description": "Configuration list of active SDKs for PitchAssist, the standalone pitch coach app",
+  "_comment": "Standalone app (Ray, 2026-12-20): no hub, no sign-in, no backend. Compose no auth_sdk, users_sdk or any SDK that needs the hub or a Frappe site. Everything stays on the phone.",
+  "sdks": [
+    {
+      "name": "pitch_sdk",
+      "enabled": true,
+      "source": "git",
+      "git": "https://github.com/RokctAI/hardware",
+      "path": "../hardware/pitch/dart",
+      "ref": "main",
+      "sha256": "73d7f7b55017ec7a415f9aa06bf582d76dd501f87192aee0315b29bf7f2ffc1e",
+      "_sha256_comment": "SHA-256 of pitch/dart/install.py at hardware@25fa79b; required by the composer's unpinned-installer gate. Update when upstream install.py changes.",
+      "home_sdk": true,
+      "_comment": "PitchAssist's home is the pitch SDK: scripts, the teleprompter recorder and the on-phone coach."
+    },
+    {
+      "name": "base_sdk",
+      "enabled": true,
+      "source": "git",
+      "git": "https://github.com/RokctAI/core",
+      "path": "../core/base/dart",
+      "ref": "main",
+      "sha256": "909d60c5455993693ad4169653e961e99f683ecfa1c8f8f714f787fc2d39c740",
+      "_sha256_comment": "SHA-256 of base/dart/install.py at core@1d90f93; required by the composer's unpinned-installer gate. Update when upstream install.py changes.",
+      "_comment": "Shared kernel; provides the app shell templates, AppStyle and the app sheet."
+    },
+    {
+      "name": "telemetry_sdk",
+      "enabled": true,
+      "source": "git",
+      "git": "https://github.com/RokctAI/core",
+      "path": "../core/telemetry/dart",
+      "ref": "main",
+      "sha256": "f4ebf13b33b28b668332407790e2aa6f5a0d79283a845200188b77f7f8035ba6",
+      "_comment": "Same pin as radio.json's entry."
+    },
+    {
+      "name": "desktop_sdk",
+      "enabled": true,
+      "source": "git",
+      "git": "https://github.com/RokctAI/hardware",
+      "path": "../hardware/desktop/dart",
+      "ref": "main",
+      "sha256": "d9adf68c4c9da75ad3e7b8164253f09acb82ed3a68595687d5f138f99caf1057",
+      "_comment": "TEMPORARY (desktop testing convenience, revert candidate), as in every app profile. Same pin as radio.json's entry."
+    },
+    {
+      "name": "hms_sdk",
+      "enabled": true,
+      "source": "git",
+      "git": "https://github.com/RokctAI/hardware",
+      "path": "../hardware/hms/dart",
+      "ref": "main",
+      "sha256": "91468daf800bb0a348019c491605f25ad2d37f44682fd61211fd471a60b2d57b",
+      "_comment": "Huawei Mobile Services support, as in radio.json. Strict no-op in every plain GMS build."
+    }
+  ]
+}
