@@ -119,7 +119,7 @@ index on an SDK's repo, path or pin.
 | `hrms` | `pay` | — | yes | — |
 | `payments` | `pay` | yes | — | — |
 | `wallet` | `pay` | yes | yes | yes |
-| `delivery` | `zones` | yes | yes | — |
+| `delivery` | `zones` | yes | yes | yes |
 | `map` | `zones` | yes | yes | — |
 | `weather` | `zones` | yes | yes | — |
 | `zones` | `zones` | yes | yes | — |
@@ -127,37 +127,26 @@ index on an SDK's repo, path or pin.
 | `crm` | `productivity` | yes | yes | yes |
 | `processing` | `productivity` | yes | — | — |
 | `productivity` | `productivity` | yes | yes | yes |
-| `projects` | `productivity` | — | yes | — |
+| `projects` | `productivity` | yes | yes | — |
 | `support` | `productivity` | — | yes | yes |
+| `depot` | `hardware` | yes | — | — |
 | `desktop` | `hardware` | yes | — | — |
 | `hardware` | `hardware` | yes | yes | — |
 | `hms` | `hardware` | yes | — | — |
+| `hosting` | `hardware` | — | yes | yes |
+| `pitch` | `hardware` | yes | — | — |
 | `telephony` | `hardware` | yes | yes | yes |
 | `builder` | `corporate` | — | yes | — |
-| `corporate` | `corporate` | yes | — | — |
+| `corporate` | `corporate` | yes | — | yes |
 | `dev` | `corporate` | — | yes | — |
 | `polaris` | `corporate` | yes | yes | yes |
 | `revenue` | `corporate` | yes | — | — |
 | `tender` | `corporate` | — | yes | yes |
+| `vehicle` | `corporate` | yes | yes | yes |
 | `studio` | `designer` | — | yes | yes |
-| `betassist` | `BetAssist` | — | yes | — |
-| `agent` | `SDKs` | yes | yes | — |
-| `betassist` | `SDKs` | yes | yes | — |
-| `comms` | `SDKs` | yes | yes | — |
-| `core` | `SDKs` | yes | yes | — |
-| `corporate` | `SDKs` | yes | — | — |
-| `dev` | `SDKs` | — | yes | — |
-| `fav` | `SDKs` | yes | — | — |
-| `launch` | `SDKs` | yes | — | — |
-| `legal` | `SDKs` | yes | — | — |
-| `payments` | `SDKs` | yes | yes | — |
-| `polaris` | `SDKs` | yes | yes | — |
-| `productivity` | `SDKs` | yes | yes | — |
-| `replay` | `SDKs` | yes | yes | — |
-| `revenue` | `SDKs` | yes | — | — |
-| `subscriptions` | `SDKs` | yes | yes | — |
-| `telemetry` | `SDKs` | — | yes | — |
-| `wallet` | `SDKs` | yes | yes | — |
+| `fleet` | `control` | — | yes | — |
+| `onboarding` | `control` | — | yes | — |
+| `provisioning` | `control` | — | yes | — |
 <!-- @generated-sdk-census-end -->
 
 The reverse index — which app shells compose each SDK — lives in
