@@ -19,12 +19,12 @@
       "name": "auth_sdk",
       "enabled": true,
       "source": "git",
-      "git": "https://github.com/RokctAI/users",
-      "path": "../users/auth/nextjs",
+      "git": "https://github.com/RokctAI/Users",
+      "path": "../Users/auth/nextjs",
       "ref": "main",
       "sha256": "b9b0d4156a68d46f528be2b885eed17cc7dba21f6b4b48b2991ba2c3274ae21b",
       "home_sdk": false,
-      "_sha256_comment": "SHA-256 of auth/nextjs/install.py at users as bootstrapped; required by the composer's unpinned-installer gate. Update when upstream install.py changes."
+      "_sha256_comment": "SHA-256 of auth/nextjs/install.py at Users as bootstrapped; required by the composer's unpinned-installer gate. Update when upstream install.py changes."
     },
     {
       "name": "telemetry_sdk",

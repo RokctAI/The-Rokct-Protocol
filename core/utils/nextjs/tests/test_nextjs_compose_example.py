@@ -169,15 +169,15 @@ class TestTemplatesAgreeWithTheIndex(unittest.TestCase):
                     )
                     continue
                 half = record["nextjs"]
-                if repo_of_git(entry["git"]).lower() != record["repo"].lower():
+                # Exact case: the SDK consumers index stops on a repo spelled
+                # two ways across shells (RokctAI/users vs RokctAI/Users), and
+                # a factory shell copies its template's spelling.
+                if repo_of_git(entry["git"]) != record["repo"]:
                     problems.append(
                         f"{tname}: {entry['name']} repo {repo_of_git(entry['git'])} "
                         f"vs index {record['repo']}"
                     )
-                if (
-                    entry.get("path", "").lower()
-                    != gen.sdk_path(record["repo"], half).lower()
-                ):
+                if entry.get("path", "") != gen.sdk_path(record["repo"], half):
                     problems.append(
                         f"{tname}: {entry['name']} path {entry.get('path')} "
                         f"vs index {gen.sdk_path(record['repo'], half)}"
