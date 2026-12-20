@@ -301,7 +301,34 @@ def scan_nextjs_halves(workspace):
             if key in halves:
                 continue  # first monorepo in workspace order wins
             halves[key] = {"repo": slug, "nextjs": details}
+        root = root_nextjs_details(repo_dir)
+        if root is not None and root[0] not in halves:
+            halves[root[0]] = {"repo": slug, "nextjs": root[1]}
     return halves
+
+
+def root_nextjs_details(repo_dir):
+    """(sdk name, details) for a Next.js half kept at the repo root, or None.
+
+    A repo whose own SDK has no directory of its own keeps its Next.js half
+    in a top-level nextjs/ (RokctAI/control: control_sdk). Its manifest.json
+    names the SDK, so the key comes from there; the path is "nextjs", which
+    the composer templates write as ../<repo>/nextjs."""
+    manifest = os.path.join(repo_dir, "nextjs", "manifest.json")
+    if not os.path.isfile(manifest):
+        return None
+    try:
+        with open(manifest, "r", encoding="utf-8-sig") as handle:
+            name = json.load(handle).get("name")
+    except (OSError, ValueError):
+        return None
+    if not isinstance(name, str) or not name.endswith("_sdk"):
+        return None
+    details = nextjs_details(repo_dir, "")
+    if details is None:
+        return None
+    details["path"] = "nextjs"
+    return name, details
 
 
 def github_raw(repo, path, token):
@@ -395,10 +422,21 @@ def nextjs_halves_from_github(index, token):
     for sdk in sorted(candidates):
         repo = candidates[sdk]
         short = sdk[:-4] if sdk.endswith("_sdk") else sdk
-        manifest = github_raw(repo, f"{short}/nextjs/manifest.json", token)
-        installer = github_raw(repo, f"{short}/nextjs/install.py", token)
+        path = f"{short}/nextjs"
+        manifest = github_raw(repo, f"{path}/manifest.json", token)
+        installer = github_raw(repo, f"{path}/install.py", token)
         if manifest is None and installer is None:
-            continue
+            # A half kept at the repo root (see root_nextjs_details) counts
+            # only when its manifest names this SDK.
+            manifest = github_raw(repo, "nextjs/manifest.json", token)
+            try:
+                named = json.loads(manifest.decode("utf-8-sig")).get("name")
+            except (AttributeError, ValueError):
+                named = None
+            if named != sdk:
+                continue
+            path = "nextjs"
+            installer = github_raw(repo, "nextjs/install.py", token)
         version = None
         if manifest is not None:
             try:
@@ -408,7 +446,7 @@ def nextjs_halves_from_github(index, token):
         halves[sdk] = {
             "repo": repo,
             "nextjs": {
-                "path": f"{short}/nextjs",
+                "path": path,
                 "version": version,
                 "install_py_sha256": sha256_lf(installer)
                 if installer is not None

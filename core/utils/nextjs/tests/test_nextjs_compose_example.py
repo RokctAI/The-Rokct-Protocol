@@ -344,5 +344,49 @@ class TestGeneratorRules(unittest.TestCase):
         self.assertEqual(gen.main(["--check", "--root", self.root]), 1)
 
 
+
+class TestRootNextjsHalf(unittest.TestCase):
+    """gen_sdk_consumers.py finds a Next.js half kept at a repo's root
+    (RokctAI/control's control_sdk) by the name its manifest gives it."""
+
+    def setUp(self):
+        spec = importlib.util.spec_from_file_location(
+            "gen_sdk_consumers_test",
+            os.path.join(_REPO_ROOT, "tools", "gen_sdk_consumers.py"),
+        )
+        self.consumers = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(self.consumers)
+        self.workspace = tempfile.mkdtemp(prefix="sdk-consumers-")
+        self.addCleanup(shutil.rmtree, self.workspace)
+
+    def write(self, rel, text):
+        path = os.path.join(self.workspace, rel)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w", encoding="utf-8") as fh:
+            fh.write(text)
+
+    def test_root_half_is_named_by_its_manifest(self):
+        self.write("control/fleet/frappe/manifest.json", "{}")
+        self.write(
+            "control/nextjs/manifest.json",
+            json.dumps({"name": "control_sdk", "version": "1.10.0"}),
+        )
+        self.write("control/nextjs/install.py", "print('install')\n")
+        halves = self.consumers.scan_nextjs_halves(self.workspace)
+        self.assertEqual(set(halves), {"control_sdk"})
+        half = halves["control_sdk"]["nextjs"]
+        self.assertEqual(half["path"], "nextjs")
+        self.assertEqual(half["version"], "1.10.0")
+        self.assertRegex(half["install_py_sha256"], r"^[0-9a-f]{64}$")
+        self.assertEqual(
+            gen.sdk_path("RokctAI/control", half), "../control/nextjs"
+        )
+
+    def test_root_half_without_an_sdk_name_is_skipped(self):
+        self.write("web/nextjs/manifest.json", json.dumps({"version": "1.0.0"}))
+        self.write("web/nextjs/install.py", "")
+        self.assertEqual(self.consumers.scan_nextjs_halves(self.workspace), {})
+
+
 if __name__ == "__main__":
     unittest.main()
