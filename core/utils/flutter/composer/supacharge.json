@@ -180,6 +180,17 @@
       "_comment": "Required by agent_sdk (its pubspec depends on it since queue item 168: the Tasks tab's Projects view draws projects_sdk's list and tasks), so the composed app resolves."
     },
     {
+      "name": "erp_sdk",
+      "enabled": true,
+      "source": "git",
+      "git": "https://github.com/RokctAI/pay",
+      "path": "../pay/erp/dart",
+      "ref": "main",
+      "sha256": "39128e91b585f1d1637c8982c80be66ebb995b003e776030d60c45f0ca402e62",
+      "_sha256_comment": "SHA-256 of erp/dart/install.py at pay@main (erp_sdk 1.0.0, pay #353); required by the composer's unpinned-installer gate. Update when upstream install.py changes.",
+      "_comment": "Required by agent_sdk (its pubspec depends on it since queue item 169: the print template pick, the logo ask and the line on a send ask are erp_sdk's), so the composed app resolves."
+    },
+    {
       "name": "processing_sdk",
       "enabled": true,
       "source": "git",
