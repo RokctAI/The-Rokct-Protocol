@@ -66,7 +66,7 @@ composer profile). This index auto-refreshes weekly via the
 | `processing_sdk` | `RokctAI/productivity` | — | — | — | `BetAssist`, `minilauncher`, `paas_customer`, `paas_driver`, `paas_manager`, `polaris`, `sticks`, `supacharge` |
 | `productivity_sdk` | `RokctAI/productivity` | `productivity/nextjs` | `1.1.0` | `f5f3452b116831eb30da95511b5c6045d591b3cb155e98867b1160e7412330c2` | `paas_manager`, `sticks`, `supacharge` |
 | `products_sdk` | `RokctAI/commerce` | `products/nextjs` | `1.3.0` | `8d8a6adbaf6b4ce47fa5d2f194708562dff393b457a0a68abd88649c2df4561c` | `Juvo-platforms`, `paas_customer`, `paas_driver`, `paas_manager`, `supacharge` |
-| `projects_sdk` | `RokctAI/productivity` | — | — | — | `sticks` |
+| `projects_sdk` | `RokctAI/productivity` | — | — | — | `sticks`, `supacharge` |
 | `promotions_sdk` | `RokctAI/commerce` | `promotions/nextjs` | `1.2.0` | `40bfe461f983679b9cc563d549d936899f869700383eba658ca78cb97cfc4c6c` | `paas_customer`, `paas_manager` |
 | `radio_sdk` | `RokctAI/agent` | — | — | — | `radio` |
 | `replay_sdk` | `RokctAI/agent` | `replay/nextjs` | `1.0.2` | `bfcf4127c1d93cd1776df8e1ac30fd1330d49156a89f4bc758c057130cbe3a8a` | `supacharge` |

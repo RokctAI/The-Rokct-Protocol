@@ -408,7 +408,8 @@
     "projects_sdk": {
       "repo": "RokctAI/productivity",
       "consumers": [
-        "sticks"
+        "sticks",
+        "supacharge"
       ],
       "nextjs": null
     },
