@@ -31,12 +31,30 @@ import run  # noqa: E402
 EVENTS = [
     {"type": "suite", "suite": {"id": 0, "path": "test/a_test.dart"}},
     {"type": "testStart", "test": {"id": 1, "suiteID": 0, "name": "adds"}},
-    {"type": "testDone", "testID": 1, "result": "success", "skipped": False, "hidden": False},
+    {
+        "type": "testDone",
+        "testID": 1,
+        "result": "success",
+        "skipped": False,
+        "hidden": False,
+    },
     {"type": "testStart", "test": {"id": 2, "suiteID": 0, "name": "loading"}},
-    {"type": "testDone", "testID": 2, "result": "success", "skipped": False, "hidden": True},
+    {
+        "type": "testDone",
+        "testID": 2,
+        "result": "success",
+        "skipped": False,
+        "hidden": True,
+    },
     {"type": "testStart", "test": {"id": 3, "suiteID": 0, "name": "private name"}},
     {"type": "error", "testID": 3, "error": "private line", "stackTrace": "x.dart 1:1"},
-    {"type": "testDone", "testID": 3, "result": "failure", "skipped": False, "hidden": False},
+    {
+        "type": "testDone",
+        "testID": 3,
+        "result": "failure",
+        "skipped": False,
+        "hidden": False,
+    },
     {"type": "done", "success": False},
 ]
 
@@ -61,7 +79,9 @@ class SdkTests(unittest.TestCase):
             with contextlib.redirect_stdout(out):
                 run.seal("private line\n" * 500)
             self.assertNotIn("private", out.getvalue())
-            self.assertEqual(ask.open_sealed(out.getvalue(), "t"), "private line\n" * 500)
+            self.assertEqual(
+                ask.open_sealed(out.getvalue(), "t"), "private line\n" * 500
+            )
 
     def test_no_certificate_prints_no_details(self):
         os.environ.pop("SEAL_CERT", None)

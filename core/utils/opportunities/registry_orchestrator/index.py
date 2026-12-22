@@ -70,9 +70,7 @@ def run_orchestration():
     eeip_todo = []
 
     for name, path in REGISTRIES.items():
-        total, verified, incomplete, cats, todo = scan_registry(
-            name, path, BASE_DIR
-        )
+        total, verified, incomplete, cats, todo = scan_registry(name, path, BASE_DIR)
         stats[name] = (total, verified, incomplete, cats, todo)
 
         if name == "Tenders":

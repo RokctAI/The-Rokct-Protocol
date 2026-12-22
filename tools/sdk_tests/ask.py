@@ -39,7 +39,12 @@ KEYS = os.path.expanduser("~/.sdk_tests")
 
 def gh(*args, body=None):
     cmd = ["gh", "api", *args] + (["--input", "-"] if body is not None else [])
-    done = subprocess.run(cmd, input=json.dumps(body) if body is not None else None, capture_output=True, text=True)
+    done = subprocess.run(
+        cmd,
+        input=json.dumps(body) if body is not None else None,
+        capture_output=True,
+        text=True,
+    )
     if done.returncode:
         raise RuntimeError(done.stderr.strip()[:500])
     return done.stdout
@@ -48,8 +53,26 @@ def gh(*args, body=None):
 def new_key(tag):
     os.makedirs(KEYS, mode=0o700, exist_ok=True)
     key, cert = (os.path.join(KEYS, f"{tag}.{end}") for end in ("key", "pem"))
-    subprocess.run(["openssl", "req", "-x509", "-newkey", "rsa:3072", "-nodes", "-days", "7", "-subj", "/CN=app-tests",
-                    "-keyout", key, "-out", cert], check=True, capture_output=True)
+    subprocess.run(
+        [
+            "openssl",
+            "req",
+            "-x509",
+            "-newkey",
+            "rsa:3072",
+            "-nodes",
+            "-days",
+            "7",
+            "-subj",
+            "/CN=app-tests",
+            "-keyout",
+            key,
+            "-out",
+            cert,
+        ],
+        check=True,
+        capture_output=True,
+    )
     os.chmod(key, 0o600)
     with open(cert, "rb") as f:
         return base64.b64encode(f.read()).decode()
@@ -60,9 +83,21 @@ def open_sealed(log, tag):
     body = "".join(re.findall(r"SEALED ([A-Za-z0-9+/=]+)", log))
     if not body:
         return ""
-    done = subprocess.run(["openssl", "cms", "-decrypt", "-binary", "-inform", "DER",
-                           "-inkey", os.path.join(KEYS, f"{tag}.key"), os.path.join(KEYS, f"{tag}.pem")],
-                          input=base64.b64decode(body), capture_output=True)
+    done = subprocess.run(
+        [
+            "openssl",
+            "cms",
+            "-decrypt",
+            "-binary",
+            "-inform",
+            "DER",
+            "-inkey",
+            os.path.join(KEYS, f"{tag}.key"),
+            os.path.join(KEYS, f"{tag}.pem"),
+        ],
+        input=base64.b64decode(body),
+        capture_output=True,
+    )
     if done.returncode:
         return "(the details were sealed for another computer)"
     return zlib.decompress(done.stdout).decode("utf-8", "replace")
@@ -80,7 +115,9 @@ def read(run_id, wait):
         time.sleep(20)
     tag = re.search(r"[0-9a-f]{12}", run["display_title"])
     tag = tag.group(0) if tag else ""
-    for job in json.loads(gh(f"repos/{REPO}/actions/runs/{run_id}/jobs?per_page=100"))["jobs"]:
+    for job in json.loads(gh(f"repos/{REPO}/actions/runs/{run_id}/jobs?per_page=100"))[
+        "jobs"
+    ]:
         sdk = job["name"].split(" / ")[-1]
         if sdk == "plan":
             if job["conclusion"] != "success":
@@ -100,12 +137,28 @@ def read(run_id, wait):
 
 
 def main():
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     ap.add_argument("sdks", nargs="*", help='SDK names, or "all"')
-    ap.add_argument("--ref", action="append", default=[], metavar="REPO=REF", help="test this branch, not main")
-    ap.add_argument("--test", action="append", default=[], metavar="FILE", help="only this test file")
+    ap.add_argument(
+        "--ref",
+        action="append",
+        default=[],
+        metavar="REPO=REF",
+        help="test this branch, not main",
+    )
+    ap.add_argument(
+        "--test",
+        action="append",
+        default=[],
+        metavar="FILE",
+        help="only this test file",
+    )
     ap.add_argument("--read", metavar="RUN_ID", help="read a run started before")
-    ap.add_argument("--wait", type=int, default=540, help="seconds to wait (default 540)")
+    ap.add_argument(
+        "--wait", type=int, default=540, help="seconds to wait (default 540)"
+    )
     a = ap.parse_args()
     if a.read:
         return read(a.read, a.wait)
@@ -113,13 +166,26 @@ def main():
         ap.error("name at least one SDK")
     refs = dict(r.split("=", 1) for r in a.ref)
     tag = os.urandom(6).hex()
-    gh("-X", "POST", f"repos/{REPO}/actions/workflows/sdk-tests.yml/dispatches", body={
-        "ref": "main",
-        "inputs": {"sdks": " ".join(a.sdks), "refs": json.dumps(refs), "tests": " ".join(a.test),
-                   "cert": new_key(tag), "tag": tag}})
+    gh(
+        "-X",
+        "POST",
+        f"repos/{REPO}/actions/workflows/sdk-tests.yml/dispatches",
+        body={
+            "ref": "main",
+            "inputs": {
+                "sdks": " ".join(a.sdks),
+                "refs": json.dumps(refs),
+                "tests": " ".join(a.test),
+                "cert": new_key(tag),
+                "tag": tag,
+            },
+        },
+    )
     for _ in range(12):
         time.sleep(5)
-        runs = json.loads(gh(f"repos/{REPO}/actions/workflows/sdk-tests.yml/runs?per_page=20"))["workflow_runs"]
+        runs = json.loads(
+            gh(f"repos/{REPO}/actions/workflows/sdk-tests.yml/runs?per_page=20")
+        )["workflow_runs"]
         mine = [r["id"] for r in runs if tag in r["display_title"]]
         if mine:
             print(f"Run {mine[0]} started.")
