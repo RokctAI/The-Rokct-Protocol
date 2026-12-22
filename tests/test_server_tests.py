@@ -11,7 +11,6 @@
 #
 # You should have received a copy of the GNU Affero General Public License
 # along with this program. If not, see <https://www.gnu.org/licenses/>.
-"""tools/sdk_tests: the public log holds counts only, the details open for the asker.
 """tools/sdk_tests/server.py: finds every folder of server and website tests, counts truly, prints no private word.
 
 Run:  python tests/test_server_tests.py
