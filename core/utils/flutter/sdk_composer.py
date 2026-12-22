@@ -1194,7 +1194,9 @@ def host_copy_problems(state, own, sdk_names):
                 f"compared. Bring over what the app needs, then set its template to {wanted}."
             )
     for path in sorted(set(own) - set(different)):
-        problems.append(f"{path} is on the list but no longer differs from a template. Take it off.")
+        problems.append(
+            f"{path} is on the list but no longer differs from a template. Take it off."
+        )
     return problems
 
 
@@ -1237,7 +1239,9 @@ def check_host_copies(sdks):
         sys.exit(1)
     problems = host_copy_problems(state, own, names)
     if problems:
-        print("\n[!] Compose FAILED: this app's copies of the SDKs' native files need a look:")
+        print(
+            "\n[!] Compose FAILED: this app's copies of the SDKs' native files need a look:"
+        )
         for line in problems:
             print(f"    - {line}")
         sys.exit(1)
