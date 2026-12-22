@@ -1,5 +1,5 @@
 {
-  "ref": "3811b11138cc4981e18c8f0bad9bb039b1a4677b",
+  "ref": "61c3928a98314c08377f9a0679e83aad43aba1f9",
   "generated_from": "tools/gen_protocol_lock.py",
   "files": {
     "core/templates/.markdownlint.json": "9fed09e4675bcddb2bdc584620d7f3724f165ac1e8871ffa7cd31eea494712f7",
@@ -14,7 +14,7 @@
     "core/utils/agent_delegation/privacy.py": "2ebf709c05a6b6ab2e4dc90615f8b18bee0350acf936e4c17d47ebd9ed557c94",
     "core/utils/agent_delegation/reporter.py": "53bf800992b6e416bc1b86d39fbf76d2bf4901fbac098791e3e5bad58b07e597",
     "core/utils/agent_delegation/update_structure.py": "bc736f306f6067ca19887d15c4df54d6b67581db835684a2f92a040c5c1f95c0",
-    "core/utils/flutter/sdk_composer.py": "487d01d8415d4370ffe68b4b51516f94a75bd9465a301abcbc85ccba9af88357",
+    "core/utils/flutter/sdk_composer.py": "91005e30e3219c7c3365173184f1bc80fa58f4773f77a7967ca91a86b40eb946",
     "core/utils/flutter/sdk_installer_base.py": "7718e7120dfe343ef6eba8a77d7c705202531dc46ab7d97f651153b6ee6d397a",
     "core/utils/frappe/compose_backend.py": "f0f637b30789965f08608c45d84471c5597df7a50f4c2e13b30ded3d20af43e4",
     "core/utils/opportunities/check_links.py": "03e462c93b4c4b0072a1519f9262a87e775d8f033244ed43d97f5a77718e2e12",
@@ -60,8 +60,8 @@
     "core/utils/startup_os/safe_io.py": "b3afd716283abc9faa2783469a833a0beb8fb5587c0c7dad373c2492efa20368",
     "core/utils/startup_os/schemas.py": "2a9088ae02a07452b428d149dce035fb5c3ef15a9f4047974ddbd4d319de815b",
     "core/utils/startup_os/template_engine.py": "c665050a1149b7ebc6eb0ad91a2d33a955eaa0edcdba198427419447f958f14f",
-    "profiles/local/initiate.py": "2267a1b24ae0611d106e2f4ea552832d516255d5a42bc8595556f55799555b1a",
-    "profiles/web/initiate.py": "edc7409e373bb003926f3a6ca0bd485ba0cddb10b91c13028b1add48076c7a8b",
+    "profiles/local/initiate.py": "981723938e0b504e50f4e492bd0d0bc0b05221d3a9724379e1a4f8318d2d35b0",
+    "profiles/web/initiate.py": "14c99001449888de83832f9cf72733289fa875a9592dfded6121139c4c782587",
     "workflows/maintenance.yml": "df37cf18061299ce6d413f3f9f5017882a7bd044e56e15bad24a13b03cff473d"
   }
 }
