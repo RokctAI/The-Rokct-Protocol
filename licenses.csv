@@ -10,7 +10,7 @@
 "pdfplumber","0.11.10","MIT License"
 "pillow","13.0.0","MIT-CMU"
 "pycparser","3.12","BSD-3-Clause"
-"pypdfium2","5.15.2","BSD-3-Clause, Apache-2.0, dependency licenses"
+"pypdfium2","5.16.0","BSD-3-Clause, Apache-2.0, dependency licenses"
 "python-dotenv","1.2.4","BSD-3-Clause"
 "requests","2.34.2","Apache Software License; Apache-2.0"
 "soupsieve","4.1.6","MIT"
