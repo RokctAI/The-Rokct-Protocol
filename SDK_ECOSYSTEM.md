@@ -894,7 +894,12 @@ unchanged and the census `nextjs` column stays as a record of the gap.
 3. Read the `agent` repo's root `SDK_README.md` in full before writing Dart
    code. Follow its DDD layout (`domain/` interfaces; `infrastructure/` with
    `models/` sliced into data/response and `repositories/`; `application/`,
-   `templates/`).
+   `templates/`). Keep `<Name>SdkDependencies` (the scaffold's
+   `lib/src/common/di/<name>_di.dart`) under that exact name and exported
+   from `lib/<sdk>.dart`, even with nothing to register: the composer writes
+   `<Name>SdkDependencies.register(GetIt.instance)` into every app's
+   `main.dart`, so an SDK without it stops the app's build. The house rule
+   `sdk-di-class` checks it on the SDK's own PR.
 4. Write `<sdk>/dart/manifest.json` with at least `name`, `version: "1.0.0"`,
    and `installs`. Add only the keys the SDK genuinely declares (see the key
    table above); check the matching `update_*()` docstring in

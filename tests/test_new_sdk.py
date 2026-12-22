@@ -72,6 +72,7 @@ class TestScaffold(unittest.TestCase):
             "dart/install.py",
             "dart/CHANGELOG.md",
             "dart/lib/booking_sdk.dart",
+            "dart/lib/src/common/di/booking_di.dart",
             "dart/lib/src/common/domain/interface/.gitkeep",
             "nextjs/manifest.json",
             "nextjs/install.py",
@@ -98,6 +99,30 @@ class TestScaffold(unittest.TestCase):
             pubspec = f.read()
         self.assertIn("name: booking_sdk\n", pubspec)
         self.assertIn("version: 1.0.0\n", pubspec)
+
+    def test_dart_half_has_the_class_the_composer_registers(self):
+        """The composer writes <Name>SdkDependencies.register(GetIt.instance)
+        into main.dart for every SDK. erp_sdk and projects_sdk were created
+        without it and the Sticks 1.2.46 release did not compile."""
+        self.scaffold()
+
+        def text(rel):
+            with open(os.path.join(self.sdk_dir, rel), encoding="utf-8") as f:
+                return f.read()
+
+        installer = os.path.join(ROOT, "core/utils/flutter/sdk_installer_base.py")
+        with open(installer, encoding="utf-8") as f:
+            self.assertIn("{class_prefix}Dependencies.register(GetIt.instance);", f.read())
+        self.assertEqual(new_sdk.di_class("booking_sdk"), "BookingSdkDependencies")
+        self.assertIn(
+            "class BookingSdkDependencies {\n  static void register(GetIt getIt) {}",
+            text("dart/lib/src/common/di/booking_di.dart"),
+        )
+        self.assertIn(
+            "\nexport 'src/common/di/booking_di.dart';\n",
+            text("dart/lib/booking_sdk.dart"),
+        )
+        self.assertIn("\n  get_it: ^8.0.0\n", text("dart/pubspec.yaml"))
 
     def test_contract_names_the_gateway_and_alias_form(self):
         self.scaffold()
