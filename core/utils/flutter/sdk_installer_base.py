@@ -323,6 +323,33 @@ def _is_unmodified_install_copy(file_src, file_dest, sdk_name, recorded_hash):
     return file_hash(file_src) == current_hash
 
 
+# The folders of an app shell that hold copies of the SDKs' native files. The
+# installer never overwrites a file that is already in the shell, so an SDK's
+# fix to one of these reaches the app only when somebody copies it over.
+NATIVE_COPY_DIRS = ("android/", "ios/", "linux/", "macos/", "windows/")
+
+
+def _template_hash_if_different(file_src, file_dest, rel_dest, sdk_name):
+    """For a native file the shell keeps its own copy of: the hash of what the
+    SDK would install now, or None when the copy is the same (or the file is
+    not a native one). Line endings are ignored, since a Windows checkout
+    turns them round. sdk_composer.py's check_host_copies() reads the answer
+    from the install state."""
+    if not rel_dest.startswith(NATIVE_COPY_DIRS):
+        return None
+    if file_dest.endswith(TEXT_SUBSTITUTION_EXTENSIONS):
+        wanted = _render_template_text(file_src, file_dest, sdk_name).encode("utf-8")
+    else:
+        with open(file_src, "rb") as f:
+            wanted = f.read()
+    with open(file_dest, "rb") as f:
+        current = f.read()
+    wanted = wanted.replace(b"\r\n", b"\n")
+    if wanted == current.replace(b"\r\n", b"\n"):
+        return None
+    return hashlib.sha256(wanted).hexdigest()
+
+
 def _expand_install_entry(sdk_path, from_rel, to_rel):
     """(abs_src, abs_dest, rel_dest) for every file one installs entry
     copies - directory entries expanded file by file."""
@@ -1111,6 +1138,15 @@ def install_sdk_files_and_routes(sdk_name):
     is_home_sdk = sdk_name == home_sdk_name
     home_owned = set() if is_home_sdk else home_sdk_owned_files(home_sdk_name)
 
+    # Native files the shell keeps its own copy of and that differ from this
+    # SDK's template: path -> hash of the template.
+    host_copies = {}
+
+    def note_host_copy(file_src, file_dest, rel_dest):
+        wanted = _template_hash_if_different(file_src, file_dest, rel_dest, sdk_name)
+        if wanted:
+            host_copies[rel_dest] = wanted
+
     # 1. Sync Files
     for entry in installs:
         from_rel = entry.get("from")
@@ -1195,12 +1231,14 @@ def install_sdk_files_and_routes(sdk_name):
                     # a compose that reports success while wiring up nothing.
                     # A host file still has no hash AND no fresh scaffold, so
                     # the paas_driver protection is untouched.
+                    note_host_copy(file_src, file_dest, rel_dest)
                     print(
                         f"  [!] WARNING: {rel_dest} already exists and was not installed by this SDK. Skipping to avoid overwriting the app's own file - merge manually if you want the template's version."
                     )
                     continue
                 if current_dest_hash != last_known_hash:
                     # User modified the template file, skip and warn
+                    note_host_copy(file_src, file_dest, rel_dest)
                     print(
                         f"  [!] WARNING: {rel_dest} has been modified by a developer. Skipping overwrite to prevent data loss. Please merge changes manually."
                     )
@@ -1222,6 +1260,11 @@ def install_sdk_files_and_routes(sdk_name):
             # Store the resulting file's hash in state
             package_state["files"][rel_dest] = file_hash(file_dest)
             print(f"  [+] COPY: {rel_dest}")
+
+    if host_copies:
+        package_state["host_copies"] = host_copies
+    else:
+        package_state.pop("host_copies", None)
 
     if gated_installs:
         active_targets = set()
