@@ -1,0 +1,150 @@
+# Copyright (c) 2026 ROKCT INTELLIGENCE (PTY) LTD
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU Affero General Public License as published
+# by the Free Software Foundation, version 3.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+# GNU Affero General Public License for more details.
+#
+# You should have received a copy of the GNU Affero General Public License
+# along with this program. If not, see <https://www.gnu.org/licenses/>.
+"""tools/sdk_tests/server.py: finds every folder of server and website tests, counts truly, prints no private word.
+
+Run:  python tests/test_server_tests.py
+"""
+
+import contextlib
+import io
+import os
+import sys
+import tempfile
+import textwrap
+import unittest
+
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "tools", "sdk_tests"))
+import ask  # noqa: E402
+import server  # noqa: E402
+
+GOOD = """
+    import unittest
+
+    class T(unittest.TestCase):
+        def test_ok(self):
+            pass
+
+        @unittest.skip("private reason")
+        def test_later(self):
+            pass
+"""
+BAD = """
+    import unittest
+
+    class T(unittest.TestCase):
+        def test_private_name(self):
+            print("private print")
+            self.assertEqual("private value", 1)
+
+        def test_parts(self):
+            for i in range(3):
+                with self.subTest(i=i):
+                    self.assertNotEqual(i, 1)
+"""
+
+
+class ServerTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.work = self.tmp.name
+        for name in ("SEAL_CERT", "RUNNER_TEMP"):
+            old = os.environ.pop(name, None)
+            self.addCleanup(lambda n=name, o=old: os.environ.pop(n, None) if o is None else os.environ.update({n: o}))
+
+    def write(self, path, text=""):
+        path = os.path.join(self.work, path)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(textwrap.dedent(text))
+
+    def run_repo(self, repo, word=""):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            code = server.test(repo, self.work, word)
+        return code, out.getvalue()
+
+    def test_it_finds_the_folders_in_use_and_leaves_the_old_ones(self):
+        for path in ("pay/wallet/pulsar/cmds_tests/test_a.py", "pay/wallet/nextjs/tests/test_b.py",
+                     "pay/wallet/frappe/tests/test_old.py", "pay/wallet/pulsar/cmds_tests/helper.py",
+                     "pay/scripts/test_c.py"):
+            self.write(path)
+        self.write("core/pulsar/tests/plans/test_d.py")
+        found = [(name, os.path.relpath(top, self.work), modules)
+                 for repo in ("pay", "core") for name, top, modules in server.sets(self.work, repo)]
+        self.assertEqual(sorted(found), [
+            ("core/pulsar/tests/plans", "core/pulsar", ["tests.plans.test_d"]),
+            ("pay/wallet/nextjs/tests", "pay/wallet/nextjs/tests", ["test_b"]),
+            ("pay/wallet/pulsar/cmds_tests", "pay/wallet/pulsar", ["cmds_tests.test_a"])])
+
+    def test_passed_and_skipped_are_counted(self):
+        self.write("pay/wallet/pulsar/cmds_tests/__init__.py")
+        self.write("pay/wallet/pulsar/cmds_tests/test_a.py", GOOD)
+        code, said = self.run_repo("pay")
+        self.assertEqual(code, 0)
+        self.assertIn("RESULT pay: 1 passed, 0 failed, 1 skipped", said)
+
+    def test_failures_are_counted_and_only_the_asker_reads_them(self):
+        self.write("pay/wallet/pulsar/cmds_tests/__init__.py")
+        self.write("pay/wallet/pulsar/cmds_tests/test_a.py", BAD)
+        ask.KEYS, os.environ["RUNNER_TEMP"] = self.work, self.work
+        os.environ["SEAL_CERT"] = ask.new_key("s")
+        code, said = self.run_repo("pay")
+        self.assertEqual(code, 1)
+        self.assertIn("RESULT pay: 0 passed, 2 failed, 0 skipped", said)
+        self.assertNotIn("private", said)
+        self.assertIn("private value", ask.open_sealed(said, "s"))
+
+    def test_a_file_that_breaks_or_holds_no_test_is_a_failure(self):
+        for name, text in (("test_a", "import nothing_like_this"), ("test_b", "x = 1")):
+            with self.subTest(name):
+                self.write("pay/%s/pulsar/cmds_tests/__init__.py" % name)
+                self.write("pay/%s/pulsar/cmds_tests/%s.py" % (name, name), text)
+                code, said = self.run_repo("pay", name)
+                self.assertEqual(code, 1)
+                self.assertIn("RESULT pay: 0 passed, 1 failed", said)
+
+    def test_a_process_that_dies_is_a_failure(self):
+        self.write("pay/wallet/pulsar/cmds_tests/__init__.py")
+        self.write("pay/wallet/pulsar/cmds_tests/test_a.py", "import os\nos._exit(0)\n")
+        code, said = self.run_repo("pay")
+        self.assertEqual(code, 1)
+        self.assertIn("1 failed", said)
+
+    def test_a_word_picks_files_and_a_wrong_word_is_not_a_pass(self):
+        self.write("pay/wallet/pulsar/cmds_tests/__init__.py")
+        self.write("pay/wallet/pulsar/cmds_tests/test_a.py", GOOD)
+        self.write("pay/wallet/pulsar/cmds_tests/test_b.py", BAD)
+        self.assertEqual(self.run_repo("pay", "test_a")[0], 0)
+        self.assertEqual(self.run_repo("pay", "wallet")[0], 1)
+        self.assertEqual(self.run_repo("pay", "no-such-word")[0], 1)
+
+    def test_tests_see_neither_the_key_nor_the_token(self):
+        self.write("pay/wallet/pulsar/cmds_tests/__init__.py")
+        self.write("pay/wallet/pulsar/cmds_tests/test_a.py", """
+            import os
+            import unittest
+
+            class T(unittest.TestCase):
+                def test_env(self):
+                    self.assertNotIn("SEAL_CERT", os.environ)
+                    self.assertNotIn("GH_TOKEN", os.environ)
+        """)
+        os.environ["SEAL_CERT"] = "x"
+        self.addCleanup(os.environ.pop, "SEAL_CERT", None)
+        self.assertEqual(self.run_repo("pay")[0], 0)
+
+
+if __name__ == "__main__":
+    unittest.main()
