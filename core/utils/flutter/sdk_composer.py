@@ -1166,6 +1166,84 @@ def run_installer(sdk_config):
         sys.exit(1)
 
 
+# A shell that keeps this file has every native file it copied from an SDK
+# checked on each compose (see check_host_copies).
+OWN_FILES = os.path.join(".rokct", "config", "own_files.json")
+
+
+def host_copy_problems(state, own, sdk_names):
+    """What is wrong with the shell's copies of the SDKs' native files, one
+    line each. `state` is the install state the installers just wrote, `own`
+    the shell's list: path -> {"template": hash, "why": reason}."""
+    problems = []
+    different = {}
+    for sdk_name in sdk_names:
+        copies = state.get("packages", {}).get(sdk_name, {}).get("host_copies") or {}
+        for path, wanted in copies.items():
+            different[path] = (sdk_name, wanted)
+    for path, (sdk_name, wanted) in sorted(different.items()):
+        entry = own.get(path)
+        if not isinstance(entry, dict) or not str(entry.get("why") or "").strip():
+            problems.append(
+                f"{path} differs from {sdk_name}'s template and is not on the list with a reason. "
+                f"Copy the template over it, or list it (template {wanted})."
+            )
+        elif entry.get("template") != wanted:
+            problems.append(
+                f"{path} is this app's own, but {sdk_name}'s template has changed since the two were "
+                f"compared. Bring over what the app needs, then set its template to {wanted}."
+            )
+    for path in sorted(set(own) - set(different)):
+        problems.append(f"{path} is on the list but no longer differs from a template. Take it off.")
+    return problems
+
+
+def check_host_copies(sdks):
+    """Stops the compose when the shell's own copy of an SDK's native file
+    (android/, ios/, windows/, ...) is behind the SDK.
+
+    Why: the installers never overwrite a file that is already in the shell,
+    and their warning was never shown (run_installer keeps their output). So
+    an old copy hid SDK fixes until an app was in people's hands: Sticks went
+    out four times with an in-app update that could not install (2026-12-22).
+
+    A file the shell changes on purpose is listed in .rokct/config/
+    own_files.json with the reason and the hash of the template it was last
+    compared with, so a later change to that template asks again. A shell
+    without the list only gets a line that says how many files differ."""
+    state_path = os.path.join(PROJECT_ROOT, ".rokct", "cache", "install_state.json")
+    try:
+        with open(state_path, "r", encoding="utf-8") as f:
+            state = json.load(f)
+    except (OSError, ValueError):
+        state = {}
+    names = [s["name"] if isinstance(s, dict) else s for s in sdks]
+    own_path = os.path.join(PROJECT_ROOT, OWN_FILES)
+    if not os.path.exists(own_path):
+        found = host_copy_problems(state, {}, names)
+        if found:
+            print(
+                f"[!] {len(found)} native file(s) of this app differ from the SDKs' templates. "
+                f"Add {OWN_FILES.replace(os.sep, '/')} to have every compose check them."
+            )
+        return
+    try:
+        with open(own_path, "r", encoding="utf-8") as f:
+            own = json.load(f)["files"]
+        if not isinstance(own, dict):
+            raise ValueError("files is not an object")
+    except (ValueError, KeyError, TypeError) as e:
+        print(f"[!] Compose FAILED: {OWN_FILES} could not be read: {e}")
+        sys.exit(1)
+    problems = host_copy_problems(state, own, names)
+    if problems:
+        print("\n[!] Compose FAILED: this app's copies of the SDKs' native files need a look:")
+        for line in problems:
+            print(f"    - {line}")
+        sys.exit(1)
+    print(f"[*] Native file copies are up to date ({len(own)} kept on purpose).")
+
+
 def update_pubspec_name(package_name):
     pubspec_path = os.path.join(PROJECT_ROOT, "pubspec.yaml")
     if not os.path.exists(pubspec_path):
@@ -1948,6 +2026,10 @@ def main():
             )
             continue
         run_installer(sdk)
+
+    # Only a full compose has every SDK's answer in the state.
+    if len(sys.argv) < 2:
+        check_host_copies(all_enabled_sdks)
 
     if package_name:
         update_pubspec_name(package_name)

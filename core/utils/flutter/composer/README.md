@@ -40,6 +40,26 @@ blocks (the marker's own role wins where a key cannot be combined). Without `rol
 `rokct.json` uses it: the ROKCT app has its own marker (`rokct`, so its Play package key is
 `ROKCT_ANDROID_PACKAGE_NAME`) and takes the manager role from every SDK.
 
+**The app's own copies of native files (`.rokct/config/own_files.json`).** A compose never overwrites a
+file under `android/`, `ios/`, `linux/`, `macos/` or `windows/` that is already in the app, so an SDK's
+fix to one of them reaches the app only when it is copied over. An app that keeps this list has its
+copies checked on every compose, and an old one stops the compose, so also the release:
+
+```json
+{
+  "files": {
+    "android/app/src/main/res/values/colors.xml": {
+      "template": "<SHA-256 the compose prints>",
+      "why": "the app's own colours"
+    }
+  }
+}
+```
+
+List only what the app changes on purpose. `template` is the SDK's version the file was last compared
+with: when that template changes, the compose stops and asks for another look. An app without the list
+composes as before and gets one line with the number of files that differ.
+
 **Why the copy is per-app rather than derived** (e.g. from `.rokct/config/app_type`): an app can pin
 an SDK set that differs from the template's current state. `app_type` is a different mechanism
 entirely — it selects which file variants an SDK installs, via `app_type` blocks inside SDK
