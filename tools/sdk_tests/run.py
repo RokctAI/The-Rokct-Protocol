@@ -1,0 +1,247 @@
+#!/usr/bin/env python3
+# Copyright (c) 2026 ROKCT INTELLIGENCE (PTY) LTD
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU Affero General Public License as published
+# by the Free Software Foundation, version 3.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+# GNU Affero General Public License for more details.
+#
+# You should have received a copy of the GNU Affero General Public License
+# along with this program. If not, see <https://www.gnu.org/licenses/>.
+"""Runs one SDK's Flutter tests on a GitHub runner of this public repo.
+
+The SDK repos are private and this repo's logs are public, so this script is
+the only thing that prints. It prints step names, pass and fail counts, and
+nothing any tool wrote. What failed, and why, goes to stdout only as a sealed
+block (OpenSSL CMS, AES-256) that only the holder of the private key made by
+ask.py can open. Without a certificate in SEAL_CERT the details are dropped.
+
+  run.py plan  SDKS            -> JSON list for the job matrix
+  run.py fetch WORK            -> clones the SDK repos (GH_TOKEN, REFS)
+  run.py test  SDK WORK [ARGS] -> builds the generated code, runs the tests
+"""
+
+import base64
+import json
+import os
+import re
+import subprocess
+import sys
+import zlib
+
+# SDK name -> its folder: the repo, then the path in it.
+SDKS = {
+    "agent": "agent/agent", "fav": "agent/fav", "lms": "agent/lms", "radio": "agent/radio",
+    "replay": "agent/replay", "subscriptions": "agent/subscriptions",
+    "base": "core/base", "comms": "core/comms", "launch": "core/launch", "telemetry": "core/telemetry",
+    "corporate": "corporate/corporate", "polaris": "corporate/polaris", "revenue": "corporate/revenue",
+    "vehicle": "corporate/vehicle",
+    "depot": "hardware/depot", "desktop": "hardware/desktop", "hardware": "hardware/hardware",
+    "hms": "hardware/hms", "pitch": "hardware/pitch",
+    "auth": "Users/auth", "onboarding": "Users/onboarding", "users": "Users/users",
+    "betassist": "commerce/betassist", "booking": "commerce/booking", "forex": "commerce/forex",
+    "kitchen": "commerce/kitchen", "marketplace": "commerce/marketplace", "merchants": "commerce/merchants",
+    "orders": "commerce/orders", "products": "commerce/products", "promotions": "commerce/promotions",
+    "erp": "pay/erp", "payments": "pay/payments", "wallet": "pay/wallet",
+    "calc": "productivity/calc", "crm": "productivity/crm", "processing": "productivity/processing",
+    "productivity": "productivity/productivity", "projects": "productivity/projects",
+}
+REPOS = sorted({folder.split("/")[0] for folder in SDKS.values()})
+SEALED_MAX = 400_000  # bytes of detail kept, before compression
+WIDTH = 4000  # characters of sealed text to a log line
+LOG = []  # everything the tools wrote; never printed
+
+
+def say(text):
+    print(text, flush=True)
+
+
+def quiet(cmd, cwd, env=None):
+    """Runs cmd, keeps its output for the sealed block, returns the exit code."""
+    done = subprocess.run(cmd, cwd=cwd, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    LOG.append(f"\n$ {' '.join(cmd)}  (exit {done.returncode})\n" + done.stdout.decode("utf-8", "replace"))
+    return done.returncode
+
+
+def plan(wanted):
+    names = sorted(SDKS) if wanted.strip() == "all" else wanted.replace(",", " ").split()
+    unknown = [n for n in names if n not in SDKS]
+    if unknown or not names:
+        sys.exit("Unknown SDK. Known: " + " ".join(sorted(SDKS)))
+    say(json.dumps(list(dict.fromkeys(names))))
+
+
+def fetch(work):
+    refs = json.loads(os.environ.get("REFS") or "{}")
+    token = os.environ["GH_TOKEN"]
+    basic = base64.b64encode(f"x-access-token:{token}".encode()).decode()
+    env = dict(os.environ, GIT_CONFIG_COUNT="1", GIT_TERMINAL_PROMPT="0",
+               GIT_CONFIG_KEY_0="http.https://github.com/.extraheader",
+               GIT_CONFIG_VALUE_0=f"AUTHORIZATION: basic {basic}")
+    unknown = set(refs) - set(REPOS)
+    if unknown:
+        sys.exit("refs names a repo this run does not use. Known: " + " ".join(REPOS))
+    if any(not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._/-]*", str(ref)) for ref in refs.values()):
+        sys.exit("refs holds a name that is not a branch or a commit")
+    for repo in REPOS:
+        folder = os.path.join(work, repo)
+        os.makedirs(folder)
+        ok = (quiet(["git", "init", "-q"], folder) == 0
+              and quiet(["git", "fetch", "-q", "--depth", "1", f"https://github.com/RokctAI/{repo}",
+                         refs.get(repo, "main")], folder, env) == 0
+              and quiet(["git", "checkout", "-q", "FETCH_HEAD"], folder) == 0)
+        if not ok:
+            sys.exit(f"Could not fetch {repo} at {refs.get(repo, 'main')}")
+        head = subprocess.run(["git", "rev-parse", "HEAD"], cwd=folder, capture_output=True, text=True).stdout.strip()
+        say(f"{repo}: {refs.get(repo, 'main')} at {head[:12]}")
+    # Some pubspecs write this folder's name in lower case.
+    os.symlink("Users", os.path.join(work, "users"))
+
+
+def pubspec(folder):
+    with open(os.path.join(folder, "pubspec.yaml"), encoding="utf-8-sig") as f:
+        return f.read()
+
+
+def needs(folder, seen):
+    """The SDKs this one is built on, each after the ones it needs itself."""
+    out = []
+    for rel in re.findall(r"^\s+path: (\.\./\.\./\.\./\S+)", pubspec(folder), re.M):
+        other = os.path.realpath(os.path.join(folder, rel))
+        if other not in seen and os.path.isfile(os.path.join(other, "pubspec.yaml")):
+            seen.add(other)
+            out += needs(other, seen) + [other]
+    return out
+
+
+def generate(folder):
+    if quiet(["flutter", "pub", "get"], folder):
+        return False
+    if not re.search(r"^  build_runner:", pubspec(folder), re.M):
+        return True
+    build = ["dart", "run", "build_runner", "build", "--delete-conflicting-outputs"]
+    # Some packages ship a native build hook, which only the JIT build accepts.
+    return quiet(build, folder) == 0 or quiet([*build, "--force-jit"], folder) == 0
+
+
+def read_results(path):
+    """Counts and failures from flutter's JSON reporter file."""
+    names, errors, counts, failures = {}, {}, {"passed": 0, "failed": 0, "skipped": 0}, []
+    finished = False
+    if not os.path.isfile(path):
+        return counts, failures, finished
+    suites = {}
+    with open(path, encoding="utf-8", errors="replace") as f:
+        for line in f:
+            try:
+                e = json.loads(line)
+            except ValueError:
+                continue
+            kind = e.get("type") if isinstance(e, dict) else None
+            if kind == "suite":
+                suites[e["suite"]["id"]] = e["suite"].get("path") or ""
+            elif kind == "testStart":
+                t = e["test"]
+                names[t["id"]] = f"{suites.get(t.get('suiteID'), '')}: {t['name']}"
+            elif kind in ("error", "print"):
+                text = f"{e.get('error', '')}\n{e.get('stackTrace', '')}" if kind == "error" else e.get("message", "")
+                errors.setdefault(e.get("testID"), []).append(text)
+            elif kind == "testDone":
+                bad = e.get("result") != "success"
+                if e.get("hidden") and not bad:
+                    continue
+                key = "failed" if bad else "skipped" if e.get("skipped") else "passed"
+                counts[key] += 1
+                if bad:
+                    text = "\n".join(errors.get(e["testID"], []))
+                    failures.append(f"FAILED {names.get(e['testID'], '?')}\n{text[:6000]}")
+            elif kind == "done":
+                finished = e.get("success") is not None
+    return counts, failures, finished
+
+
+def seal(text):
+    cert = (os.environ.get("SEAL_CERT") or "").strip()
+    if not cert:
+        say("No certificate was given, so the details are dropped. Use tools/sdk_tests/ask.py.")
+        return
+    raw = text.encode()
+    if len(raw) > SEALED_MAX:
+        raw = raw[: SEALED_MAX // 2] + b"\n\n... cut ...\n\n" + raw[-SEALED_MAX // 2:]
+    cert_file = os.path.join(os.environ.get("RUNNER_TEMP", "/tmp"), "seal.pem")
+    with open(cert_file, "wb") as f:
+        f.write(base64.b64decode(cert))
+    done = subprocess.run(["openssl", "cms", "-encrypt", "-binary", "-aes256", "-outform", "DER", cert_file],
+                          input=zlib.compress(raw, 9), capture_output=True)
+    if done.returncode:
+        say("The certificate could not be used, so the details are dropped.")
+        return
+    body = base64.b64encode(done.stdout).decode()
+    say("SEALED-BEGIN")
+    for i in range(0, len(body), WIDTH):
+        say("SEALED " + body[i:i + WIDTH])
+    say("SEALED-END")
+
+
+def test(sdk, work, args):
+    folder = os.path.join(work, SDKS[sdk], "dart")
+    say(f"{sdk}: building the generated code")
+    for other in needs(folder, {os.path.realpath(folder)}):
+        name = os.path.basename(os.path.dirname(other))
+        if not generate(other):
+            say(f"RESULT {sdk}: not run, {name} did not build")
+            seal("".join(LOG))
+            return 1
+        say(f"{sdk}: {name} built")
+    manifest = os.path.join(folder, "manifest.json")
+    tables = False
+    if os.path.isfile(manifest):
+        with open(manifest, encoding="utf-8-sig") as f:
+            tables = bool((json.load(f).get("database") or {}).get("tables"))
+    if tables and sdk != "base":
+        # The SDK's own tables go into a copy of base_sdk, as an app does it.
+        script = os.path.join(work, "core", "scripts", "sdk_test_database.py")
+        if quiet([sys.executable, script, folder], work):
+            say(f"RESULT {sdk}: not run, its tables did not build")
+            seal("".join(LOG))
+            return 1
+    if not generate(folder):
+        say(f"RESULT {sdk}: not run, it did not build")
+        seal("".join(LOG))
+        return 1
+    if not os.path.isdir(os.path.join(folder, "test")):
+        say(f"RESULT {sdk}: builds, and has no tests")
+        return 0
+    say(f"{sdk}: running the tests")
+    results = os.path.join(os.environ.get("RUNNER_TEMP", "/tmp"), "results.json")
+    LOG.clear()
+    code = quiet(["flutter", "test", "--file-reporter", f"json:{results}", *args], folder)
+    counts, failures, finished = read_results(results)
+    say(f"RESULT {sdk}: {counts['passed']} passed, {counts['failed']} failed, {counts['skipped']} skipped")
+    if code == 0 and finished and not counts["failed"]:
+        return 0
+    seal("\n\n".join(failures) or "".join(LOG)[-60000:])
+    return 1
+
+
+def main():
+    what, *rest = sys.argv[1:]
+    if what == "plan":
+        plan(rest[0])
+        return 0
+    if what == "fetch":
+        fetch(os.path.abspath(rest[0]))
+        return 0
+    return test(rest[0], os.path.abspath(rest[1]), rest[2:])
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main())
+    except Exception as e:
+        # A traceback could quote a private file; the kind of error can't.
+        sys.exit(f"The test run itself broke: {type(e).__name__}")

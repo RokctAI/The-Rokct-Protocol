@@ -1,0 +1,132 @@
+#!/usr/bin/env python3
+# Copyright (c) 2026 ROKCT INTELLIGENCE (PTY) LTD
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU Affero General Public License as published
+# by the Free Software Foundation, version 3.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+# GNU Affero General Public License for more details.
+#
+# You should have received a copy of the GNU Affero General Public License
+# along with this program. If not, see <https://www.gnu.org/licenses/>.
+"""Asks GitHub to run SDK tests in this public repo, and reads the answer.
+
+  python3 tools/sdk_tests/ask.py comms agent --ref core=my-branch --ref agent=my-branch
+  python3 tools/sdk_tests/ask.py comms --test test/one_press_test.dart
+  python3 tools/sdk_tests/ask.py --read RUN_ID        (pick up a run again)
+
+Makes a throwaway key for each run in ~/.sdk_tests, so only this computer can
+open the failure details. Needs gh with access to RokctAI/The-Rokct-Protocol.
+Exit code 0 when every SDK passed, 1 when one failed, 2 when still running.
+"""
+
+import argparse
+import base64
+import json
+import os
+import re
+import subprocess
+import sys
+import time
+import zlib
+
+REPO = "RokctAI/The-Rokct-Protocol"
+KEYS = os.path.expanduser("~/.sdk_tests")
+
+
+def gh(*args, body=None):
+    cmd = ["gh", "api", *args] + (["--input", "-"] if body is not None else [])
+    done = subprocess.run(cmd, input=json.dumps(body) if body is not None else None, capture_output=True, text=True)
+    if done.returncode:
+        raise RuntimeError(done.stderr.strip()[:500])
+    return done.stdout
+
+
+def new_key(tag):
+    os.makedirs(KEYS, mode=0o700, exist_ok=True)
+    key, cert = (os.path.join(KEYS, f"{tag}.{end}") for end in ("key", "pem"))
+    subprocess.run(["openssl", "req", "-x509", "-newkey", "rsa:3072", "-nodes", "-days", "7", "-subj", "/CN=app-tests",
+                    "-keyout", key, "-out", cert], check=True, capture_output=True)
+    os.chmod(key, 0o600)
+    with open(cert, "rb") as f:
+        return base64.b64encode(f.read()).decode()
+
+
+def open_sealed(log, tag):
+    """The details in a job's log, or an empty text when it has none."""
+    body = "".join(re.findall(r"SEALED ([A-Za-z0-9+/=]+)", log))
+    if not body:
+        return ""
+    done = subprocess.run(["openssl", "cms", "-decrypt", "-binary", "-inform", "DER",
+                           "-inkey", os.path.join(KEYS, f"{tag}.key"), os.path.join(KEYS, f"{tag}.pem")],
+                          input=base64.b64decode(body), capture_output=True)
+    if done.returncode:
+        return "(the details were sealed for another computer)"
+    return zlib.decompress(done.stdout).decode("utf-8", "replace")
+
+
+def read(run_id, wait):
+    end = time.time() + wait
+    while True:
+        run = json.loads(gh(f"repos/{REPO}/actions/runs/{run_id}"))
+        if run["status"] == "completed":
+            break
+        if time.time() > end:
+            print(f"Still running. Read it later with: ask.py --read {run_id}")
+            return 2
+        time.sleep(20)
+    tag = re.search(r"[0-9a-f]{12}", run["display_title"])
+    tag = tag.group(0) if tag else ""
+    for job in json.loads(gh(f"repos/{REPO}/actions/runs/{run_id}/jobs?per_page=100"))["jobs"]:
+        sdk = job["name"].split(" / ")[-1]
+        if sdk == "plan":
+            if job["conclusion"] != "success":
+                print("The run could not start: check the SDK names.")
+            continue
+        log = gh(f"repos/{REPO}/actions/jobs/{job['id']}/logs")
+        result = re.findall(r"RESULT (.*)", log)
+        print(result[-1] if result else f"{sdk}: no result ({job['conclusion']})")
+        details = open_sealed(log, tag)
+        if details:
+            out = os.path.join(KEYS, f"{run_id}-{sdk}.txt")
+            with open(out, "w", encoding="utf-8") as f:
+                f.write(details)
+            print(f"  details: {out}")
+    print(run["html_url"])
+    return 0 if run["conclusion"] == "success" else 1
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("sdks", nargs="*", help='SDK names, or "all"')
+    ap.add_argument("--ref", action="append", default=[], metavar="REPO=REF", help="test this branch, not main")
+    ap.add_argument("--test", action="append", default=[], metavar="FILE", help="only this test file")
+    ap.add_argument("--read", metavar="RUN_ID", help="read a run started before")
+    ap.add_argument("--wait", type=int, default=540, help="seconds to wait (default 540)")
+    a = ap.parse_args()
+    if a.read:
+        return read(a.read, a.wait)
+    if not a.sdks:
+        ap.error("name at least one SDK")
+    refs = dict(r.split("=", 1) for r in a.ref)
+    tag = os.urandom(6).hex()
+    gh("-X", "POST", f"repos/{REPO}/actions/workflows/sdk-tests.yml/dispatches", body={
+        "ref": "main",
+        "inputs": {"sdks": " ".join(a.sdks), "refs": json.dumps(refs), "tests": " ".join(a.test),
+                   "cert": new_key(tag), "tag": tag}})
+    for _ in range(12):
+        time.sleep(5)
+        runs = json.loads(gh(f"repos/{REPO}/actions/workflows/sdk-tests.yml/runs?per_page=20"))["workflow_runs"]
+        mine = [r["id"] for r in runs if tag in r["display_title"]]
+        if mine:
+            print(f"Run {mine[0]} started.")
+            return read(mine[0], a.wait)
+    print("GitHub took the request but shows no run yet.")
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,0 +1,110 @@
+# Copyright 2026 ROKCT INTELLIGENCE (PTY) LTD
+
+# Runs the Flutter tests of the private SDK repos on this public repo's
+# runners. Start it with tools/sdk_tests/ask.py, which also reads the answer
+# (how-to: tools/sdk_tests/README.md).
+#
+# This log is public and the SDK code is not. Only tools/sdk_tests/run.py
+# prints here: counts in the open, failure details sealed for whoever asked.
+# Never add an upload, a cache of the work folder, a job summary with tool
+# output, or a pull_request trigger to this file.
+
+name: App Tests
+run-name: App Tests ${{ inputs.tag }}
+
+permissions:
+  contents: read
+
+on:
+  workflow_dispatch:
+    inputs:
+      sdks:
+        description: 'SDKs to test, e.g. "comms agent", or "all"'
+        required: true
+        type: string
+      refs:
+        description: 'Branches or commits to test in place of main, as JSON, e.g. {"core": "my-branch"}'
+        type: string
+        default: '{}'
+      tests:
+        description: 'Only these test files (one SDK), e.g. "test/one_press_test.dart". Empty runs them all'
+        type: string
+        default: ''
+      cert:
+        description: 'Certificate (base64) the failure details are sealed for. ask.py makes it'
+        type: string
+        default: ''
+      tag:
+        description: 'A word to find this run by'
+        type: string
+        default: ''
+  workflow_call:
+    inputs:
+      sdks:
+        required: true
+        type: string
+      refs:
+        type: string
+        default: '{}'
+      tests:
+        type: string
+        default: ''
+      cert:
+        type: string
+        default: ''
+      tag:
+        type: string
+        default: ''
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      sdks: ${{ steps.plan.outputs.sdks }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - id: plan
+        env:
+          SDKS: ${{ inputs.sdks }}
+        run: |
+          LIST="$(python3 tools/sdk_tests/run.py plan "$SDKS")"
+          echo "sdks=$LIST" >> "$GITHUB_OUTPUT"
+
+  test:
+    needs: plan
+    name: ${{ matrix.sdk }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      max-parallel: 10
+      matrix:
+        sdk: ${{ fromJSON(needs.plan.outputs.sdks) }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      # Flutter itself is public; the pub cache is left out on purpose.
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
+        with:
+          channel: stable
+          # The version the app builds use (universal-flutter-build.yml).
+          flutter-version: '3.44.9'
+          cache: true
+          pub-cache: false
+      # The token is in this step only, so no test ever sees it.
+      - name: Fetch the SDKs
+        env:
+          GH_TOKEN: ${{ secrets.MONOREPO_PAT }}
+          REFS: ${{ inputs.refs }}
+        run: python3 tools/sdk_tests/run.py fetch "$RUNNER_TEMP/work"
+      - name: Test
+        env:
+          SDK: ${{ matrix.sdk }}
+          TESTS: ${{ inputs.tests }}
+          SEAL_CERT: ${{ inputs.cert }}
+        run: |
+          read -ra FILES <<< "$TESTS"
+          python3 tools/sdk_tests/run.py test "$SDK" "$RUNNER_TEMP/work" "${FILES[@]}"
