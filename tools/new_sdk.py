@@ -255,8 +255,15 @@ def frappe_files(name, description):
     }
 
 
+def di_class(sdk):
+    """The class sdk_installer_base.py's update_main_dependencies() registers
+    in every composed app's main.dart: demo_sdk -> DemoSdkDependencies."""
+    return "".join(part.capitalize() for part in sdk.split("_")) + "Dependencies"
+
+
 def dart_files(name, description):
     sdk = f"{name}_sdk"
+    di = di_class(sdk)
     manifest = {
         "name": sdk,
         "version": "1.0.0",
@@ -276,6 +283,8 @@ dependencies:
     sdk: flutter
   base_sdk:
     path: ../base
+  # The composer's main.dart calls {di}.register(GetIt.instance).
+  get_it: ^8.0.0
 dev_dependencies:
   flutter_test:
     sdk: flutter
@@ -301,7 +310,20 @@ dependency_overrides:
         + "\n// Public surface of "
         + sdk
         + ". Export from src/ as the SDK grows;\n"
-        "// import only base_sdk from lib/ (ADR-005).\n",
+        "// import only base_sdk from lib/ (ADR-005).\n\n"
+        f"export 'src/common/di/{name}_di.dart';\n",
+        f"dart/lib/src/common/di/{name}_di.dart": DART_LICENSE
+        + f"""
+import 'package:get_it/get_it.dart';
+
+/// The composer writes `{di}.register(GetIt.instance)` into
+/// the main.dart of every app that composes {sdk}, so this class must exist
+/// under this name and be exported, or the app does not build. Register the
+/// SDK's repositories here; with none it stays empty.
+class {di} {{
+  static void register(GetIt getIt) {{}}
+}}
+""",
         "dart/templates/.gitkeep": "",
     }
     # The DDD layout from agent's SDK_README.md.
