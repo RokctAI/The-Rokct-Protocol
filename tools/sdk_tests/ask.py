@@ -16,21 +16,24 @@
 
   python3 tools/sdk_tests/ask.py comms agent --ref core=my-branch --ref agent=my-branch
   python3 tools/sdk_tests/ask.py comms --test test/one_press_test.dart
+  python3 tools/sdk_tests/ask.py polaris --test test/render/admin_built_render_test.dart --pictures
   python3 tools/sdk_tests/ask.py --read RUN_ID        (pick up a run again)
 
 Makes a throwaway key for each run in ~/.sdk_tests, so only this computer can
-open the failure details. Needs gh with access to RokctAI/The-Rokct-Protocol.
+open the failure details and the pictures. Needs gh with access to RokctAI/The-Rokct-Protocol.
 Exit code 0 when every SDK passed, 1 when one failed, 2 when still running.
 """
 
 import argparse
 import base64
+import io
 import json
 import os
 import re
 import subprocess
 import sys
 import time
+import zipfile
 import zlib
 
 REPO = "RokctAI/The-Rokct-Protocol"
@@ -55,17 +58,34 @@ def new_key(tag):
         return base64.b64encode(f.read()).decode()
 
 
-def open_sealed(log, tag):
-    """The details in a job's log, or an empty text when it has none."""
-    body = "".join(re.findall(r"SEALED ([A-Za-z0-9+/=]+)", log))
+def unseal(log, tag, word):
+    """The bytes a job's log holds under word: empty when none, None when sealed for another computer."""
+    body = "".join(re.findall(rf"\b{word} ([A-Za-z0-9+/=]+)", log))
     if not body:
-        return ""
+        return b""
     done = subprocess.run(["openssl", "cms", "-decrypt", "-binary", "-inform", "DER",
                            "-inkey", os.path.join(KEYS, f"{tag}.key"), os.path.join(KEYS, f"{tag}.pem")],
                           input=base64.b64decode(body), capture_output=True)
-    if done.returncode:
-        return "(the details were sealed for another computer)"
-    return zlib.decompress(done.stdout).decode("utf-8", "replace")
+    return None if done.returncode else zlib.decompress(done.stdout)
+
+
+def open_sealed(log, tag):
+    """The details in a job's log, or an empty text when it has none."""
+    raw = unseal(log, tag, "SEALED")
+    return "(the details were sealed for another computer)" if raw is None else raw.decode("utf-8", "replace")
+
+
+def save_pictures(log, tag, folder):
+    """Writes the pictures in a job's log to folder and returns their names."""
+    raw = unseal(log, tag, "PICTURES")
+    if not raw:
+        return []
+    os.makedirs(folder, exist_ok=True)
+    with zipfile.ZipFile(io.BytesIO(raw)) as z:
+        for name in z.namelist():
+            with open(os.path.join(folder, os.path.basename(name)), "wb") as f:
+                f.write(z.read(name))
+        return z.namelist()
 
 
 def read(run_id, wait):
@@ -95,6 +115,10 @@ def read(run_id, wait):
             with open(out, "w", encoding="utf-8") as f:
                 f.write(details)
             print(f"  details: {out}")
+        folder = os.path.join(KEYS, f"{run_id}-{sdk}-pictures")
+        names = save_pictures(log, tag, folder)
+        if names:
+            print(f"  {len(names)} pictures: {folder}")
     print(run["html_url"])
     return 0 if run["conclusion"] == "success" else 1
 
@@ -104,6 +128,7 @@ def main():
     ap.add_argument("sdks", nargs="*", help='SDK names, or "all"')
     ap.add_argument("--ref", action="append", default=[], metavar="REPO=REF", help="test this branch, not main")
     ap.add_argument("--test", action="append", default=[], metavar="FILE", help="only this test file")
+    ap.add_argument("--pictures", action="store_true", help="also bring back the PNGs that render tests draw")
     ap.add_argument("--read", metavar="RUN_ID", help="read a run started before")
     ap.add_argument("--wait", type=int, default=540, help="seconds to wait (default 540)")
     a = ap.parse_args()
@@ -116,7 +141,7 @@ def main():
     gh("-X", "POST", f"repos/{REPO}/actions/workflows/sdk-tests.yml/dispatches", body={
         "ref": "main",
         "inputs": {"sdks": " ".join(a.sdks), "refs": json.dumps(refs), "tests": " ".join(a.test),
-                   "cert": new_key(tag), "tag": tag}})
+                   "cert": new_key(tag), "tag": tag, "pictures": "1" if a.pictures else ""}})
     for _ in range(12):
         time.sleep(5)
         runs = json.loads(gh(f"repos/{REPO}/actions/workflows/sdk-tests.yml/runs?per_page=20"))["workflow_runs"]
