@@ -18,6 +18,7 @@
   python3 tools/sdk_tests/ask.py comms --test test/one_press_test.dart
   python3 tools/sdk_tests/ask.py polaris --test test/render/admin_built_render_test.dart --pictures
   python3 tools/sdk_tests/ask.py agent --test test/windows_hands_real_test.dart --windows
+  python3 tools/sdk_tests/ask.py base --zone Africa/Johannesburg               (as a phone there; GitHub's computers keep UTC)
   python3 tools/sdk_tests/ask.py --server pay core --ref pay=my-branch     (server and website tests of whole repos)
   python3 tools/sdk_tests/ask.py --server pay --test wallet
   python3 tools/sdk_tests/ask.py --read RUN_ID        (pick up a run again)
@@ -39,6 +40,7 @@ import sys
 import time
 import zipfile
 import zlib
+import zoneinfo
 
 REPO = "RokctAI/The-Rokct-Protocol"
 KEYS = os.path.expanduser("~/.sdk_tests")
@@ -147,6 +149,7 @@ def main():
     ap.add_argument("--test", action="append", default=[], metavar="FILE", help="only this test file (with --server: only the test files whose path holds this word)")
     ap.add_argument("--pictures", action="store_true", help="also bring back the PNGs that render tests draw")
     ap.add_argument("--windows", action="store_true", help="on a real Windows computer, not on Linux")
+    ap.add_argument("--zone", metavar="NAME", help="as a phone in this time zone, e.g. Africa/Johannesburg (default UTC)")
     ap.add_argument("--server", action="store_true", help="the server and website tests; name repos, not SDKs")
     ap.add_argument("--nightly", action="store_true", help="read what last night's run of everything said")
     ap.add_argument("--read", metavar="RUN_ID", help="read a run started before")
@@ -159,18 +162,20 @@ def main():
         return nightly()
     if not a.sdks:
         ap.error("name at least one SDK")
+    if a.zone and a.zone not in zoneinfo.available_timezones():  # a wrong name would quietly run as UTC
+        ap.error(f"no time zone {a.zone}")
     refs = dict(r.split("=", 1) for r in a.ref)
     tag = os.urandom(6).hex()
     workflow = SERVER if a.server else APPS
     inputs = {"refs": json.dumps(refs), "cert": new_key(tag), "tag": tag}
     if a.server:
-        if a.pictures or a.windows or len(a.test) > 1:
-            ap.error("--server takes no --pictures or --windows, and one --test word at most")
+        if a.pictures or a.windows or a.zone or len(a.test) > 1:
+            ap.error("--server takes no --pictures, --windows or --zone, and one --test word at most")
         inputs.update(repos=" ".join(a.sdks), word="".join(a.test))
     else:
         inputs.update(sdks=" ".join(a.sdks), tests=" ".join(a.test), pictures="1" if a.pictures else "",
                       # Named only when asked for, so a branch from before it still runs.
-                      **({"windows": "1"} if a.windows else {}))
+                      **({"windows": "1"} if a.windows else {}), **({"zone": a.zone} if a.zone else {}))
     gh("-X", "POST", f"repos/{REPO}/actions/workflows/{workflow}/dispatches", body={"ref": a.tool_ref, "inputs": inputs})
     for _ in range(12):
         time.sleep(5)

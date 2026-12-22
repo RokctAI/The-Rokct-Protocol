@@ -43,6 +43,10 @@ on:
         description: '1 runs the tests on a real Windows computer, not on Linux'
         type: string
         default: ''
+      zone:
+        description: 'The time zone of the phone the tests stand for, e.g. "Africa/Johannesburg". Empty is UTC'
+        type: string
+        default: ''
       tag:
         description: 'A word to find this run by'
         type: string
@@ -65,6 +69,9 @@ on:
         type: string
         default: ''
       windows:
+        type: string
+        default: ''
+      zone:
         type: string
         default: ''
       tag:
@@ -129,6 +136,7 @@ jobs:
           TESTS: ${{ inputs.tests }}
           SEAL_CERT: ${{ inputs.cert }}
           PICTURES: ${{ inputs.pictures }}
+          ZONE: ${{ inputs.zone }}
         run: |
           read -ra FILES <<< "$TESTS"
           python3 tools/sdk_tests/run.py test "$SDK" "$RUNNER_TEMP/work" "${FILES[@]}"
