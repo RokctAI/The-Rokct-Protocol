@@ -28,15 +28,15 @@ FETCH_ATTEMPTS = 4
 FETCH_TIMEOUT_SECONDS = 30
 
 # Pinned by tools/gen_protocol_lock.py - do not edit these constants by hand.
-PROTOCOL_REF = "292b1a18bc3a47faa3ae4fdbfa24425fe634fa05"
+PROTOCOL_REF = "3811b11138cc4981e18c8f0bad9bb039b1a4677b"
 COMPOSER_PATH = "core/utils/flutter/sdk_composer.py"
 INSTALLER_BASE_PATH = "core/utils/flutter/sdk_installer_base.py"
 GITHUB_RAW_BASE = (
     f"https://raw.githubusercontent.com/RokctAI/The-Rokct-Protocol/{PROTOCOL_REF}"
 )
 EXPECTED_SHA256 = {
-    "core/utils/flutter/sdk_composer.py": "cfc6ff5ba1aa596fb83839adcf1939e0fa2704e61a8415859c3487d0cf446c0c",
-    "core/utils/flutter/sdk_installer_base.py": "01e100fe6dbc3bf0889f211fe4d7a758ec221957667bb307529ecc47e77f3fee",
+    "core/utils/flutter/sdk_composer.py": "487d01d8415d4370ffe68b4b51516f94a75bd9465a301abcbc85ccba9af88357",
+    "core/utils/flutter/sdk_installer_base.py": "7718e7120dfe343ef6eba8a77d7c705202531dc46ab7d97f651153b6ee6d397a",
 }
 
 
