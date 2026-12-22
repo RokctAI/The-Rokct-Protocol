@@ -104,6 +104,15 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           persist-credentials: false
+      # The Flutter action unpacks with unzip, which GitHub's Windows computers don't have. Windows' own tar can.
+      - name: unzip for Windows
+        if: inputs.windows == '1'
+        run: |
+          mkdir -p "$RUNNER_TEMP/bin"
+          printf '%s\n' '#!/bin/bash' 'while [ $# -gt 0 ]; do case "$1" in -d) to="$2"; shift;; -*) ;; *) zip="$1";; esac; shift; done' \
+            'mkdir -p "$to" && /c/Windows/System32/tar.exe -xf "$(cygpath -w "$zip")" -C "$(cygpath -w "$to")"' > "$RUNNER_TEMP/bin/unzip"
+          chmod +x "$RUNNER_TEMP/bin/unzip"
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
       # Flutter itself is public; the pub cache is left out on purpose.
       - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
         with:
