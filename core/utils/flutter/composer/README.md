@@ -42,8 +42,8 @@ blocks (the marker's own role wins where a key cannot be combined). Without `rol
 
 **The app's own copies of native files (`.rokct/config/own_files.json`).** A compose never overwrites a
 file under `android/`, `ios/`, `linux/`, `macos/` or `windows/` that is already in the app, so an SDK's
-fix to one of them reaches the app only when it is copied over. An app that keeps this list has its
-copies checked on every compose, and an old one stops the compose, so also the release:
+fix to one of them reaches the app only when it is copied over. An app that keeps this list has the
+copies it commits checked on every compose, and an old one stops the compose, so also the release:
 
 ```json
 {

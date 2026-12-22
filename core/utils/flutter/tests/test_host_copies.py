@@ -34,6 +34,7 @@ import io
 import json
 import os
 import shutil
+import subprocess
 import tempfile
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
@@ -180,6 +181,17 @@ class HostCopiesTest(unittest.TestCase):
         composed, said = self.check()
         self.assertTrue(composed)
         self.assertIn("1 native file(s)", said)
+
+    def test_a_file_the_app_does_not_commit_is_no_copy_of_its_own(self):
+        # ios/ and windows/ are ignored in some apps: what lies there is what
+        # an earlier compose wrote and later steps changed.
+        subprocess.run(["git", "init", "-q"], cwd=self.root, check=True)
+        self.write(PATHS, "old paths\n")
+        self.write_own({})
+        self.install()
+        self.assertTrue(self.check()[0])
+        subprocess.run(["git", "add", PATHS], cwd=self.root, check=True)
+        self.assertFalse(self.check()[0])
 
     def test_a_broken_list_stops_the_compose(self):
         self.install()

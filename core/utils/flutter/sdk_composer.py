@@ -1171,6 +1171,24 @@ def run_installer(sdk_config):
 OWN_FILES = os.path.join(".rokct", "config", "own_files.json")
 
 
+def _committed(paths):
+    """The ones of `paths` that the shell commits. A file git does not know is
+    only an earlier compose's output (Sticks ignores ios/ and windows/), which
+    later steps change, so it is not the shell's own copy. Without git, all."""
+    if not paths:
+        return set()
+    try:
+        out = subprocess.run(
+            ["git", "ls-files", "-z", "--", *sorted(paths)],
+            cwd=PROJECT_ROOT,
+            capture_output=True,
+            check=True,
+        ).stdout
+    except (OSError, subprocess.CalledProcessError):
+        return set(paths)
+    return set(paths) & set(out.decode("utf-8", "replace").split("\0"))
+
+
 def host_copy_problems(state, own, sdk_names):
     """What is wrong with the shell's copies of the SDKs' native files, one
     line each. `state` is the install state the installers just wrote, `own`
@@ -1181,6 +1199,8 @@ def host_copy_problems(state, own, sdk_names):
         copies = state.get("packages", {}).get(sdk_name, {}).get("host_copies") or {}
         for path, wanted in copies.items():
             different[path] = (sdk_name, wanted)
+    committed = _committed(different)
+    different = {path: found for path, found in different.items() if path in committed}
     for path, (sdk_name, wanted) in sorted(different.items()):
         entry = own.get(path)
         if not isinstance(entry, dict) or not str(entry.get("why") or "").strip():
