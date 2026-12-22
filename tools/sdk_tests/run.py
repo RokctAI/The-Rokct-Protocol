@@ -128,6 +128,39 @@ def generate(folder):
     return quiet(build, folder) == 0 or quiet([*build, "--force-jit"], folder) == 0
 
 
+def add_words(base, folders):
+    """Puts the SDKs' manifest tr_keys into base_sdk's TrKeys, as an app's composer does.
+
+    Without it an SDK that reads its own words through TrKeys does not compile
+    on its own. A name base_sdk already has keeps base_sdk's value.
+    """
+    path = os.path.join(base, "lib", "src", "services", "tr_keys.dart")
+    with open(path, encoding="utf-8") as f:
+        text = f.read()
+    # Added to the block, not in place of it: base_sdk reads some of its lines.
+    taken = set(re.findall(r"static const String (\w+)\s*=", text))
+    words = {}
+    for folder in folders:
+        manifest = os.path.join(folder, "manifest.json")
+        if not os.path.isfile(manifest):
+            continue
+        with open(manifest, encoding="utf-8-sig") as f:
+            data = json.load(f)
+        # A block under app_type is one kind of app's; a test covers them all.
+        for part in [data, *(data.get("app_type") or {}).values()]:
+            if isinstance(part, dict):
+                words.update(part.get("tr_keys") or {})
+    lines = []
+    for name, value in sorted(words.items()):
+        if name not in taken:
+            value = value.replace("\\", "\\\\").replace("'", "\\'")
+            lines.append(f"  static const String {name} = '{value}';\n")
+    start = "// @sdk-tr-keys-start\n"
+    text = text.replace(start, start + "".join(lines), 1)
+    with open(path, "w", encoding="utf-8", newline="\n") as f:
+        f.write(text)
+
+
 def read_results(path):
     """Counts and failures from flutter's JSON reporter file."""
     names, errors, counts, failures = {}, {}, {"passed": 0, "failed": 0, "skipped": 0}, []
@@ -190,7 +223,10 @@ def seal(text):
 def test(sdk, work, args):
     folder = os.path.join(work, SDKS[sdk], "dart")
     say(f"{sdk}: building the generated code")
-    for other in needs(folder, {os.path.realpath(folder)}):
+    others = needs(folder, {os.path.realpath(folder)})
+    if sdk != "base":
+        add_words(os.path.join(work, "core", "base", "dart"), [folder, *others])
+    for other in others:
         name = os.path.basename(os.path.dirname(other))
         if not generate(other):
             say(f"RESULT {sdk}: not run, {name} did not build")
