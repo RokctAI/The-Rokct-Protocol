@@ -18,7 +18,10 @@
   python3 tools/sdk_tests/ask.py comms --test test/one_press_test.dart
   python3 tools/sdk_tests/ask.py polaris --test test/render/admin_built_render_test.dart --pictures
   python3 tools/sdk_tests/ask.py agent --test test/windows_hands_real_test.dart --windows
+  python3 tools/sdk_tests/ask.py --server pay core --ref pay=my-branch     (server and website tests of whole repos)
+  python3 tools/sdk_tests/ask.py --server pay --test wallet
   python3 tools/sdk_tests/ask.py --read RUN_ID        (pick up a run again)
+  python3 tools/sdk_tests/ask.py --nightly            (what last night's run of everything said)
 
 Makes a throwaway key for each run in ~/.sdk_tests, so only this computer can
 open the failure details and the pictures. Needs gh with access to RokctAI/The-Rokct-Protocol.
@@ -39,6 +42,7 @@ import zlib
 
 REPO = "RokctAI/The-Rokct-Protocol"
 KEYS = os.path.expanduser("~/.sdk_tests")
+APPS, SERVER, NIGHTLY = "sdk-tests.yml", "server-tests.yml", "nightly-tests.yml"
 
 
 def gh(*args, body=None):
@@ -89,7 +93,7 @@ def save_pictures(log, tag, folder):
         return z.namelist()
 
 
-def read(run_id, wait):
+def read(run_id, wait, short=False):
     end = time.time() + wait
     while True:
         run = json.loads(gh(f"repos/{REPO}/actions/runs/{run_id}"))
@@ -106,6 +110,8 @@ def read(run_id, wait):
         if sdk == "plan":
             if job["conclusion"] != "success":
                 print("The run could not start: check the SDK names.")
+            continue
+        if short and job["conclusion"] == "success":
             continue
         log = gh(f"repos/{REPO}/actions/jobs/{job['id']}/logs")
         result = re.findall(r"RESULT (.*)", log)
@@ -124,32 +130,51 @@ def read(run_id, wait):
     return 0 if run["conclusion"] == "success" else 1
 
 
+def nightly():
+    """The newest finished run of everything on main: one line for each part that failed."""
+    runs = json.loads(gh(f"repos/{REPO}/actions/workflows/{NIGHTLY}/runs?status=completed&per_page=1"))["workflow_runs"]
+    if not runs:
+        print("No night has run yet.")
+        return 2
+    print(f"{runs[0]['created_at']}: {'everything passed' if runs[0]['conclusion'] == 'success' else 'these failed'}")
+    return read(runs[0]["id"], 0, short=True)
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("sdks", nargs="*", help='SDK names, or "all"')
+    ap.add_argument("sdks", nargs="*", help='SDK names (repo names with --server), or "all"')
     ap.add_argument("--ref", action="append", default=[], metavar="REPO=REF", help="test this branch, not main")
-    ap.add_argument("--test", action="append", default=[], metavar="FILE", help="only this test file")
+    ap.add_argument("--test", action="append", default=[], metavar="FILE", help="only this test file (with --server: only the test files whose path holds this word)")
     ap.add_argument("--pictures", action="store_true", help="also bring back the PNGs that render tests draw")
     ap.add_argument("--windows", action="store_true", help="on a real Windows computer, not on Linux")
+    ap.add_argument("--server", action="store_true", help="the server and website tests; name repos, not SDKs")
+    ap.add_argument("--nightly", action="store_true", help="read what last night's run of everything said")
     ap.add_argument("--read", metavar="RUN_ID", help="read a run started before")
     ap.add_argument("--wait", type=int, default=540, help="seconds to wait (default 540)")
     ap.add_argument("--tool-ref", default="main", metavar="REF", help="this repo's branch to run the tool from (default main)")
     a = ap.parse_args()
     if a.read:
         return read(a.read, a.wait)
+    if a.nightly:
+        return nightly()
     if not a.sdks:
         ap.error("name at least one SDK")
     refs = dict(r.split("=", 1) for r in a.ref)
     tag = os.urandom(6).hex()
-    gh("-X", "POST", f"repos/{REPO}/actions/workflows/sdk-tests.yml/dispatches", body={
-        "ref": a.tool_ref,
-        "inputs": {"sdks": " ".join(a.sdks), "refs": json.dumps(refs), "tests": " ".join(a.test),
-                   "cert": new_key(tag), "tag": tag, "pictures": "1" if a.pictures else "",
-                   # Named only when asked for, so a branch from before it still runs.
-                   **({"windows": "1"} if a.windows else {})}})
+    workflow = SERVER if a.server else APPS
+    inputs = {"refs": json.dumps(refs), "cert": new_key(tag), "tag": tag}
+    if a.server:
+        if a.pictures or a.windows or len(a.test) > 1:
+            ap.error("--server takes no --pictures or --windows, and one --test word at most")
+        inputs.update(repos=" ".join(a.sdks), word="".join(a.test))
+    else:
+        inputs.update(sdks=" ".join(a.sdks), tests=" ".join(a.test), pictures="1" if a.pictures else "",
+                      # Named only when asked for, so a branch from before it still runs.
+                      **({"windows": "1"} if a.windows else {}))
+    gh("-X", "POST", f"repos/{REPO}/actions/workflows/{workflow}/dispatches", body={"ref": a.tool_ref, "inputs": inputs})
     for _ in range(12):
         time.sleep(5)
-        runs = json.loads(gh(f"repos/{REPO}/actions/workflows/sdk-tests.yml/runs?per_page=20"))["workflow_runs"]
+        runs = json.loads(gh(f"repos/{REPO}/actions/workflows/{workflow}/runs?per_page=20"))["workflow_runs"]
         mine = [r["id"] for r in runs if tag in r["display_title"]]
         if mine:
             print(f"Run {mine[0]} started.")

@@ -1,4 +1,4 @@
-# Test an app change before it is merged
+# Test a change before it is merged
 
 The SDK repos (agent, core, pay, corporate, Users, commerce, hardware, productivity, zones) are private,
 and their own test jobs do not run. Their Flutter tests run here instead, on this public repo's
@@ -24,6 +24,27 @@ python3 tools/sdk_tests/ask.py comms agent --ref core=my-branch --ref agent=my-b
 
 When: before any Dart change is merged. Attach the result lines to the PR's Artifacts tab.
 
+## The server and the websites
+
+```bash
+python3 tools/sdk_tests/ask.py --server pay core --ref pay=my-branch
+```
+
+- Name whole repos: agent, commerce, control, core, corporate, designer, hardware, pay, plugins, productivity, Users, zones,
+  or `all`. It runs every `<sdk>/pulsar/*tests` and every `<sdk>/nextjs/tests` in them, each in processes of its own.
+- `--test wallet` runs only the test files whose path holds that word.
+- The old `frappe/` trees are left out: their tests check code that is no longer in use.
+- A folder with test files in which no test runs counts as a failure.
+
+When: before a change to `pulsar/` or `nextjs/` is merged, for its repo and the repos that use what it changes (a change in
+core `pulsar/` is used by all of them).
+
+## Every night
+
+`nightly-tests.yml` runs all of it on main. Read what the last night said with `python3 tools/sdk_tests/ask.py --nightly`: one
+line for each part that failed. Run that part again with `ask.py` to read why, fix it, and don't leave it red: a test that
+fails for weeks guards nothing.
+
 How it runs is no news for Ray: tell him what passed, what failed and what was fixed, and don't
 raise GitHub's minutes or billing with him.
 
@@ -31,11 +52,11 @@ raise GitHub's minutes or billing with him.
 
 This repo's logs are public. So:
 
-- `run.py` is the only thing that prints, and it prints step names, commit ids and counts.
+- `run.py` and `server.py` are the only things that print, and they print step names, commit ids and counts.
 - Failure details can quote code, and pictures show screens not released yet, so both are sealed (OpenSSL CMS, AES-256) for a key that `ask.py`
   makes for that one run and keeps on the computer that asked.
 - The code is fetched into the runner's temporary folder. Nothing is uploaded, cached or committed.
 - The GitHub token is in the fetch step only; no test can read it.
-- The workflow starts by hand only, so nobody outside the organisation can start it.
+- The workflows start by hand and by the clock only, so nobody outside the organisation can start them.
 
 Don't add an upload, a work-folder cache, a job summary of tool output or a `pull_request` trigger.

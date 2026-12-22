@@ -1,0 +1,39 @@
+# Copyright 2026 ROKCT INTELLIGENCE (PTY) LTD
+
+# This repo's own tests, before a pull request is merged and after it. The
+# media, startup and compose example tests have workflows of their own.
+
+name: Protocol Tests
+
+permissions:
+  contents: read
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: protocol-tests-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: '3.13'
+      - name: Every test file by itself
+        run: |
+          bad=0
+          for file in tests/test_*.py core/utils/{flutter,frappe,nextjs}/tests/test_*.py; do
+            echo "::group::$file"
+            python3 "$file" || { bad=1; echo "::error file=$file::failed"; }
+            echo "::endgroup::"
+          done
+          exit $bad

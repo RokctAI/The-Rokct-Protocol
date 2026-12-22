@@ -1,0 +1,32 @@
+# Copyright 2026 ROKCT INTELLIGENCE (PTY) LTD
+
+# Every night: the app, server and website tests of every SDK, on main.
+# Ray 2026-12-22: "every area needs tests". A test nobody runs guards nothing.
+# Read the answer with `python3 tools/sdk_tests/ask.py --nightly`. The log is
+# public, so it holds counts only; run the part that failed again with ask.py
+# to read why.
+
+name: Nightly Tests
+
+permissions:
+  contents: read
+
+on:
+  schedule:
+    - cron: '20 23 * * *' # 01:20 in South Africa
+  workflow_dispatch:
+
+concurrency:
+  group: nightly-tests
+
+jobs:
+  server:
+    uses: ./.github/workflows/server-tests.yml
+    with:
+      repos: all
+    secrets: inherit
+  apps:
+    uses: ./.github/workflows/sdk-tests.yml
+    with:
+      sdks: all
+    secrets: inherit
