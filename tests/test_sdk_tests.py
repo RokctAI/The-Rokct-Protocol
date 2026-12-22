@@ -53,6 +53,23 @@ class SdkTests(unittest.TestCase):
         self.assertIn("test/a_test.dart: private name", failures[0])
         self.assertIn("private line", failures[0])
 
+    def test_words_go_where_the_composer_puts_them(self):
+        with tempfile.TemporaryDirectory() as d:
+            services = os.path.join(d, "base", "lib", "src", "services")
+            os.makedirs(services)
+            path = os.path.join(services, "tr_keys.dart")
+            with open(path, "w", encoding="utf-8") as f:
+                f.write("class TrKeys {\n  // @sdk-tr-keys-start\n  // @sdk-tr-keys-end\n"
+                        "  static const String send = 'send';\n}\n")
+            with open(os.path.join(d, "manifest.json"), "w", encoding="utf-8") as f:
+                json.dump({"tr_keys": {"send": "other", "a": "it's"}, "app_type": {"driver": {"tr_keys": {"b": "b"}}}}, f)
+            for _ in range(2):  # a second run changes nothing
+                run.add_words(os.path.join(d, "base"), [d])
+            with open(path, encoding="utf-8") as f:
+                self.assertEqual(f.read(), "class TrKeys {\n  // @sdk-tr-keys-start\n"
+                                 "  static const String a = 'it\\'s';\n  static const String b = 'b';\n"
+                                 "  // @sdk-tr-keys-end\n  static const String send = 'send';\n}\n")
+
     def test_details_are_sealed(self):
         with tempfile.TemporaryDirectory() as d:
             ask.KEYS, os.environ["RUNNER_TEMP"] = d, d
