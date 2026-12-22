@@ -17,6 +17,7 @@
   python3 tools/sdk_tests/ask.py comms agent --ref core=my-branch --ref agent=my-branch
   python3 tools/sdk_tests/ask.py comms --test test/one_press_test.dart
   python3 tools/sdk_tests/ask.py polaris --test test/render/admin_built_render_test.dart --pictures
+  python3 tools/sdk_tests/ask.py agent --test test/windows_hands_real_test.dart --windows
   python3 tools/sdk_tests/ask.py --read RUN_ID        (pick up a run again)
 
 Makes a throwaway key for each run in ~/.sdk_tests, so only this computer can
@@ -129,8 +130,10 @@ def main():
     ap.add_argument("--ref", action="append", default=[], metavar="REPO=REF", help="test this branch, not main")
     ap.add_argument("--test", action="append", default=[], metavar="FILE", help="only this test file")
     ap.add_argument("--pictures", action="store_true", help="also bring back the PNGs that render tests draw")
+    ap.add_argument("--windows", action="store_true", help="on a real Windows computer, not on Linux")
     ap.add_argument("--read", metavar="RUN_ID", help="read a run started before")
     ap.add_argument("--wait", type=int, default=540, help="seconds to wait (default 540)")
+    ap.add_argument("--tool-ref", default="main", metavar="REF", help="this repo's branch to run the tool from (default main)")
     a = ap.parse_args()
     if a.read:
         return read(a.read, a.wait)
@@ -139,9 +142,11 @@ def main():
     refs = dict(r.split("=", 1) for r in a.ref)
     tag = os.urandom(6).hex()
     gh("-X", "POST", f"repos/{REPO}/actions/workflows/sdk-tests.yml/dispatches", body={
-        "ref": "main",
+        "ref": a.tool_ref,
         "inputs": {"sdks": " ".join(a.sdks), "refs": json.dumps(refs), "tests": " ".join(a.test),
-                   "cert": new_key(tag), "tag": tag, "pictures": "1" if a.pictures else ""}})
+                   "cert": new_key(tag), "tag": tag, "pictures": "1" if a.pictures else "",
+                   # Named only when asked for, so a branch from before it still runs.
+                   **({"windows": "1"} if a.windows else {})}})
     for _ in range(12):
         time.sleep(5)
         runs = json.loads(gh(f"repos/{REPO}/actions/workflows/sdk-tests.yml/runs?per_page=20"))["workflow_runs"]

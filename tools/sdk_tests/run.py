@@ -31,6 +31,7 @@ import io
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import zipfile
@@ -70,7 +71,9 @@ def say(text):
 
 def quiet(cmd, cwd, env=None):
     """Runs cmd, keeps its output for the sealed block, returns the exit code."""
-    done = subprocess.run(cmd, cwd=cwd, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    # On Windows flutter and dart are .bat files, which only their full name starts.
+    program = shutil.which(cmd[0]) or cmd[0]
+    done = subprocess.run([program, *cmd[1:]], cwd=cwd, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
     LOG.append(f"\n$ {' '.join(cmd)}  (exit {done.returncode})\n" + done.stdout.decode("utf-8", "replace"))
     return done.returncode
 
@@ -110,8 +113,9 @@ def fetch(work):
         folder = os.path.join(work, FACES[0])
         if quiet(["git", "clone", "-q", "--depth", "1", f"https://github.com/RokctAI/{FACES[0]}", folder], work, env):
             sys.exit("Could not fetch the faces the pictures use")
-    # Some pubspecs write this folder's name in lower case.
-    os.symlink("Users", os.path.join(work, "users"))
+    # Some pubspecs write this folder's name in lower case (Windows takes either).
+    if not os.path.exists(os.path.join(work, "users")):
+        os.symlink("Users", os.path.join(work, "users"))
 
 
 def pubspec(folder):
