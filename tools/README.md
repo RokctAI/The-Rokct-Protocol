@@ -54,6 +54,10 @@ old-but-verified, never unverified.
   `SDK_ECOSYSTEM.md`, "Introducing a new SDK". Tests:
   `python tests/test_new_sdk.py`. Run by hand, never fetched by consumers, so
   it has no `protocol.lock.json` entry.
+- `tools/sdk_tests/` — runs the Flutter tests of the private SDK repos on this
+  repo's runners, before a Dart change is merged; see its `README.md`. Tests:
+  `python tests/test_sdk_tests.py`. Not fetched by consumers, so it has no
+  `protocol.lock.json` entry.
 - `tools/verify_protocol_lock.py` — CI check (`.github/workflows/verify_lock.yml`).
   Default (network) mode checks embedded constants against the lockfile and
   re-downloads every target from raw.githubusercontent.com at the pinned ref
