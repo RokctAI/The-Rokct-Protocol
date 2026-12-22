@@ -80,6 +80,26 @@ class SdkTests(unittest.TestCase):
             self.assertNotIn("private", out.getvalue())
             self.assertEqual(ask.open_sealed(out.getvalue(), "t"), "private line\n" * 500)
 
+    def test_pictures_are_sealed_and_come_back(self):
+        png = b"\x89PNG private pixels" * 1000
+        with tempfile.TemporaryDirectory() as d:
+            ask.KEYS, os.environ["RUNNER_TEMP"] = d, d
+            os.environ["SEAL_CERT"] = ask.new_key("p")
+            deep = os.path.join(d, "sdk", "build", "render", "admin")
+            os.makedirs(deep)
+            with open(os.path.join(deep, "list.png"), "wb") as f:
+                f.write(png)
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                run.seal_pictures("polaris", os.path.join(d, "sdk"))
+                run.seal("private line")
+            self.assertNotIn("private", out.getvalue())
+            self.assertNotIn("list.png", out.getvalue())
+            self.assertEqual(ask.save_pictures(out.getvalue(), "p", os.path.join(d, "back")), ["list.png"])
+            with open(os.path.join(d, "back", "list.png"), "rb") as f:
+                self.assertEqual(f.read(), png)
+            self.assertEqual(ask.open_sealed(out.getvalue(), "p"), "private line")
+
     def test_no_certificate_prints_no_details(self):
         os.environ.pop("SEAL_CERT", None)
         out = io.StringIO()

@@ -19,6 +19,7 @@ the only thing that prints. It prints step names, pass and fail counts, and
 nothing any tool wrote. What failed, and why, goes to stdout only as a sealed
 block (OpenSSL CMS, AES-256) that only the holder of the private key made by
 ask.py can open. Without a certificate in SEAL_CERT the details are dropped.
+Pictures that render tests draw (PICTURES=1) go out the same way.
 
   run.py plan  SDKS            -> JSON list for the job matrix
   run.py fetch WORK            -> clones the SDK repos (GH_TOKEN, REFS)
@@ -26,11 +27,13 @@ ask.py can open. Without a certificate in SEAL_CERT the details are dropped.
 """
 
 import base64
+import io
 import json
 import os
 import re
 import subprocess
 import sys
+import zipfile
 import zlib
 
 # SDK name -> its folder: the repo, then the path in it.
@@ -52,6 +55,10 @@ SDKS = {
 }
 REPOS = sorted({folder.split("/")[0] for folder in SDKS.values()})
 SEALED_MAX = 400_000  # bytes of detail kept, before compression
+PICTURES_MAX = 12_000_000  # bytes of pictures sent back
+# What the render tests ask for before they draw. The faces are the public ones in RokctAI/sticks.
+PICTURE_FLAGS = ("RENDER_BUILT", "RENDER_PROPOSAL")
+FACES = ("sticks", "test/render/fonts")
 WIDTH = 4000  # characters of sealed text to a log line
 LOG = []  # everything the tools wrote; never printed
 
@@ -98,6 +105,10 @@ def fetch(work):
             sys.exit(f"Could not fetch {repo} at {refs.get(repo, 'main')}")
         head = subprocess.run(["git", "rev-parse", "HEAD"], cwd=folder, capture_output=True, text=True).stdout.strip()
         say(f"{repo}: {refs.get(repo, 'main')} at {head[:12]}")
+    if os.environ.get("PICTURES") == "1":
+        folder = os.path.join(work, FACES[0])
+        if quiet(["git", "clone", "-q", "--depth", "1", f"https://github.com/RokctAI/{FACES[0]}", folder], work, env):
+            sys.exit("Could not fetch the faces the pictures use")
     # Some pubspecs write this folder's name in lower case.
     os.symlink("Users", os.path.join(work, "users"))
 
@@ -205,6 +216,27 @@ def seal(text):
     raw = text.encode()
     if len(raw) > SEALED_MAX:
         raw = raw[: SEALED_MAX // 2] + b"\n\n... cut ...\n\n" + raw[-SEALED_MAX // 2:]
+    send(raw, "SEALED")
+
+
+def seal_pictures(sdk, folder):
+    """Sends back every PNG the tests drew under build/render."""
+    found = sorted(os.path.join(at, name) for at, _, names in os.walk(os.path.join(folder, "build", "render"))
+                   for name in names if name.endswith(".png"))
+    say(f"{sdk}: {len(found)} pictures drawn")
+    if sum(map(os.path.getsize, found)) > PICTURES_MAX:
+        say("They are too big to send back. Ask for fewer test files.")
+    elif found and (os.environ.get("SEAL_CERT") or "").strip():
+        box = io.BytesIO()
+        with zipfile.ZipFile(box, "w") as z:
+            for path in found:
+                z.write(path, os.path.basename(path))
+        send(box.getvalue(), "PICTURES")
+
+
+def send(raw, word):
+    """Prints raw sealed for the certificate, each line led by word."""
+    cert = os.environ["SEAL_CERT"].strip()
     cert_file = os.path.join(os.environ.get("RUNNER_TEMP", "/tmp"), "seal.pem")
     with open(cert_file, "wb") as f:
         f.write(base64.b64decode(cert))
@@ -214,10 +246,10 @@ def seal(text):
         say("The certificate could not be used, so the details are dropped.")
         return
     body = base64.b64encode(done.stdout).decode()
-    say("SEALED-BEGIN")
+    say(f"{word}-BEGIN")
     for i in range(0, len(body), WIDTH):
-        say("SEALED " + body[i:i + WIDTH])
-    say("SEALED-END")
+        say(f"{word} " + body[i:i + WIDTH])
+    say(f"{word}-END")
 
 
 def test(sdk, work, args):
@@ -255,7 +287,13 @@ def test(sdk, work, args):
     say(f"{sdk}: running the tests")
     results = os.path.join(os.environ.get("RUNNER_TEMP", "/tmp"), "results.json")
     LOG.clear()
-    code = quiet(["flutter", "test", "--file-reporter", f"json:{results}", *args], folder)
+    env = dict(os.environ)
+    pictures = env.get("PICTURES") == "1"
+    if pictures:
+        env.update({flag: "1" for flag in PICTURE_FLAGS}, RENDER_FONT_DIR=os.path.join(work, *FACES))
+    code = quiet(["flutter", "test", "--file-reporter", f"json:{results}", *args], folder, env)
+    if pictures:
+        seal_pictures(sdk, folder)
     counts, failures, finished = read_results(results)
     say(f"RESULT {sdk}: {counts['passed']} passed, {counts['failed']} failed, {counts['skipped']} skipped")
     if code == 0 and finished and not counts["failed"]:

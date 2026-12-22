@@ -14,6 +14,9 @@ python3 tools/sdk_tests/ask.py comms agent --ref core=my-branch --ref agent=my-b
   branch names are the only words of yours the public log shows.
 - The answer is one line per SDK: passed, failed, skipped. What failed and why is saved in
   `~/.sdk_tests/` on your computer, and the command prints where.
+- `--pictures` also brings back the PNGs that render tests draw (`build/render/**`), to `~/.sdk_tests/`. It turns on
+  `RENDER_BUILT` and `RENDER_PROPOSAL` and gives the tests the app's real faces in `RENDER_FONT_DIR`. Name the render
+  test with `--test`, then frame each PNG with shared-workflows `scripts/render/render.py frame`.
 - It waits nine minutes at most. Pick a longer run up again with `ask.py --read RUN_ID`.
 
 When: before any Dart change is merged. Attach the result lines to the PR's Artifacts tab.
@@ -26,7 +29,7 @@ raise GitHub's minutes or billing with him.
 This repo's logs are public. So:
 
 - `run.py` is the only thing that prints, and it prints step names, commit ids and counts.
-- Failure details can quote code, so they are sealed (OpenSSL CMS, AES-256) for a key that `ask.py`
+- Failure details can quote code, and pictures show screens not released yet, so both are sealed (OpenSSL CMS, AES-256) for a key that `ask.py`
   makes for that one run and keeps on the computer that asked.
 - The code is fetched into the runner's temporary folder. Nothing is uploaded, cached or committed.
 - The GitHub token is in the fetch step only; no test can read it.

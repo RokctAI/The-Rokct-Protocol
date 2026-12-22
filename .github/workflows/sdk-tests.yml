@@ -5,7 +5,8 @@
 # (how-to: tools/sdk_tests/README.md).
 #
 # This log is public and the SDK code is not. Only tools/sdk_tests/run.py
-# prints here: counts in the open, failure details sealed for whoever asked.
+# prints here: counts in the open, failure details and pictures sealed for
+# whoever asked.
 # Never add an upload, a cache of the work folder, a job summary with tool
 # output, or a pull_request trigger to this file.
 
@@ -34,6 +35,10 @@ on:
         description: 'Certificate (base64) the failure details are sealed for. ask.py makes it'
         type: string
         default: ''
+      pictures:
+        description: '1 also sends back the pictures the render tests draw, sealed like the details'
+        type: string
+        default: ''
       tag:
         description: 'A word to find this run by'
         type: string
@@ -50,6 +55,9 @@ on:
         type: string
         default: ''
       cert:
+        type: string
+        default: ''
+      pictures:
         type: string
         default: ''
       tag:
@@ -99,12 +107,14 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.MONOREPO_PAT }}
           REFS: ${{ inputs.refs }}
+          PICTURES: ${{ inputs.pictures }}
         run: python3 tools/sdk_tests/run.py fetch "$RUNNER_TEMP/work"
       - name: Test
         env:
           SDK: ${{ matrix.sdk }}
           TESTS: ${{ inputs.tests }}
           SEAL_CERT: ${{ inputs.cert }}
+          PICTURES: ${{ inputs.pictures }}
         run: |
           read -ra FILES <<< "$TESTS"
           python3 tools/sdk_tests/run.py test "$SDK" "$RUNNER_TEMP/work" "${FILES[@]}"
