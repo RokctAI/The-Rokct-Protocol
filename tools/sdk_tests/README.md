@@ -1,6 +1,6 @@
 # Test an app change before it is merged
 
-The SDK repos (agent, core, pay, corporate, Users, commerce, hardware, productivity) are private,
+The SDK repos (agent, core, pay, corporate, Users, commerce, hardware, productivity, zones) are private,
 and their own test jobs do not run. Their Flutter tests run here instead, on this public repo's
 runners. No Flutter on your own computer is needed.
 
