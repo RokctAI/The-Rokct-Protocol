@@ -39,6 +39,10 @@ on:
         description: '1 also sends back the pictures the render tests draw, sealed like the details'
         type: string
         default: ''
+      windows:
+        description: '1 runs the tests on a real Windows computer, not on Linux'
+        type: string
+        default: ''
       tag:
         description: 'A word to find this run by'
         type: string
@@ -58,6 +62,9 @@ on:
         type: string
         default: ''
       pictures:
+        type: string
+        default: ''
+      windows:
         type: string
         default: ''
       tag:
@@ -83,7 +90,10 @@ jobs:
   test:
     needs: plan
     name: ${{ matrix.sdk }}
-    runs-on: ubuntu-latest
+    runs-on: ${{ inputs.windows == '1' && 'windows-latest' || 'ubuntu-latest' }}
+    defaults:
+      run:
+        shell: bash
     timeout-minutes: 60
     strategy:
       fail-fast: false
@@ -94,6 +104,10 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           persist-credentials: false
+      # The Flutter action unpacks with unzip, which GitHub's Windows computers don't have.
+      - name: unzip for Windows
+        if: inputs.windows == '1'
+        run: echo "$GITHUB_WORKSPACE/tools/sdk_tests/windows_bin" >> "$GITHUB_PATH"
       # Flutter itself is public; the pub cache is left out on purpose.
       - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
         with:
