@@ -221,15 +221,23 @@ def add_widgets(phone):
     wrong, names = [], widgets_of(phone.package, adb("shell", "dumpsys", "appwidget"))
     for name in names:
         short = name.rsplit(".", 1)[-1]
-        adb("shell", "setprop", "debug.apptest.widget", name)
-        adb("shell", "monkey", "-p", phone.package, "-c", "android.intent.category.LAUNCHER", "1")
-        end, said, button, page = time.time() + 75, None, None, ""
-        while time.time() < end and not button and (not said or said.group(1) == "asked"):
-            time.sleep(2)
-            said = re.search(rf"APPTEST ?: WIDGET {re.escape(name)} (\w+)", adb("logcat", "-d", "-s", "APPTEST:I"))
-            if said and said.group(1) == "asked":
+        button, page = None, ""
+        # The home screen of a slow test phone may let the first ask go by, so it is woken and asked up to three times.
+        for _ in range(3):
+            adb("shell", "setprop", "debug.apptest.widget", "wait")
+            adb("shell", "input", "keyevent", "KEYCODE_HOME")
+            time.sleep(6)
+            adb("shell", "monkey", "-p", phone.package, "-c", "android.intent.category.LAUNCHER", "1")
+            time.sleep(4)
+            adb("shell", "setprop", "debug.apptest.widget", name)
+            end = time.time() + 40
+            while time.time() < end and not button:
+                time.sleep(2)
                 page = read_page()
                 button = re.search(r'<node[^>]*text="Add (?:to|auto)[^"]*"[^>]*>', page)
+            if button:
+                break
+        said = re.search(rf"APPTEST ?: WIDGET {re.escape(name)} (\w+)", adb("logcat", "-d", "-s", "APPTEST:I"))
         if not button:
             phone.picture(f"widget-{short}-not-offered")
             why = f"the app said {said.group(1)}" if said else "the app said nothing"

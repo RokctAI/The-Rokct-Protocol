@@ -88,6 +88,7 @@ Future<void> _widgets() async {
   while (DateTime.now().isBefore(end)) {
     final String name = (await Process.run('getprop', <String>['debug.apptest.widget'])).stdout.toString().trim();
     if (name == 'none') return;
+    if (!name.contains('.')) last = ''; // it may be asked for once more
     if (name.contains('.') && name != last) {
       last = name;
       try {
