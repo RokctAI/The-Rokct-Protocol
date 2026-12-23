@@ -22,9 +22,10 @@ const day = (n) => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
 const plan = (name, cost, more = {}) => ({ name, plan_name: name, item: name, cost, currency: "USD", billing_cycle: /Yearly/.test(name) ? "Yearly" : "Monthly",
   billing_interval: "Monthly", trial_period_days: 7, is_free_plan: 0, is_ai: 1, plan_type: "Tenant", plan_category: "rokct", category: "rokct",
   allow_self_subscription: 1, storage_quota_gb: 10, features: ["Unlimited Sticks"], ...more });
+const sold = (name, month, year, more) => [plan(`${name} (Monthly)`, month, more), plan(`${name} (Yearly)`, year, more)];
 const fresh = () => ({
-  plans: [plan("Basic (Monthly)", 10), plan("Basic (Yearly)", 100), plan("Pro (Monthly)", 25), plan("Pro (Yearly)", 225), plan("Team (Monthly)", 40), plan("Team (Yearly)", 360),
-    plan("Ultra (Monthly)", 100), plan("Ultra (Yearly)", 800),
+  plans: [...sold("Basic", 10, 100, { storage_quota_gb: 1 }), ...sold("Pro", 25, 225, { enable_tenders: 1 }), ...sold("Team", 40, 360, { storage_quota_gb: 20, enable_tenders: 1 }),
+    ...sold("Ultra", 100, 800, { storage_quota_gb: 50, enable_tenders: 1 }),
     plan("Lending (Monthly)", 20, { plan_category: "lending", category: "lending" })],
   people: new Map([
     ["ann@made.example", { email: "ann@made.example", first: "Ann", pw: "right-password", site: "sunny" }],
