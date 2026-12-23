@@ -17,6 +17,7 @@
 // phone and on a computer, against the real server with three made-up businesses (core pulsar/tests/site_server.py). Every
 // check has a name that says what should be true.
 import fs from "node:fs";
+import { execFileSync } from "node:child_process";
 import { createRequire } from "node:module";
 
 const { chromium } = createRequire(process.env.TOOLS + "/package.json")("playwright");
@@ -220,6 +221,16 @@ if (await u.signIn("sam@cornerdeli.example")) {
   });
 }
 await u.ctx.close();
+// The emails of that business, as the server's own code words them (control's draw_unpaid_mails.py), in a phone's mail app.
+const words = process.env.OUT + "/../control/fleet/pulsar/cmds_tests/draw_unpaid_mails.py";
+if (size === "phone" && fs.existsSync(words)) {
+  const m = await person({ deviceScaleFactor: 2 });
+  await part("the emails of an unpaid business", m, async () => {
+    const all = JSON.parse(execFileSync("python3", [words], { encoding: "utf8", env: { ...process.env, PULSAR_SDK_ROOT: process.env.OUT + "/.." }, stdio: ["ignore", "pipe", "ignore"] }));
+    for (const [i, [, subject, html]] of all.entries()) { await m.page.setContent(html); check((await m.text()).includes(subject), `${subject}: the email says so itself`); await m.picture(`unpaid-email-${i + 1}`); }
+  });
+  await m.ctx.close();
+}
 { const o = await person(); await part("a paid business", o, async () => { if (!(await o.signIn(ANNA))) return; check(!/isn't paid|Export your data/.test(await o.text()), "has none of it"); await o.open("/handson/export"); await o.at("/handson", "and no export page"); }); await o.ctx.close(); }
 await browser.close();
 const bad = results.filter((ok) => !ok).length;
