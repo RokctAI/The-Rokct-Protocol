@@ -1,0 +1,193 @@
+/*
+ * Copyright (c) 2026 ROKCT INTELLIGENCE (PTY) LTD
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Affero General Public License as published
+ * by the Free Software Foundation, version 3.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+ * GNU Affero General Public License for more details.
+ *
+ * You should have received a copy of the GNU Affero General Public License
+ * along with this program. If not, see <https://www.gnu.org/licenses/>.
+ */
+// usesticks.com as a business uses it to do its own work by hand: customers, quotes, invoices, products and tasks, on a
+// phone and on a computer, against the real server with two made-up businesses (core pulsar/tests/site_server.py). Every
+// check has a name that says what should be true.
+import fs from "node:fs";
+import { createRequire } from "node:module";
+
+const { chromium } = createRequire(process.env.TOOLS + "/package.json")("playwright");
+const { SITE, HUB, SIZE: size } = process.env, OUT = `${process.env.OUT}/build/render`;
+const SCREEN = { phone: { width: 390, height: 844 }, computer: { width: 1440, height: 900 } }[size];
+const PW = "Made-up-pass1", THANDI = "thandi@sunny.example", ANNA = "anna@bluedoor.example";
+fs.mkdirSync(OUT, { recursive: true });
+
+const results = [];
+const check = (ok, name, extra = "") => {
+  results.push(!!ok);
+  console.log(`${ok ? "ok   " : "FAIL "} ${size}: ${name}${ok ? "" : `  ${String(extra).replace(/\s+/g, " ").slice(0, 600)}`}`);
+  return !!ok;
+};
+const mails = async () => (await fetch(HUB + "/__mails")).json();
+const browser = await chromium.launch({ args: ["--lang=en-ZA"], env: { ...process.env, LANGUAGE: "en_ZA", LANG: "en_ZA.UTF-8" } });
+
+async function person(opts = {}) {
+  const ctx = await browser.newContext({ viewport: SCREEN, deviceScaleFactor: size === "phone" ? 3 : 2, locale: "en-ZA", timezoneId: "Africa/Johannesburg", colorScheme: "dark", acceptDownloads: true, ...opts });
+  await ctx.addInitScript(() => { try { localStorage.setItem("theme", "dark"); } catch {} });
+  const page = await ctx.newPage(); page.setDefaultTimeout(20000);
+  const v = { ctx, page, errors: [] };
+  page.on("pageerror", (e) => v.errors.push(e.message));
+  v.text = () => page.evaluate(() => document.querySelector("main")?.innerText.replace(/\u00a0/g, " ") ?? document.body.innerText);
+  v.open = async (path) => { const r = await page.goto(SITE + path, { waitUntil: "networkidle" }); return r?.status(); };
+  v.sees = async (words, name, ms = 15000) => {
+    const has = (t) => (words instanceof RegExp ? words.test(t) : t.includes(words));
+    const end = Date.now() + ms; let t = "";
+    while (Date.now() < end) { t = await v.text().catch(() => ""); if (has(t)) break; await page.waitForTimeout(150); }
+    return check(has(t), name, `at ${page.url()}: ${t}`);
+  };
+  v.at = async (path, name) => { try { await page.waitForURL((u) => (path instanceof RegExp ? path.test(decodeURIComponent(u.pathname)) : u.pathname === path), { timeout: 25000 }); return check(true, name); } catch { return check(false, name, `at ${page.url()}: ${await v.text()}`); } };
+  v.press = (name) => page.getByRole("button", { name, exact: true }).click();
+  v.picture = async (name, whole = true) => {
+    await page.mouse.move(0, 0); await page.evaluate(() => { scrollTo(0, 0); return document.fonts.ready; }); await page.waitForTimeout(350);
+    await page.screenshot({ path: `${OUT}/${name}-${size}.png`, fullPage: whole, caret: "hide" });
+  };
+  // Nothing wider than the screen, nothing cut, no spinner, and nothing too small to press on a phone.
+  v.looks = async (name) => {
+    await v.picture(name);
+    for (const width of size === "phone" ? [320, 390, 430] : [768, 1024, 1440, 1920]) {
+      await page.setViewportSize({ ...SCREEN, width }); await page.waitForTimeout(150);
+      const l = await page.evaluate(() => ({
+        wide: document.documentElement.scrollWidth - innerWidth,
+        cut: [...document.querySelectorAll("main :is(h1,h2,p,a,button,dt,dd,label,output,strong)")].filter((e) => { const s = getComputedStyle(e); return e.textContent.trim() && s.display !== "inline" && s.textOverflow !== "ellipsis" && e.scrollWidth > e.clientWidth + 1 && !e.closest(".work-tabs"); }).map((e) => e.textContent.slice(0, 40)),
+        spin: document.querySelectorAll(".animate-spin").length,
+      }));
+      check(l.wide <= 0 && !l.cut.length && !l.spin, `${name} fits at ${width}`, JSON.stringify(l));
+    }
+    await page.setViewportSize(SCREEN);
+  };
+  v.signIn = async (email) => {
+    await v.open("/login");
+    await page.fill("input[name=email]", email); await page.fill("input[name=password]", PW);
+    await page.getByRole("button", { name: "Sign in" }).click();
+    return v.at("/handson", `${email.split("@")[0]} signs in and lands on their home`);
+  };
+  return v;
+}
+async function part(name, v, run) {
+  try { await run(); check(!v.errors.length, `${name}: no error in the page`, v.errors.join("; ")); }
+  catch (e) { check(false, `${name}: ran to its end`, `${e.message} at ${v.page.url()}: ${await v.text().catch(() => "")}`); await v.picture(`stopped-${name.replace(/\W+/g, "-")}`).catch(() => {}); }
+  v.errors.length = 0;
+}
+const day = (n) => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
+
+const t = await person(), p = t.page;
+let quote = "", invoice = "";
+if (await t.signIn(THANDI)) {
+  await part("home", t, async () => {
+    if (size === "phone") await p.getByRole("button", { name: "Open menu" }).click();
+    for (const label of ["Customers", "Quotes", "Invoices", "Products", "Tasks"]) check(await p.locator("#panel-menu").getByRole("link", { name: label, exact: true }).isVisible(), `the menu has ${label}`);
+    await t.picture("menu", false);
+    if (size === "phone") await p.getByRole("button", { name: "Close menu" }).click();
+    await t.sees("Do it yourself", "the home starts work done by hand"); await t.sees("Owed to you", "and shows what customers owe");
+    await t.looks("home");
+  });
+  await part("lists", t, async () => {
+    for (const [path, title, words] of [["customers", "Customers", "Green Gate Guesthouse"], ["quotes", "Quotes", "Musina Primary School"], ["invoices", "Invoices", "Riverside Coffee"], ["products", "Products", "Chocolate cake"], ["tasks", "Tasks", "Order flour for January"]]) {
+      await t.open(`/handson/${path}`); await t.sees(words, `the ${path} are there`);
+      check((await p.locator("h1").innerText()) === title, `${path} has its heading`);
+      await t.looks(path);
+    }
+    await t.open("/handson/invoices"); await p.getByRole("link", { name: "Late", exact: true }).click();
+    await p.waitForURL(/show=late/); await t.sees("Musina Primary School", "late invoices show the school's");
+    check(!/Lerato/.test(await t.text()), "and not one that is paid");
+    await t.open("/handson/customers"); await p.fill("input[name=search]", "lerato"); await p.keyboard.press("Enter");
+    await p.waitForURL(/search=lerato/); await t.sees("Lerato Mokoena", "a search finds a customer"); check(!/Green Gate/.test(await t.text()), "and only that one");
+  });
+  await part("a new customer", t, async () => {
+    await t.open("/handson/customers/new"); await p.fill("#title", "Baobab Lodge"); await p.fill("#email", "not an address");
+    await t.press("Save"); check(p.url().endsWith("/new"), "a wrong email address is not taken");
+    await p.fill("#email", "front@baobab.example"); await p.fill("#phone", "072 000 0111"); await t.looks("new-customer"); await t.press("Save");
+    await t.at(/^\/handson\/customers\/Baobab Lodge$/, "the customer is saved and opens"); await t.sees("front@baobab.example", "with their email address");
+    await p.getByRole("link", { name: "Change", exact: true }).click(); await t.at(/edit$/, "Change opens the form"); await p.fill("#phone", "072 000 0222"); await t.press("Save");
+    await t.sees("072 000 0222", "a changed phone number is kept");
+  });
+  await part("a quote", t, async () => {
+    await p.getByRole("link", { name: "New quote" }).click(); await t.at("/handson/quotes/new", "New quote opens from the customer");
+    check((await p.getByRole("combobox", { name: "Customer" }).inputValue()) === "Baobab Lodge", "with their name filled in");
+    const what = () => p.getByRole("combobox", { name: "What for" });
+    await what().first().fill("bread"); await p.getByRole("option", { name: /Bread rolls/ }).click();
+    check((await p.locator("#price-0").inputValue()) === "9", "a product brings its price", await p.locator("#price-0").inputValue());
+    await p.fill("#qty-0", "120"); await t.press("Add a line"); await what().nth(1).fill("Delivery"); await p.fill("#price-1", "150,50"); await p.keyboard.press("Tab");
+    await t.sees("R1,230.50", "it adds up while typing"); await p.fill("#note", "Baked the same morning."); await t.looks("new-quote"); await t.press("Save as a draft");
+    await t.at(/^\/handson\/quotes\/SAL-QTN/, "the quote is saved and opens"); quote = decodeURIComponent(new URL(p.url()).pathname.split("/").pop());
+    await t.sees("Draft", "as a draft"); await t.sees("R1,230.50", "with the same total from the server"); await t.looks("quote-draft");
+    await t.press("Send"); await t.picture("quote-send"); check((await p.inputValue("#send-to")) === "front@baobab.example", "Send knows the address"); await t.press("Send it now");
+    await t.sees("Sent to front@baobab.example.", "it is sent", 60000);
+    const mail = (await mails()).at(-1);
+    check(mail?.to?.[0] === "front@baobab.example" && mail.from === "Sunny Bakery" && mail.answers_to === THANDI && mail.files?.[0]?.[0] === `${quote}.pdf` && mail.files[0][1] > 5000, "the customer gets a PDF from Sunny Bakery, and answers to its owner", JSON.stringify(mail));
+    await t.sees("Waiting", "and it waits for an answer"); await t.looks("quote-sent");
+  });
+  await part("the invoice of a quote", t, async () => {
+    await t.press("Make the invoice"); await t.at(/^\/handson\/invoices\/SINV/, "the quote becomes an invoice"); invoice = decodeURIComponent(new URL(p.url()).pathname.split("/").pop());
+    await t.sees("Delivery", "with the quote's lines"); await p.getByRole("link", { name: "Change", exact: true }).click(); await t.at(/edit$/, "a draft can be changed");
+    await p.fill("#qty-0", "100"); await t.press("Save"); await t.sees("R1,050.50", "and the change is kept");
+    await t.press("Confirm without sending"); await t.press("Confirm"); await t.sees("Unpaid", "confirmed, it waits for its money");
+    check(!(await p.getByRole("link", { name: "Change", exact: true }).count()), "and can't be changed any more");
+    await t.press("Mark as paid"); await p.fill("#paid-amount", "5000"); await t.press("Save the payment"); await t.sees("more than what is still owed", "more than is owed is refused");
+    await p.fill("#paid-amount", "500"); check(!/more than what is still owed/.test(await t.text()), "and the warning goes when another amount is typed"); await t.picture("invoice-paid-form"); await t.press("Save the payment"); await t.sees("Part paid", "a part can be paid"); await t.sees("R550.50", "and the rest is still owed"); await t.looks("invoice-part-paid");
+    await t.press("Mark as paid"); await p.getByText("Cash", { exact: true }).click(); await t.press("Save the payment"); await t.sees(/\bPaid\b/, "then all of it");
+    const got = p.waitForEvent("download", { timeout: 60000 }); await t.press("Download"); const file = await got;
+    check(file.suggestedFilename() === `${invoice}.pdf` && fs.readFileSync(await file.path()).subarray(0, 5).toString() === "%PDF-", "the invoice downloads as a PDF", file.suggestedFilename());
+    await t.open(`/handson/quotes/${encodeURIComponent(quote)}`); await t.sees(/Accepted|Waiting/, "the quote is still there");
+  });
+  await part("an invoice for somebody new", t, async () => {
+    await t.open("/handson/invoices/new"); await t.press("Save as a draft"); await t.sees("Choose a customer first.", "an empty invoice says what is missing");
+    await p.getByRole("combobox", { name: "Customer" }).fill("Zanele Dube"); await p.getByRole("option", { name: /new customer/ }).click();
+    await p.getByRole("combobox", { name: "What for" }).fill("Cupcakes"); await p.fill("#qty-0", "24"); await p.fill("#price-0", "12.5"); await p.keyboard.press("Tab"); await t.press("Save as a draft");
+    await t.at(/^\/handson\/invoices\/SINV/, "an invoice for a new name is saved"); await t.sees("Zanele Dube", "and the customer with it"); await t.sees("R300.00", "with its total");
+    await t.press("Send"); await p.fill("#send-to", "zanele@made.example"); await t.press("Send it now"); await t.sees("Sent to zanele@made.example.", "an address typed while sending is used", 60000);
+    await t.open("/handson/customers/Zanele%20Dube"); await t.sees("zanele@made.example", "and kept with the customer"); await t.looks("customer");
+    await t.open("/handson/invoices/new"); await p.getByRole("combobox", { name: "Customer" }).fill("Gone Again"); await p.getByRole("option", { name: /new customer/ }).click(); await p.getByRole("combobox", { name: "What for" }).fill("Tart"); await p.fill("#price-0", "80"); await t.press("Save as a draft");
+    await t.at(/^\/handson\/invoices\/SINV/, "a mistake can be made"); await t.press("Remove"); await p.locator(".work-ask").getByRole("button", { name: "Remove" }).click(); await t.at("/handson/invoices", "and a draft can be removed"); await t.sees("Removed.", "it says so");
+  });
+  await part("products", t, async () => {
+    await t.open("/handson/products/new"); await p.fill("#title", "Rusks"); await p.fill("#price", "45"); await t.press("Save"); await t.sees("R45.00", "a product is saved with its price");
+    await p.getByRole("link", { name: "Change", exact: true }).click(); await p.fill("#price", "49,90"); await t.press("Save"); await t.sees("R49.90", "and its price can change");
+    await t.open("/handson/products/Bread%20rolls"); await t.press("Remove"); await p.locator(".work-ask").getByRole("button", { name: "Remove" }).click(); await t.at("/handson/products", "a product that was sold can be taken off the list"); check(!/Bread rolls/.test(await t.text()), "and is gone from it");
+    await t.open(`/handson/invoices/${encodeURIComponent(invoice)}`); await t.sees("Bread rolls", "while the invoice keeps it");
+  });
+  await part("tasks", t, async () => {
+    await t.open("/handson/tasks"); await p.fill("#new-task", "Buy boxes for the cakes"); await p.fill("#new-due", day(1)); await t.press("Add task"); await t.sees("Buy boxes for the cakes", "a task is added");
+    await p.getByRole("checkbox", { name: "Done: Think of a cake for Heritage Day" }).click(); await t.sees("Done (2)", "a task is ticked off"); await p.reload({ waitUntil: "networkidle" }); await t.sees("Done (2)", "and stays so");
+    await p.getByRole("link", { name: /Buy boxes/ }).click(); await t.at(/^\/handson\/tasks\/web-/, "a task opens"); await p.fill("#note", "The white ones"); await p.getByText("Important", { exact: true }).click(); await t.looks("task"); await t.press("Save"); await t.at("/handson/tasks", "a change is saved");
+    await p.getByRole("link", { name: /Buy boxes/ }).click(); await p.waitForSelector("#note"); check((await p.inputValue("#note")) === "The white ones" && (await p.isChecked("input[value=High]")), "with its note and how important it is");
+    await t.press("Remove"); await t.press("Yes, remove it for good"); await t.at("/handson/tasks", "a task is removed"); check(!/Buy boxes/.test(await t.text()), "and gone");
+  });
+}
+// Somebody else's: the other business, a shopper, a bookkeeper, and nobody.
+const a = await person();
+await part("the other business", a, async () => {
+  if (!(await a.signIn(ANNA))) return;
+  await a.open("/handson/customers"); await a.sees("You have no customers here yet.", "Anna sees none of Thandi's customers");
+  await a.open(`/handson/invoices/${encodeURIComponent(invoice)}`); await a.sees("It isn't there any more.", "nor her invoice at its own address"); check(!/Baobab|R1,050/.test(await a.page.content()), "and nothing of it in the page");
+  await a.open("/handson/customers/Baobab%20Lodge/edit"); await a.sees("It isn't there any more.", "nor a customer's form");
+  await a.open("/handson/tasks"); await a.sees("You have no tasks here yet.", "nor her tasks"); await a.looks("empty-tasks");
+  await a.open("/handson/invoices"); await a.sees("You have no invoices here yet.", "an empty list says so"); await a.looks("empty-invoices");
+});
+await a.ctx.close();
+const s = await person();
+await part("a shopper", s, async () => { if (!(await s.signIn("shopper@sunny.example"))) return; for (const path of ["customers", "invoices"]) { await s.open(`/handson/${path}`); await s.sees("You don't have the rights for this page.", `a shopper can't open the ${path}`); check(!/Riverside|Green Gate/.test(await s.page.content()), `and nothing of the ${path} is in the page`); } });
+await s.ctx.close();
+const b = await person();
+await part("a bookkeeper", b, async () => { if (!(await b.signIn("books@sunny.example"))) return; await b.open("/handson/invoices"); await b.sees("Riverside Coffee", "a bookkeeper works with the invoices"); });
+await b.ctx.close();
+const n = await person();
+await part("nobody", n, async () => { for (const path of ["customers", "quotes/new", "tasks", `invoices/${encodeURIComponent(invoice)}`]) { await n.open(`/handson/${path}`); check(new URL(n.page.url()).pathname === "/login", `signed out, /handson/${path.split("/")[0]} asks to sign in`, n.page.url()); } });
+await n.ctx.close();
+await browser.close();
+const bad = results.filter((ok) => !ok).length;
+console.log(`RESULT ${results.length - bad} pass, ${bad} fail`);
+process.exitCode = bad ? 1 : 0;

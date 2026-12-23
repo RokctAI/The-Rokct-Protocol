@@ -57,7 +57,7 @@ NEVER_HOME = ("base_sdk", "auth_sdk", "telemetry_sdk", "corporate_sdk")
 EXPECTED_HOME = {
     "supacharge.json": "lms_sdk",
     "rokctapp.json": "agent_sdk",
-    "rokctapp_web.json": "agent_sdk",
+    "sticks_web.json": "agent_sdk",
     "deliveryplatform.json": "delivery_sdk",
     "telephony.json": "telephony_sdk",
     "hosting.json": "hosting_sdk",
