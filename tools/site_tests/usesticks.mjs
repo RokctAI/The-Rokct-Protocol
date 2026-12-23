@@ -1,0 +1,199 @@
+/*
+ * Copyright (c) 2026 ROKCT INTELLIGENCE (PTY) LTD
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Affero General Public License as published
+ * by the Free Software Foundation, version 3.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+ * GNU Affero General Public License for more details.
+ *
+ * You should have received a copy of the GNU Affero General Public License
+ * along with this program. If not, see <https://www.gnu.org/licenses/>.
+ */
+// usesticks.com as a visitor uses it: signing up, paying, signing in and out, on a phone and on a computer, against the
+// made-up platform of hub.mjs. PayFast is a page the test draws. Every check has a name; known.json holds the ones that
+// fail today with the place where the fix waits. A known one that passes is a failure too: take it off the list.
+import fs from "node:fs";
+import { createRequire } from "node:module";
+
+const { chromium } = createRequire(process.env.TOOLS + "/package.json")("playwright");
+const { SITE, HUB, SIZE } = process.env, OUT = `${process.env.OUT}/build/render`;
+const KNOWN = JSON.parse(fs.readFileSync(new URL("./known.json", import.meta.url), "utf8")).usesticks ?? {};
+const SIZES = { phone: { width: 390, height: 844 }, computer: { width: 1440, height: 900 } };
+const PW = "Chosen-pass1";
+fs.mkdirSync(OUT, { recursive: true });
+
+const results = [];
+const check = (ok, name, extra = "") => {
+  const known = Object.keys(KNOWN).find((k) => name.replace(/^(phone|computer): /, "").startsWith(k));
+  const word = ok ? (known ? "FIXED" : "ok") : known ? "known" : "FAIL";
+  results.push({ word, name });
+  console.log(`${word.padEnd(5)} ${name}${ok ? "" : `  ${String(extra).replace(/\s+/g, " ").slice(0, 420)}`}`);
+};
+const hub = async (path, body = {}) => (await fetch(HUB + path, { method: "POST", body: JSON.stringify(body) })).json();
+const asked = async (cmd) => (await hub("/__calls")).filter((c) => c.cmd === cmd);
+
+const browser = await chromium.launch();
+async function visitor(size, country = "ZA") {
+  const ctx = await browser.newContext({ viewport: SIZES[size], locale: "en-ZA", timezoneId: country === "GB" ? "Europe/London" : "Africa/Johannesburg", colorScheme: "light", reducedMotion: "reduce", extraHTTPHeaders: { "x-vercel-ip-country": country } });
+  const page = await ctx.newPage(); page.setDefaultTimeout(10000);
+  const v = { ctx, page, size, errors: [], payments: [] };
+  page.on("pageerror", (e) => v.errors.push(e.message));
+  await ctx.route((u) => !["localhost"].includes(u.hostname), async (route) => {
+    const r = route.request(), u = new URL(r.url());
+    if (!u.hostname.endsWith("payfast.co.za")) return route.abort();
+    v.payments.push(Object.fromEntries(new URLSearchParams(r.postData() ?? "")));
+    return route.fulfill({ contentType: "text/html", body: "<title>PayFast</title><h1>PayFast, played by the test</h1>" });
+  });
+  v.text = () => page.evaluate(() => document.body.innerText.replace(/\u00a0/g, " "));
+  v.at = () => { const u = new URL(page.url()); return u.pathname + u.search; };
+  v.open = (path) => page.goto(SITE + path, { waitUntil: "networkidle" });
+  v.sees = async (words, name, ms = 8000) => {
+    const has = (t) => (words instanceof RegExp ? words.test(t) : t.toLowerCase().includes(words.toLowerCase()));
+    const end = Date.now() + ms; let t = "";
+    while (Date.now() < end) { t = await v.text().catch(() => ""); if (has(t)) break; await page.waitForTimeout(100); }
+    check(has(t), `${size}: ${name}`, `at ${v.at()}: ${t}`); return has(t);
+  };
+  v.lands = async (path, name) => { try { await page.waitForURL((u) => u.pathname === path, { timeout: 8000 }); check(true, `${size}: ${name}`); } catch { check(false, `${size}: ${name}`, `at ${v.at()}: ${await v.text()}`); } };
+  v.looks = async (name) => {
+    await page.waitForTimeout(250);
+    const l = await page.evaluate(() => ({ wide: document.documentElement.scrollWidth - innerWidth, spin: document.querySelectorAll(".animate-spin").length }));
+    check(l.wide <= 0 && !l.spin, `${size}: ${name} fits the screen and has no spinner`, JSON.stringify(l));
+    await page.screenshot({ path: `${OUT}/${name.replace(/\W+/g, "-")}-${size}.png`, fullPage: true, caret: "hide" });
+  };
+  v.fill = async ({ kind = "Business", plan, company = "Sunny Shop", name = "Thandi Nkosi", email = "thandi@made.example", password = PW, coupon } = {}) => {
+    if (kind === "Personal") await page.getByRole("radio", { name: "Personal" }).click();
+    if (plan) await page.selectOption("select[name=plan]", plan);
+    if (kind !== "Personal") await page.fill("input[name=company_name]", company);
+    await page.fill("input[name=full_name]", name); await page.fill("input[name=email]", email); await page.fill("input[name=password]", password);
+    if (coupon !== undefined) { const box = page.locator("input[name=voucher_code]"); if (!(await box.count())) await page.getByRole("button", { name: "Have a coupon?" }).click(); await box.fill(coupon); }
+  };
+  v.create = () => page.getByRole("button", { name: "Create account" }).click();
+  v.toPayfast = async (name) => { try { await page.waitForURL(/payfast/, { timeout: 8000 }); check(true, `${size}: ${name}`); return v.payments.at(-1); } catch { check(false, `${size}: ${name}`, await v.text()); return null; } };
+  v.type = async (code) => { await page.locator("#hub-pin-0").waitFor(); for (let i = 0; i < 6; i++) await page.fill(`#hub-pin-${i}`, code[i]); await page.getByRole("button", { name: "Verify email" }).click(); };
+  v.signIn = async (email, password) => { await page.fill("input[name=email]", email); await page.fill("input[name=password]", password); await page.getByRole("button", { name: "Sign in" }).click(); };
+  return v;
+}
+async function part(size, name, run, country) {
+  await hub("/__reset"); const v = await visitor(size, country);
+  try { await run(v); check(!v.errors.length, `${size}: ${name}: no error in the page`, v.errors.join("; ")); }
+  catch (e) { check(false, `${size}: ${name}: ran to its end`, `${e.message} at ${v.at()}`); await v.page.screenshot({ path: `${OUT}/stopped-${name.replace(/\W+/g, "-")}-${size}.png` }).catch(() => {}); }
+  await v.ctx.close();
+}
+const wrongFor = (code) => (code === "111111" ? "222222" : "111111");
+
+for (const size of [SIZE]) {
+  await part(size, "prices", async (v) => {
+    await v.open("/"); const home = await v.text();
+    for (const [plan, price] of Object.entries({ Basic: "R 180", Pro: "R 450", Team: "R 720", Ultra: "R 1 800" })) check(new RegExp(`${plan}\\s+${price.replace(/ /g, "\\s")}\\s*/pm`).test(home), `${size}: the front page shows ${plan} at ${price} a month`, home.slice(home.indexOf("Pricing"), home.indexOf("Pricing") + 900));
+    check(!/Lending|Yearly/.test(home), `${size}: no other plan on the front page`);
+    await v.open("/register"); await v.looks("sign up business"); await v.page.getByRole("radio", { name: "Personal" }).click(); await v.looks("sign up personal");
+    const options = (await v.page.locator("select[name=plan] option").allInnerTexts()).map((t) => t.replace(/\s/g, " "));
+    check(JSON.stringify(options) === JSON.stringify(["Basic · R 180/pm", "Pro · R 450/pm", "Team · R 720/pm", "Ultra · R 1 800/pm"]), `${size}: the sign-up shows the same prices`, options);
+    await v.open("/register?plan=Team&coupon=free30"); check(await v.page.inputValue("select[name=plan]") === "Team" && await v.page.inputValue("input[name=voucher_code]") === "FREE30", `${size}: a link picks the plan and fills the coupon`);
+  });
+  for (const kind of ["Business", "Personal"]) for (const [plan, amount] of [["Basic", "180.00"], ["Pro", "450.00"], ["Team", "720.00"], ["Ultra", "1800.00"]]) {
+    if (size === "computer" && plan !== "Pro") continue;
+    await part(size, `sign up ${kind} ${plan}`, async (v) => {
+      await v.open("/register"); await v.fill({ kind, plan }); await v.create();
+      const f = await v.toPayfast(`${kind} ${plan}: goes to PayFast`); if (!f) return;
+      check(f.amount === "0.00" && f.recurring_amount === amount && f.item_name === `${kind === "Business" ? "Sunny Shop" : "Thandi Nkosi"} - ${plan} (Monthly)`, `${size}: ${kind} ${plan}: nothing today, then R${amount} a month`, JSON.stringify(f));
+      const [sent] = await asked("control:provision_new_tenant"); check(sent.payload.profile_type === (kind === "Business" ? "business" : "life"), `${size}: ${kind} ${plan}: the right kind of account`);
+    });
+  }
+  await part(size, "paying and the code", async (v) => {
+    await v.open("/register"); await v.fill(); await v.create(); const f = await v.toPayfast("to PayFast"); if (!f) return;
+    await v.open("/register/paid"); await v.sees("Waiting for PayFast", "back before PayFast has told us: it says so"); await v.looks("waiting for payfast");
+    await hub("/__payfast", { id: f.m_payment_id, what: "paid" });
+    await v.sees("Check your email", "paid: goes on to the code by itself"); await v.sees("thandi@made.example", "the code step names the address"); await v.looks("the emailed code");
+    const code = await hub("/__code", { email: "thandi@made.example" });
+    await v.type(wrongFor(code)); await v.sees("That code isn't right. 2 tries left.", "a wrong code says so and how many tries are left");
+    await v.type(wrongFor(code)); await v.type(wrongFor(code)); await v.sees("Too many wrong codes. Send a new one.", "three wrong codes: says what to do");
+    await v.page.getByRole("button", { name: "Send a new code" }).click(); await v.sees("Please wait 60 seconds before asking for a new code.", "asked too soon: says how long to wait");
+    await hub("/__later", { email: "thandi@made.example" }); await v.page.getByRole("button", { name: "Send a new code" }).click(); await v.sees("New code sent", "a new code can be sent"); await v.sees(/Send again in \d:\d\d/, "and says when the next one can");
+    const next = await hub("/__code", { email: "thandi@made.example" }); await v.type(next); await v.page.waitForTimeout(1500);
+    check((await asked("control:onboarding_verify_pin")).at(-1).status === 200, `${size}: the new code is right`);
+    await v.page.waitForTimeout(1000); await v.looks("after the code"); await v.sees("Your account is ready", "after the code: says the account is ready");
+    check(await v.page.locator('a[href="/login"]', { hasText: "Log in" }).count() === 1, `${size}: after the code: a way to the sign-in`);
+    await v.open("/register/paid"); await v.sees("Nothing to finish here", "the paid page opened again says nothing is left");
+    await v.open("/login"); await v.signIn("thandi@made.example", PW); await v.lands("/handson", "the new owner signs in");
+  });
+  await part(size, "a coupon without a card", async (v) => {
+    await v.open("/register"); await v.fill({ coupon: "free30" }); await v.create(); await v.sees("Check your email", "free coupon: straight to the code, no payment");
+    check(!v.payments.length, `${size}: free coupon: PayFast isn't asked`); await v.looks("the code after a free coupon"); await v.type(await hub("/__code", { email: "thandi@made.example" }));
+    await v.lands("/handson", "free coupon: after the right code, on to the panel");
+  });
+  await part(size, "a coupon with a card", async (v) => { await v.open("/register"); await v.fill({ coupon: "CARD60" }); await v.create(); const f = await v.toPayfast("coupon that asks for a card: goes to PayFast"); if (f) check((new Date(f.billing_date) - Date.now()) / 864e5 > 58 && f.amount === "0.00", `${size}: its first charge is after the free days`, JSON.stringify(f)); });
+  await part(size, "refused", async (v) => {
+    const tries = [["a used email", { email: "ann@made.example" }, "That email already has an account."], ["a used email in capitals", { email: "ANN@Made.example" }, "That email already has an account."], 
+      ["a name of signs only", { company: "!!!" }, "We can't make a web address from !!!."], ["an unknown coupon", { coupon: "NOPE" }, "We don't know that coupon code."], ["an old coupon", { coupon: "OLD" }, "That coupon has expired."], ["a used-up coupon", { coupon: "USED" }, "That coupon has been used up."],
+      ["a coupon for another plan", { coupon: "PROONLY", plan: "Basic" }, "That coupon doesn't work on the plan you picked."]];
+    for (const [name, o, words] of tries) { await v.open("/register"); await v.fill(o); await v.create(); if (await v.sees(words, `${name}: says why`)) { const next = await v.page.locator(".sx-refused p").last().innerText(); check(next.length > 10, `${size}: ${name}: says what to do`); check(await v.page.inputValue("input[name=full_name]") === "Thandi Nkosi", `${size}: ${name}: keeps what was typed`); } }
+    await v.looks("refused"); check(!v.payments.length, `${size}: refused: PayFast never opens`);
+    await v.open("/register"); await v.fill({ company: "A".repeat(200) }); await v.create(); await v.page.waitForTimeout(1200); if (!v.payments.length) await v.looks("a very long name");
+    const before = (await asked("control:provision_new_tenant")).length;
+    await v.open("/register"); await v.create(); await v.fill({ password: "short" }); await v.create(); await v.page.waitForTimeout(300);
+    check((await asked("control:provision_new_tenant")).length === before && await v.page.locator("input[name=password]:invalid").count() === 1, `${size}: an empty form and a short password aren't sent, the browser says why`);
+  });
+  await part(size, "pressing twice", async (v) => { await v.open("/register"); await v.fill(); await hub("/__set", { slow: 700 }); const b = v.page.getByRole("button", { name: "Create account" }); await b.dblclick(); await b.click({ timeout: 300 }).catch(() => {}); await v.toPayfast("pressed twice: goes to PayFast"); check((await asked("control:provision_new_tenant")).length === 1, `${size}: pressed twice: one sign-up`); });
+  await part(size, "PayFast left", async (v) => {
+    await v.open("/register"); await v.fill({ plan: "Team", coupon: "CARD60" }); await v.create(); const f = await v.toPayfast("Team to PayFast"); if (!f) return;
+    await v.open("/register"); await v.sees("Your sign-up isn't finished", "back without paying: says so"); check(await v.page.inputValue("input[name=email]") === "thandi@made.example" && await v.page.inputValue("select[name=plan]") === "Team" && await v.page.inputValue("input[name=password]") === "", `${size}: back without paying: the form is kept, not the password`); await v.looks("back without paying");
+    await v.page.fill("input[name=password]", PW); await v.create(); await v.toPayfast("and can go on to PayFast again");
+    await hub("/__payfast", { id: v.payments.at(-1).m_payment_id, what: "cancelled" }); await v.open("/register/paid"); await v.sees("Payment cancelled", "cancelled at PayFast: says so"); await v.sees("Nothing was charged", "and that nothing was charged"); await v.looks("cancelled");
+  });
+  await part(size, "PayFast late", async (v) => {
+    await v.page.clock.install(); await v.open("/register"); await v.fill(); await v.create(); const f = await v.toPayfast("to PayFast, then nothing is heard"); if (!f) return;
+    await v.open("/register/paid"); await v.sees("Waiting for PayFast", "nothing heard yet"); await v.page.clock.runFor(65000); await v.sees("If you saved your card, don't sign up again", "a minute later: what to do"); await v.looks("nothing heard");
+    await hub("/__payfast", { id: f.m_payment_id, what: "failed" }); await v.page.clock.runFor(20000); await v.sees("We know about it and we're working on it", "account late: we know about it");
+  });
+  await part(size, "signing in", async (v) => {
+    await v.open("/login"); await v.looks("sign in"); await v.signIn("ann@made.example", "wrong-password"); await v.sees("That email and password don't match.", "a wrong password says so");
+    check(await v.page.inputValue("input[name=email]") === "ann@made.example", `${size}: and keeps the email`);
+    await v.signIn(" Ann@Made.example".trim(), "right-password"); await v.lands("/handson", "the right one opens the panel"); await v.sees("sunny.usesticks.com", "with the business's own address"); await v.looks("signed in");
+    await v.open("/login"); await v.lands("/handson", "the sign-in page goes on to the panel"); await v.open("/register"); await v.lands("/handson", "the sign-up page too");
+    for (const path of ["/handson/control/fleet", "/handson/control/errors", "/handson/control/feature-switches", "/admin", "/manager"]) { const r = await v.page.goto(SITE + path); check(r.status() === 404 && !/Fleet|Feature switches|Your servers/.test(await v.text()), `${size}: a customer can't open ${path}`, `${r.status()} ${await v.text()}`); }
+    await v.open("/handson"); if (size === "phone") await v.page.getByRole("button", { name: "Open menu" }).click(); await v.page.getByRole("button", { name: "Sign out" }).locator("visible=true").first().click(); await v.lands("/", "signing out goes to the front page");
+    await v.open("/handson"); await v.lands("/login", "and the panel is closed"); check((await asked("api.user.logout")).length === 1, `${size}: signing out tells the server`);
+  });
+  await part(size, "an ended sign-in", async (v) => {
+    await v.open("/handson/control/fleet"); await v.lands("/login", "signed out: asks to sign in"); await v.signIn("boss@made.example", "right-password"); await v.sees(/code/i, "the platform's people are asked for a code"); await v.looks("two factor code");
+    await v.page.fill("#two_factor_code", "000000"); await v.page.getByRole("button", { name: /^sign in/i }).click(); await v.page.waitForTimeout(800); check(await v.page.locator("[role=alert]").count() > 0, `${size}: a wrong code says so`, await v.text());
+    await v.page.fill("#two_factor_code", "123456"); await v.page.getByRole("button", { name: /^sign in/i }).click(); await v.lands("/handson/control/fleet", "after an ended sign-in: back to the page they wanted");
+  });
+  await part(size, "too many tries", async (v) => { await v.open("/login"); for (let i = 0; i < 5; i++) { await v.signIn("ann@made.example", `wrong-${i}`); await v.page.waitForTimeout(500); } await v.signIn("ann@made.example", "right-password"); await v.sees(/too many|try again (later|in)/i, "too many tries: says to wait"); await v.looks("too many tries at sign in"); });
+  await part(size, "the platform is away", async (v) => {
+    await v.open("/login"); await hub("/__set", { down: true }); await v.signIn("ann@made.example", "right-password"); await v.page.waitForTimeout(1500); check(!/don't match/.test(await v.text()), `${size}: platform away: a right password isn't called wrong`, await v.text()); await v.looks("platform away at sign in");
+    await v.open("/register"); await v.fill(); await v.create(); await v.sees("We can't tell if your sign-up went through", "platform away: the sign-up says so"); await v.open("/card?t=good-card"); await v.sees("We can't open this right now", "platform away: the card page says so");
+  });
+  await part(size, "the card page", async (v) => {
+    await v.open("/card?t=good-card"); await v.sees("Nothing is charged", "card: nothing today"); await v.sees(/R 450\/pm · \d+ \w+ \d{4}/, "card: the price and the first day"); await v.looks("card");
+    const b = v.page.getByRole("button", { name: "Save my card" }); await hub("/__set", { slow: 500 }); await b.dblclick(); const f = await v.toPayfast("card: goes to PayFast"); check(f?.amount === "0.00" && f?.recurring_amount === "450.00", `${size}: card: what PayFast gets is what the page said`, JSON.stringify(f)); check((await asked("control:coupon_card_checkout")).length === 1, `${size}: card: pressed twice, asked once`); await hub("/__set", { slow: 0 });
+    await v.open("/card/done"); await v.sees("Thanks, that's done", "card: thanks"); await v.looks("card done");
+    for (const [t, words] of [["ended-card", "Bring your Sticks back"], ["saved-card", "Your card is already saved"], ["closed-card", "This account is closed"], ["nobody", "This link no longer works"], ["", "This link no longer works"]]) { await v.open(`/card?t=${t}`); await v.sees(words, `card ${t || "with no link"}: ${words}`); }
+  });
+  await part(size, "a forgotten password", async (v) => { await v.open("/login"); await v.page.getByRole("link", { name: "Forgot password?" }).click(); await v.lands("/forgot-password", "forgotten password opens"); await v.page.waitForTimeout(500); check(await v.page.locator("input[type=email], input[name=email]").count() > 0 && !/placeholder/i.test(await v.text()), `${size}: forgotten password: can be set again`, await v.text()); });
+  await part(size, "from another country", async (v) => { await v.open("/"); await v.sees(/Pro\s+£\s?20/, "a visitor in Britain sees pounds"); await v.open("/register"); await v.fill({ kind: "Personal", plan: "Pro" }); const t = await v.text(); check(/rand|\bZAR\b|R 450/.test(t), `${size}: from another country: says that it is charged in rand`, t); }, "GB");
+}
+if (SIZE === "computer") await part(SIZE, "every link", async (v) => {
+  const seen = new Map(["/", "/login", "/register", "/card", "/card/done", "/register/paid", "/funding", "/blog", "/link-workspace", "/forgot-password"].map((p) => [p, "typed"])), todo = [...seen.keys()], bad = [];
+  while (todo.length) { const path = todo.shift(); const r = await v.ctx.request.get(SITE + path, { maxRedirects: 0 }); if (r.status() >= 400) { bad.push(`${path} from ${seen.get(path)}: ${r.status()}`); continue; } if (r.status() >= 300 || !(r.headers()["content-type"] ?? "").includes("html")) continue;
+    const html = await r.text(), ids = new Set([...html.matchAll(/ id="([^"]+)"/g)].map((m) => m[1])); for (const m of html.replace(/<script[\s\S]*?<\/script>/g, "").matchAll(/<a [^>]*href="([^"]*)"/g)) { const h = m[1].replace(/&amp;/g, "&"); if (/^(https?|mailto|tel):/.test(h)) continue; if (h === "" || h === "#") bad.push(`an empty link on ${path}`); else if (h[0] === "#") ids.has(h.slice(1)) || bad.push(`${h} on ${path}`); else { const u = h.split("#")[0] || "/"; if (!seen.has(u) && seen.size < 150) { seen.set(u, path); todo.push(u); } } } }
+  check(!bad.length, `${SIZE}: every link leads somewhere (${seen.size} addresses)`, bad.join("; "));
+});
+// Last, because the site keeps the prices it has read for a while: an hour on the front page, a minute at the sign-up.
+if (SIZE === "computer") await part(SIZE, "a price that changed", async (v) => {
+  await hub("/__price", { plan: "Pro (Monthly)", cost: 30 }); let t = "";
+  for (const end = Date.now() + 75e3; Date.now() < end && !/Pro · R 540/.test(t); await v.page.waitForTimeout(3000)) { await v.open("/register"); await v.page.getByRole("radio", { name: "Personal" }).click(); t = (await v.text()); }
+  check(/Pro · R 540/.test(t), "computer: a price that changed is on the sign-up page within a minute", t);
+});
+await browser.close();
+const count = (w) => results.filter((r) => r.word === w).length;
+const stale = SIZE === "computer" ? Object.keys(KNOWN).filter((k) => !results.some((r) => r.name.slice(10).startsWith(k))) : [];
+const line = `RESULT ${count("ok")} passed, ${count("known")} known, ${count("FAIL")} failed${count("FIXED") ? `, ${count("FIXED")} known ones pass now: take them off known.json` : ""}${stale.length ? `, ${stale.length} known ones were never checked` : ""}`;
+console.log(line);
+// Only the nightly run on main insists that known.json is up to date: a change that mends one can't edit it.
+process.exit(count("FAIL") || (process.env.STRICT && (count("FIXED") || stale.length)) ? 1 : 0);

@@ -87,6 +87,15 @@ jobs:
           LIST="$(python3 tools/sdk_tests/run.py plan "$SDKS")"
           echo "sdks=$LIST" >> "$GITHUB_OUTPUT"
 
+  # A button without an answer from the server fails here, whatever was asked for.
+  calls:
+    if: inputs.sdks != 'all' # at night server-tests.yml asks it
+    uses: ./.github/workflows/calls-check.yml
+    with:
+      refs: ${{ inputs.refs }}
+      cert: ${{ inputs.cert }}
+    secrets: inherit
+
   test:
     needs: plan
     name: ${{ matrix.sdk }}

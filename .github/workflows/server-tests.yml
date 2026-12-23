@@ -72,6 +72,14 @@ jobs:
           LIST="$(python3 tools/sdk_tests/server.py plan "$REPOS")"
           echo "repos=$LIST" >> "$GITHUB_OUTPUT"
 
+  # A button without an answer from the server fails here, whatever was asked for.
+  calls:
+    uses: ./.github/workflows/calls-check.yml
+    with:
+      refs: ${{ inputs.refs }}
+      cert: ${{ inputs.cert }}
+    secrets: inherit
+
   test:
     needs: plan
     name: ${{ matrix.repo }}

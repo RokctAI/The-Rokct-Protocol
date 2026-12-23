@@ -1,0 +1,117 @@
+/*
+ * Copyright (c) 2026 ROKCT INTELLIGENCE (PTY) LTD
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Affero General Public License as published
+ * by the Free Software Foundation, version 3.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+ * GNU Affero General Public License for more details.
+ *
+ * You should have received a copy of the GNU Affero General Public License
+ * along with this program. If not, see <https://www.gnu.org/licenses/>.
+ */
+// The platform, played for the site's tests: made-up people and plans, answers shaped as the real server gives them
+// (taken from it on 2026-12-23). Nothing is sent anywhere. The tests steer it at the addresses under /__.
+import http from "node:http";
+
+const RATE = 18; // rand for a dollar
+const day = (n) => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
+const plan = (name, cost, more = {}) => ({ name, plan_name: name, item: name, cost, currency: "USD", billing_cycle: /Yearly/.test(name) ? "Yearly" : "Monthly",
+  billing_interval: "Monthly", trial_period_days: 7, is_free_plan: 0, is_ai: 1, plan_type: "Tenant", plan_category: "rokct", category: "rokct",
+  allow_self_subscription: 1, storage_quota_gb: 10, features: ["Unlimited Sticks"], ...more });
+const fresh = () => ({
+  plans: [plan("Basic (Monthly)", 10), plan("Basic (Yearly)", 50), plan("Pro (Monthly)", 25), plan("Pro (Yearly)", 180), plan("Team (Monthly)", 40), plan("Ultra (Monthly)", 100),
+    plan("Lending (Monthly)", 20, { plan_category: "lending", category: "lending" })],
+  people: new Map([
+    ["ann@made.example", { email: "ann@made.example", first: "Ann", pw: "right-password", site: "sunny" }],
+    ["boss@made.example", { email: "boss@made.example", first: "Boss", pw: "right-password", site: null, code: "123456" }],
+  ]),
+  coupons: { FREE30: { days: 30 }, CARD60: { days: 60, card: true }, PROONLY: { days: 14, plans: ["Pro (Monthly)"] }, OLD: { no: "That coupon has expired." }, USED: { no: "That coupon has been used up." } },
+  signups: new Map(), codes: new Map(), cards: new Map([["good-card", { state: "open" }], ["ended-card", { state: "open", ended: true }], ["saved-card", { state: "saved" }], ["closed-card", { state: "ended" }]]),
+  fails: new Map(), calls: [], down: false, slow: 0, n: 0,
+});
+let S = fresh();
+
+class No extends Error { constructor(status, said) { super(said); this.status = status; } }
+const rand = (p) => (p.cost * RATE).toFixed(2);
+const say = (message, status_code = 200, data) => ({ message, status_code, ...(data ? { data } : {}) });
+const checkout = (o) => ({ url: "https://sandbox.payfast.co.za/eng/process", fields: { merchant_id: "10000100", merchant_key: "made-up", ...o, subscription_type: "1", frequency: "3", cycles: "0", signature: "made-up" } });
+const slug = (s) => s.toLowerCase().replace(/[^a-z0-9]+/g, "").slice(0, 40);
+
+function signUp(p) {
+  const email = String(p.email).trim().toLowerCase();
+  if (p.password.length < 8) throw new No(417, "Password must be at least 8 characters long.");
+  if (!/^\S+@\S+\.\S+$/.test(email)) throw new No(417, "You must provide a valid email address.");
+  if (S.people.has(email)) throw new No(417, "A user with this email address already exists.");
+  if (!slug(p.company_name)) throw new No(417, `'${p.company_name}' does not give a usable site name. Please choose a different company name.`);
+  const pl = S.plans.find((x) => x.plan_name === p.plan);
+  if (!pl) throw new No(417, `Subscription Plan '${p.plan}' not found.`);
+  const code = (p.voucher_code ?? "").trim().toUpperCase(); const coupon = S.coupons[code];
+  if (code && !coupon) throw new No(417, "That coupon code is not valid. Please check it and try again.");
+  if (coupon?.no) throw new No(417, coupon.no);
+  if (coupon?.plans && !coupon.plans.includes(p.plan)) throw new No(417, `That coupon does not work for this plan. It works for: ${coupon.plans.join(", ")}.`);
+  const row = { id: `S${++S.n}`, email, first: p.first_name, pw: p.password, site: slug(p.company_name), state: "Awaiting Payment", days: coupon?.days ?? pl.trial_period_days };
+  if (coupon && !coupon.card) return make(row), { status: "success", site_name: `${row.site}.usesticks.com`, onboarding_token: row.token };
+  row.claim = `claim-${row.id}`; S.signups.set(row.id, row);
+  return { status: "payment_required", payment_claim: row.claim, message: "Please pay for your plan to continue.",
+    payment: checkout({ return_url: `${process.env.SITE}/register/paid`, cancel_url: `${process.env.SITE}/register`, name_first: p.first_name, name_last: p.last_name, email_address: email,
+      m_payment_id: row.id, amount: row.days ? "0.00" : rand(pl), item_name: `${p.company_name} - ${p.plan}`, billing_date: day(row.days), recurring_amount: rand(pl) }) };
+}
+function make(row) {
+  S.people.set(row.email, { email: row.email, first: row.first, pw: row.pw, site: row.site });
+  Object.assign(row, { state: "Provisioning", token: `token-${++S.n}` });
+  S.codes.set(row.token, { email: row.email, code: String(100000 + ((S.n * 7919) % 899999)), tries: 3, sent: Date.now() });
+}
+const tokens = (who) => ({ access_token: `K${who.first}:S${who.first}`, refresh_token: "R", user: { id: who.email, email: who.email, firstname: who.first, lastname: "Made", role: who.site ? "user" : "System Manager", home_page: null, ...(who.site ? {} : { platform_admin: true }) } });
+const session = (t) => { const c = S.codes.get(t); if (!c) throw new No(403, "Onboarding session not found."); return c; };
+
+const answers = {
+  "control:get_subscription_plans": (p) => S.plans.filter((x) => !p?.category || x.category === p.category),
+  "control:get_pricing_metadata": (p) => { const za = /^(ZA|South Africa)$/.test(p?.country_code ?? p?.country ?? ""); const gb = p?.country_code === "GB";
+    return za ? { currency: "ZAR", currency_symbol: "R", base_currency: "ZAR", exchange_rate: 1, country_name: "South Africa", country_code: "ZA" }
+      : gb ? { currency: "GBP", currency_symbol: "£", base_currency: "ZAR", exchange_rate: 0.8 / RATE, country_name: "United Kingdom", country_code: "GB" }
+        : { currency: "USD", currency_symbol: "$", base_currency: "ZAR", exchange_rate: 1 / RATE, country_name: "United States", country_code: "US" }; },
+  "control:provision_new_tenant": (p, h) => { if (h.authorization !== "token k:s") throw new No(403, "not permitted"); return signUp(p); },
+  "control:payfast_signup_status": (p) => { const r = [...S.signups.values()].find((x) => x.claim === p.claim); if (!r) return { state: "unknown" };
+    const out = { state: r.state, site_name: r.token ? `${r.site}.usesticks.com` : null, email: r.email, nothing_today: r.days > 0, ...(r.message ? { message: r.message } : {}) };
+    if (r.token && !r.handed) { r.handed = true; out.onboarding_token = r.token; } return out; },
+  "control:onboarding_state": (p) => ({ email_verified: !!session(p.session_token).done }),
+  "control:onboarding_verify_pin": (p) => { const c = session(p.session_token); if (c.done) return { verified: true }; if (c.old) throw new No(417, "That code has expired. Send a new one."); if (c.tries <= 0) throw new No(417, "Too many wrong codes. Send a new one.");
+    if (p.pin !== c.code) { c.tries--; throw new No(417, c.tries ? `That code isn't right. ${c.tries} ${c.tries === 1 ? "try" : "tries"} left.` : "Too many wrong codes. Send a new one."); } c.done = true; return { verified: true }; },
+  "control:onboarding_resend_pin": (p) => { const c = session(p.session_token); if (c.sent && Date.now() - c.sent < 6e4) throw new No(417, "Please wait 60 seconds before asking for a new code."); Object.assign(c, { code: String(100000 + ((++S.n * 7919) % 899999)), tries: 3, sent: Date.now(), old: false }); return { sent: true, resend_after: 60 }; },
+  "control:coupon_card_page": (p) => { const c = S.cards.get(p.t); if (!c) return { ok: false, reason: "unknown" }; if (c.state !== "open") return { ok: false, reason: c.state };
+    return { ok: true, business: "Sunny", plan: "Pro", price: rand(S.plans[2]), currency: "ZAR", cycle: "Monthly", free_until: c.ended ? day(-2) : day(3), first_charge_on: c.ended ? day(1) : day(4), ended: !!c.ended }; },
+  "control:coupon_card_checkout": (p) => { const info = answers["control:coupon_card_page"](p); return info.ok ? { ok: true, payment: checkout({ return_url: `${process.env.SITE}/card/done`, cancel_url: `${process.env.SITE}/card?t=${p.t}`, m_payment_id: `card-${p.t}`, amount: "0.00", item_name: "Sunny - Pro (Monthly)", billing_date: info.first_charge_on, recurring_amount: info.price }) } : info; },
+  "api.platform.sign_in_at": (p) => { const usr = String(p.usr).trim().toLowerCase(), who = S.people.get(usr); if ((S.fails.get(usr) ?? 0) >= 5) throw new No(429, "too many failed logins, try again later");
+    if (!who || who.pw !== p.pwd) { S.fails.set(usr, (S.fails.get(usr) ?? 0) + 1); throw new No(401, "invalid login"); } return { site: `https://${who.site ?? "platform"}.usesticks.com` }; },
+  "api.user.login": (p, h) => { const who = S.people.get(String(p.usr).trim().toLowerCase()); if (!who || who.pw !== p.pwd || h["x-test-host"] !== `${who.site ?? "platform"}.usesticks.com`) return say("Invalid credentials", 401);
+    return who.code ? say("Two-factor code required", 200, { two_factor_required: true, tmp_id: "made-up-challenge" }) : say("Logged In", 200, tokens(who)); },
+  "api.user.verify_login_otp": (p) => p.otp === "123456" ? say("Logged In", 200, tokens(S.people.get("boss@made.example"))) : say("Incorrect verification code", 401),
+  "api.user.logout": () => say("Logged Out"),
+  "tenant.api.get_subscription_details": () => ({ plan: "Pro (Monthly)", status: "Active", is_free_plan: 0, is_ai: 1, modules: ["rokct"] }),
+  "api.system.my_sdks": () => ({ sdks: ["agent", "crm", "wallet"] }),
+};
+const steer = {
+  "/__reset": () => { S = fresh(); return "ok"; }, "/__calls": () => S.calls, "/__set": (b) => Object.assign(S, b) && "ok",
+  "/__price": (b) => { S.plans.find((x) => x.plan_name === b.plan).cost = b.cost; return "ok"; },
+  "/__code": (b) => [...S.codes.values()].filter((c) => c.email === b.email).at(-1)?.code ?? null,
+  "/__later": (b) => { [...S.codes.values()].filter((c) => c.email === b.email).at(-1).sent = 0; return "ok"; }, // a minute after the code was sent
+  "/__expire": (b) => { [...S.codes.values()].filter((c) => c.email === b.email).at(-1).old = true; return "ok"; },
+  // What PayFast tells the server: paid, cancelled, or that the account could not be made yet.
+  "/__payfast": (b) => { if (b.id.startsWith("card-")) { S.cards.delete(b.id.slice(5)); return "ok"; } const r = S.signups.get(b.id); if (b.what === "paid") make(r); else if (b.what === "cancelled") r.state = "Cancelled"; else if (b.what === "late") r.state = "Paid"; else if (b.what === "failed") Object.assign(r, { state: "Setup Failed", message: "made up" }); return "ok"; },
+};
+http.createServer((req, res) => {
+  let raw = ""; req.on("data", (c) => (raw += c)); req.on("end", async () => {
+    const send = (status, body) => { res.writeHead(status, { "Content-Type": "application/json" }); res.end(JSON.stringify(body)); };
+    let b = {}; try { b = JSON.parse(raw || "{}"); } catch { /* not ours */ }
+    if (steer[req.url]) return send(200, steer[req.url](b));
+    if (S.down) return send(502, "away");
+    if (S.slow) await new Promise((r) => setTimeout(r, S.slow));
+    const call = { cmd: b.cmd ?? null, host: req.headers["x-test-host"] ?? null, payload: b.payload ?? null }; S.calls.push(call);
+    try { if (!answers[b.cmd]) throw new No(404, "not found"); const message = answers[b.cmd](b.payload ?? {}, req.headers); call.status = 200; send(200, { message }); }
+    catch (e) { call.status = e.status ?? 500; send(call.status, { error: e.message }); }
+  });
+}).listen(Number(process.env.HUB_PORT ?? 8899), "127.0.0.1");

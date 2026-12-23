@@ -10,6 +10,7 @@ python3 tools/sdk_tests/ask.py comms agent --ref core=my-branch --ref agent=my-b
 
 - Name every SDK the change touches, and the SDKs that use what it changes.
 - `--ref REPO=BRANCH` tests a branch. Repos you don't name are tested at main. Push the branch first.
+- `--ref REPO=refs/pull/NUMBER/merge` tests a pull request as it will be: today's main with it merged in.
 - `--test test/one_press_test.dart` runs one file, for one SDK. That file's name, the SDK names and the
   branch names are the only words of yours the public log shows.
 - The answer is one line per SDK: passed, failed, skipped. What failed and why is saved in
@@ -39,6 +40,37 @@ python3 tools/sdk_tests/ask.py --server pay core --ref pay=my-branch
 When: before a change to `pulsar/` or `nextjs/` is merged, for its repo and the repos that use what it changes (a change in
 core `pulsar/` is used by all of them).
 
+## Does the server know every call?
+
+Every run above also looks whether the server has each call that an app or website names (`calls` in the answer): a button
+without an answer does nothing, and its page stays empty. `verify_pr.sh` in RokctAI/shared-workflows asks the same before
+every merge. To ask only that:
+
+```bash
+python3 tools/sdk_tests/ask.py --calls --ref pay=my-branch
+```
+
+The tool is `.rokct/tools/missing_calls.py` in the agent repo. Beside it stands the list of old misses, each under its queue
+item. That list only gets shorter. When it fails: merge the server part first, or take the button out.
+
+## A website in a real browser
+
+```bash
+python3 tools/sdk_tests/ask.py --site sticks-web --ref agent=my-branch --pictures
+```
+
+Signs up, pays, signs in and out and follows every link, on a phone and on a computer, against a made-up platform. When: before
+a change to a page of usesticks.com, its sign-in or its sign-up is merged. More: `tools/site_tests/README.md`.
+
+## A phone app, opened
+
+```bash
+python3 tools/sdk_tests/ask.py --app paas_driver --ref zones=my-branch --pictures
+```
+
+Builds the app, opens it on an emulator, signs in with made-up data and walks its first pages. When: before an app is released,
+and after a change to how an app starts. More: `tools/app_tests/README.md`.
+
 ## Every night
 
 `nightly-tests.yml` runs all of it on main. Read what the last night said with `python3 tools/sdk_tests/ask.py --nightly`: one
@@ -52,7 +84,8 @@ raise GitHub's minutes or billing with him.
 
 This repo's logs are public. So:
 
-- `run.py` and `server.py` are the only things that print, and they print step names, commit ids and counts.
+- `run.py`, `server.py` and `../site_tests/sites.py` are the only things that print, and they print step names, commit ids and
+  counts. `sites.py` also prints what a page showed, but only when it was built from the website's public repo alone.
 - Failure details can quote code, and pictures show screens not released yet, so both are sealed (OpenSSL CMS, AES-256) for a key that `ask.py`
   makes for that one run and keeps on the computer that asked.
 - The code is fetched into the runner's temporary folder. Nothing is uploaded, cached or committed.

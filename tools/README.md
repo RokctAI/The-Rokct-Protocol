@@ -58,6 +58,10 @@ old-but-verified, never unverified.
   repo's runners, before a Dart change is merged; see its `README.md`. Tests:
   `python tests/test_sdk_tests.py`. Not fetched by consumers, so it has no
   `protocol.lock.json` entry.
+- `tools/site_tests/` — uses our websites in a real browser as a visitor does,
+  every night and before a website change is merged; see its `README.md`. Tests:
+  `python tests/test_site_tests.py`. Not fetched by consumers, so it has no
+  `protocol.lock.json` entry.
 - `tools/verify_protocol_lock.py` — CI check (`.github/workflows/verify_lock.yml`).
   Default (network) mode checks embedded constants against the lockfile and
   re-downloads every target from raw.githubusercontent.com at the pinned ref
