@@ -244,6 +244,11 @@ def add_widgets(phone):
             page = read_page()
             if f'resource-id="{phone.package}:id/' in page or CANNOT_DRAW.search(page):
                 break
+            # A slow test phone says so of its own home screen, on top of the widget.
+            wait = re.search(r'<node[^>]*text="Wait"[^>]*>', page)
+            if wait:
+                adb("shell", "input", "tap", *middle_of(wait.group(0)))
+                continue
             adb("shell", "input", "swipe", "900", "1000", "100", "1000", "200")  # it may be on the next page
         phone.picture(f"widget-{short}")
         if f'resource-id="{phone.package}:id/' in page:
