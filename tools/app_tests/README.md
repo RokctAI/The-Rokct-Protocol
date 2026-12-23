@@ -20,6 +20,7 @@ python3 tools/sdk_tests/ask.py --app all
 - An app takes about half an hour, most of it building.
 
 When: before an app is released, and after a change to how an app starts (`main.dart`, a boot hook, sign-in, the home page).
+Every app is also opened each night on main (`ask.py --nightly` says what came out).
 
 What is in it:
 
