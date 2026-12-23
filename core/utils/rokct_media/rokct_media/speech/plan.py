@@ -36,7 +36,7 @@ import hashlib
 
 from ..text import norm as textnorm
 from ..text import pronounce as pronunciations
-from ..text.norm import render_sentences, speak_text, split_sentences
+from ..text.norm import model_text, render_sentences, speak_text, split_sentences
 from .cut import text_through
 from .takes import SEED_ROUNDS, all_seeds, seed_rounds
 
@@ -69,7 +69,7 @@ def pronounced_fields(id_: str, text: str, pron: dict | None, names=()) -> dict:
     except pronunciations.PronunciationError as exc:
         raise pronunciations.PronunciationError(f"segment {id_}: {exc}") from None
     display = " ".join(p[0] for p in parts)
-    render = [speak_text(p[1]) for p in parts]
+    render = [model_text(p[1]) for p in parts]
     every_name = [*((pron or {}).get("names") or []), *names]
     wild = [p[2] + pronunciations.name_wild(p[0], every_name) for p in parts]
     out = {

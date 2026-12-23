@@ -15,11 +15,13 @@
 """Text normalisation and pronunciations. Model-free; lifted from factory
 voice_batch/tests (test_voice_batch.TextNorm, test_pronunciations)."""
 
+import hashlib
 import json
 import unittest
 
 from rokct_media.speech.plan import (
     PlanError,
+    pronounced_fields,
     sentence_item,
     whole_take_line,
     render_parts,
@@ -27,7 +29,9 @@ from rokct_media.speech.plan import (
 from rokct_media.text import pronounce as P
 from rokct_media.text.norm import (
     TAIL_PAD,
+    model_text,
     norm_words,
+    numbers_match,
     speak_text,
     split_sentences,
     tts_prompt,
@@ -98,9 +102,86 @@ class TextNorm(unittest.TestCase):
             norm_words(tts_prompt("Two x minus 3.")), norm_words("Two x minus 3.")
         )
 
+    def test_a_decimal_however_the_asr_writes_it(self):
+        said = "zero comma eight squared is zero comma six four"
+        for heard in (
+            "0, 8 squared is 0, 6, 4",
+            "0,8 squared is 0,64",
+            "0.8 squared is 0.64.",
+            "Nought comma 8 squared is 0 comma 6 4",
+        ):
+            self.assertEqual(word_errors(said, heard), 0, heard)
+        self.assertEqual(word_errors("The product 0,08.", "The product 0, 0, 8."), 0)
+
+    def test_another_number_is_an_error(self):
+        for said, heard in (
+            ("five comma zero six metres", "5, 6 meters"),
+            ("thirty-five", "45"),
+            ("zero comma six", "6, 0"),
+            ("one hundred and four percent", "1 to 4%"),
+            ("minus five", "5"),
+        ):
+            self.assertGreater(word_errors(said, heard), 0, heard)
+
+    def test_whole_numbers_and_lists(self):
+        for said, heard in (
+            ("one thousand two hundred and forty rand", "1 240 rand"),
+            ("one hundred and four percent", "104%"),
+            ("R5 000 is five thousand", "R5,000 is 5000"),
+            ("5, 15, 25, 35 and 45", "five, fifteen, 25, 35, and 45."),
+            ("twenty-five and six", "25 and 6"),
+            ("two thousand and eight", "2008"),
+        ):
+            self.assertEqual(word_errors(said, heard), 0, heard)
+
+    def test_units_and_spelled_letters(self):
+        for said, heard in (
+            ("PQ is sixteen centimetres", "PQ is 16 cm"),
+            ("add one comma six metres", "add 1,6m"),
+            ("parallelogram ABCD is", "parallelogram A, B, C, D is"),
+            ("two a plus m", "2a plus m"),
+            ("sine thirty-five", "sign 35"),
+        ):
+            self.assertEqual(word_errors(said, heard), 0, heard)
+        self.assertGreater(word_errors("side PQ", "side P"), 0)
+
+    def test_numbers_match(self):
+        self.assertTrue(
+            numbers_match("formulae with 0,45", "formality with zero comma 4, 5")
+        )
+        self.assertFalse(numbers_match("it is 0,45", "it is 0,55"))
+        self.assertFalse(numbers_match("it is 0,45", "it is"))
+
+    def test_model_text(self):
+        self.assertEqual(
+            model_text("8 percent is 0,08, never 8."),
+            "8 percent is zero comma zero eight, never 8.",
+        )
+        self.assertEqual(model_text("Pi is 3,142."), "Pi is three comma one four two.")
+        for same in ("It costs R12,50.", "5, 15, 25", "Use SOH CAH TOA.", "SARS and VAT"):
+            self.assertEqual(model_text(same), same)
+        self.assertEqual(
+            model_text("a cubed MINUS b cubed"), "a cubed minus b cubed"
+        )
+
     def test_real_errors_count(self):
         self.assertEqual(word_errors("Let us start.", "Let's start."), 2)
         self.assertEqual(word_errors("Done.", ""), 1)
+
+
+class ModelTextOnly(unittest.TestCase):
+    def test_the_hash_of_a_clip_that_is_done_stays(self):
+        """A piece that passed is never made again because the model's copy of
+        its text changed."""
+        f = pronounced_fields("x", "The product 0,08 times 3, MINUS one.", P.empty())
+        self.assertEqual(
+            f["render_sha256"],
+            hashlib.sha256(b"The product 0,08 times 3, MINUS one.").hexdigest(),
+        )
+        self.assertEqual(f["sentences"], ["The product 0,08 times 3, MINUS one."])
+        self.assertEqual(
+            f["render_text"], ["The product zero comma zero eight times 3, minus one."]
+        )
 
 
 class ShippedFile(unittest.TestCase):
