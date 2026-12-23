@@ -20,6 +20,7 @@
   python3 tools/sdk_tests/ask.py agent --test test/windows_hands_real_test.dart --windows
   python3 tools/sdk_tests/ask.py --server pay core --ref pay=my-branch     (server and website tests of whole repos)
   python3 tools/sdk_tests/ask.py --server pay --test wallet
+  python3 tools/sdk_tests/ask.py --calls --ref pay=my-branch       (only: does the server know every call the apps name?)
   python3 tools/sdk_tests/ask.py --read RUN_ID        (pick up a run again)
   python3 tools/sdk_tests/ask.py --nightly            (what last night's run of everything said)
 
@@ -42,7 +43,7 @@ import zlib
 
 REPO = "RokctAI/The-Rokct-Protocol"
 KEYS = os.path.expanduser("~/.sdk_tests")
-APPS, SERVER, NIGHTLY = "sdk-tests.yml", "server-tests.yml", "nightly-tests.yml"
+APPS, SERVER, NIGHTLY, CALLS = "sdk-tests.yml", "server-tests.yml", "nightly-tests.yml", "calls-check.yml"
 
 
 def gh(*args, body=None):
@@ -148,6 +149,7 @@ def main():
     ap.add_argument("--pictures", action="store_true", help="also bring back the PNGs that render tests draw")
     ap.add_argument("--windows", action="store_true", help="on a real Windows computer, not on Linux")
     ap.add_argument("--server", action="store_true", help="the server and website tests; name repos, not SDKs")
+    ap.add_argument("--calls", action="store_true", help="only look whether the server knows every call the apps and websites name")
     ap.add_argument("--nightly", action="store_true", help="read what last night's run of everything said")
     ap.add_argument("--read", metavar="RUN_ID", help="read a run started before")
     ap.add_argument("--wait", type=int, default=540, help="seconds to wait (default 540)")
@@ -157,13 +159,16 @@ def main():
         return read(a.read, a.wait)
     if a.nightly:
         return nightly()
-    if not a.sdks:
-        ap.error("name at least one SDK")
+    if bool(a.sdks) == a.calls:
+        ap.error("--calls takes no names" if a.calls else "name at least one SDK")
     refs = dict(r.split("=", 1) for r in a.ref)
     tag = os.urandom(6).hex()
-    workflow = SERVER if a.server else APPS
+    workflow = CALLS if a.calls else SERVER if a.server else APPS
     inputs = {"refs": json.dumps(refs), "cert": new_key(tag), "tag": tag}
-    if a.server:
+    if a.calls:
+        if a.server or a.pictures or a.windows or a.test:
+            ap.error("--calls takes only --ref")
+    elif a.server:
         if a.pictures or a.windows or len(a.test) > 1:
             ap.error("--server takes no --pictures or --windows, and one --test word at most")
         inputs.update(repos=" ".join(a.sdks), word="".join(a.test))

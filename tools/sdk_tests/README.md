@@ -39,6 +39,19 @@ python3 tools/sdk_tests/ask.py --server pay core --ref pay=my-branch
 When: before a change to `pulsar/` or `nextjs/` is merged, for its repo and the repos that use what it changes (a change in
 core `pulsar/` is used by all of them).
 
+## Does the server know every call?
+
+Every run above also looks whether the server has each call that an app or website names (`calls` in the answer): a button
+without an answer does nothing, and its page stays empty. `verify_pr.sh` in RokctAI/shared-workflows asks the same before
+every merge. To ask only that:
+
+```bash
+python3 tools/sdk_tests/ask.py --calls --ref pay=my-branch
+```
+
+The tool is `.rokct/tools/missing_calls.py` in the agent repo. Beside it stands the list of old misses, each under its queue
+item. That list only gets shorter. When it fails: merge the server part first, or take the button out.
+
 ## Every night
 
 `nightly-tests.yml` runs all of it on main. Read what the last night said with `python3 tools/sdk_tests/ask.py --nightly`: one
