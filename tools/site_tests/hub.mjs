@@ -19,6 +19,9 @@ import http from "node:http";
 
 const RATE = 18; // rand for a dollar
 const day = (n) => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
+// What customers paid for their plans, for the platform's home: the last eight months, the newest last. Made up.
+const monthsBack = (n) => { const d = new Date(); return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() - n, 1)).toISOString().slice(0, 7); };
+const PAID = { this_month: [{ currency: "ZAR", total: 3487, payments: 13 }], months: [199, 398, 597, 896, 1195, 1692, 2289, 3487].map((total, i) => ({ month: monthsBack(7 - i), total })) };
 const plan = (name, cost, more = {}) => ({ name, plan_name: name, item: name, cost, currency: "USD", billing_cycle: /Yearly/.test(name) ? "Yearly" : "Monthly",
   billing_interval: "Monthly", trial_period_days: 7, is_free_plan: 0, is_ai: 1, plan_type: "Tenant", plan_category: "rokct", category: "rokct",
   allow_self_subscription: 1, storage_quota_gb: 10, features: ["Unlimited Sticks"], ...more });
@@ -38,7 +41,7 @@ const fresh = () => ({
   signups: new Map(), codes: new Map(), cards: new Map([["good-card", { state: "open" }], ["ended-card", { state: "open", ended: true }], ["saved-card", { state: "saved" }], ["closed-card", { state: "ended" }]]),
   asks: { Boss: [ask("m-1", "Should I restart the server tonight?", [["a", "Restart at 22:00"], ["deny", "Not tonight"]])],
     Ann: [ask("m-2", "Should I send the quote for 120 rolls?", [["yes", "Send the email"], ["deny", "Don't send"]]), ask("m-3", "Which photo goes on Saturday's post?", [])] },
-  balance: null, engineDown: false,
+  balance: null, paid: PAID, engineDown: false,
   resets: new Map(), fails: new Map(), calls: [], down: false, slow: 0, n: 0,
 });
 let S = fresh();
@@ -109,7 +112,7 @@ const answers = {
   "api.platform.spaces": () => ({ spaces: [{ space: "sticks-platforms", name: "Sticks Platforms", current: true }] }),
   "api.sticks.engine_token": (p, h) => { const who = whose(h); if (!who.site && p.space !== "sticks-platforms") throw new No(417, "name the business"); return { token: `T${who.first}` }; },
   "api.erp.home_sales": (p, h) => { whose(h); return { currency: "ZAR", month: 54400, days: [{ date: `${day(0).slice(0, 7)}-01`, total: 54400 }], owed: 12650, late: 3 }; },
-  "control:platform_home": (p, h) => { staff(h); return { businesses: { total: 14, joined: 3, months: [{ month: day(-31).slice(0, 7), total: 11 }, { month: day(0).slice(0, 7), total: 14 }] }, anthropic: S.balance, credits_left_usd: null }; },
+  "control:platform_home": (p, h) => { staff(h); return { businesses: { total: 14, joined: 3, months: [{ month: day(-31).slice(0, 7), total: 11 }, { month: day(0).slice(0, 7), total: 14 }] }, plans: S.paid, anthropic: S.balance, credits_left_usd: null }; },
   "control:phone_stock": (p, h) => { staff(h); return { free: 15, waiting: 5, waiting_anywhere: 0, short: true, codes: [{ code: "010", place: "Johannesburg", free: 1, waiting: 3 }] }; },
   "control:supplier_balance_set": (p, h) => { staff(h); return (S.balance = { usd: Number(p.usd), typed_at: new Date().toISOString() }); },
   "control:error_board": (p, h) => { staff(h); return { errors_24h: 6, bugs: 2, tenants_affected: 2, tenants_total: 14, tenants_down: 0, rows: [] }; },

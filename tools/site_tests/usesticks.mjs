@@ -176,7 +176,7 @@ for (const size of [SIZE]) {
   await part(size, "a business's home", async (v) => {
     await v.open("/login"); await v.signIn("ann@made.example", "right-password"); await v.lands("/handson", "a business owner's home opens"); await v.sees("Should I send the quote for 120 rolls?", "home: the question that waits longest");
     await v.sees(/R\s?54[,\s]400/, "home: sales this month"); await v.sees(/R\s?12[,\s]650/, "home: what is owed"); await v.sees("1,268", "home: credits used"); await v.looks("home of a business");
-    check(!/suppliers|Anthropic|Servers running/.test(await v.page.content()), `${size}: home: a business sees nothing of the platform's`);
+    check(!/suppliers|Anthropic|Servers running|Your plans|Paid by customers/.test(await v.page.content()), `${size}: home: a business sees nothing of the platform's`);
     await v.page.getByRole("link", { name: "Answer" }).click(); await v.lands("/handson/answer", "home: Answer opens the question"); await v.looks("answer a Stick");
     await v.page.getByRole("button", { name: "Send the email" }).click(); await v.sees("Your answer is sent", "answered: says that it is sent"); await v.sees("Which photo goes on Saturday's post?", "answered: the next question comes");
     check((await asked("/internal/waiting/answer")).at(-1)?.payload.message === "m-2", `${size}: answered: the answer reached the Stick`);
@@ -187,6 +187,12 @@ for (const size of [SIZE]) {
   await part(size, "the platform's home", async (v) => {
     await v.open("/login"); await v.signIn("boss@made.example", "right-password"); await v.page.fill("#two_factor_code", "123456"); await v.page.getByRole("button", { name: /^sign in/i }).click(); await v.lands("/handson", "the platform's home opens");
     await v.sees("Should I restart the server tonight?", "platform home: the question"); await v.sees("Your suppliers", "platform home: the suppliers"); await v.sees(/1 of 1/, "platform home: servers running"); await v.looks("home of the platform");
+    await v.sees("Paid by customers this month", "platform home: what customers paid"); await v.sees("R3,487", "platform home: this month's total"); await v.sees("from 13 payments", "platform home: the number of payments"); check(/Your plans[\s\S]*Your suppliers/.test(await v.text()), `${size}: platform home: the plans stand above the suppliers`); check(await v.page.locator(".home-plans .home-stroke").count() === 1, `${size}: platform home: a line for the months before`);
+    const months = Array.from({ length: 8 }, (_, i) => ({ month: new Date(Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth() - 7 + i, 1)).toISOString().slice(0, 7), total: 0 }));
+    await hub("/__set", { paid: { this_month: [], months } }); await v.open("/handson"); await v.sees("no payments yet", "platform home: a month with nothing says so"); check(/R0\b/.test(await v.text()) && !(await v.page.locator(".home-plans .home-line").count()), `${size}: platform home: R0 and no line`); await v.looks("home of the platform nothing paid");
+    await hub("/__set", { paid: { this_month: [{ currency: "ZAR", total: -199, payments: 0 }], months: [...months.slice(0, 6), { ...months[6], total: 199 }, { ...months[7], total: -199 }] } }); await v.open("/handson"); await v.sees("-R199", "platform home: more given back than paid"); await v.looks("home of the platform more given back");
+    await hub("/__set", { paid: { this_month: [{ currency: "ZAR", total: 398, payments: 2 }, { currency: "USD", total: 10.99, payments: 1 }], months } }); await v.open("/handson"); await v.sees("and $10.99, from 3 payments", "platform home: other money stands beside the rand");
+    await hub("/__set", { paid: null }); await v.open("/handson"); await v.sees("Your suppliers", "platform home: goes on when that can't be read"); check(!/Your plans|R0\b/.test(await v.text()), `${size}: platform home: and shows no R0 for it`);
   });
   await part(size, "an ended sign-in", async (v) => {
     await v.open("/handson/control/fleet"); await v.lands("/login", "signed out: asks to sign in"); await v.signIn("boss@made.example", "right-password"); await v.sees(/code/i, "the platform's people are asked for a code"); await v.looks("two factor code");
