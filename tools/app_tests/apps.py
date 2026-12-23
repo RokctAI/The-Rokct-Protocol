@@ -39,8 +39,18 @@ sys.path[:0] = [HERE, os.path.join(HERE, os.pardir, "sdk_tests")]
 import run  # noqa: E402
 
 # The app repos that have a release, then the two that will get one. A new app: add its repo here.
-APPS = ("sticks", "paas_customer", "paas_driver", "paas_manager", "polaris", "radio", "supacharge", "minilauncher",
-        "pitchassist", "BetAssist")
+APPS = (
+    "sticks",
+    "paas_customer",
+    "paas_driver",
+    "paas_manager",
+    "polaris",
+    "radio",
+    "supacharge",
+    "minilauncher",
+    "pitchassist",
+    "BetAssist",
+)
 TOOLS = "shared-workflows"  # its tour script turns an app's guided tour into the steps of open_test.dart
 APK = {"steps": "app-debug.apk", "installed": "app-release.apk"}
 SITE = "https://made-up.invalid"
@@ -70,14 +80,20 @@ def write(text, *path):
 def fetch(work, app):
     refs = json.loads(os.environ.get("REFS") or "{}")
     run.REPOS = [app, TOOLS, *run.REPOS]
-    os.environ["REFS"] = json.dumps({r: ref for r, ref in refs.items() if r not in APPS or r == app})
+    os.environ["REFS"] = json.dumps(
+        {r: ref for r, ref in refs.items() if r not in APPS or r == app}
+    )
     os.environ.pop("PICTURES", None)  # the drawn pictures' faces are not needed here
     run.fetch(work)
     for config in glob.glob(os.path.join(work, "*", ".git", "config")):
         if "AUTHORIZATION" in read(config) or "x-access-token" in read(config):
             sys.exit("A clone kept the token")
     build = os.path.join(work, app, ".github", "workflows", "build.yml")
-    found = re.search(r"^\s*flutter-version:.*?'(\d+\.\d+\.\d+)'", read(build), re.M) if os.path.isfile(build) else None
+    found = (
+        re.search(r"^\s*flutter-version:.*?'(\d+\.\d+\.\d+)'", read(build), re.M)
+        if os.path.isfile(build)
+        else None
+    )
     print(f"flutter={found.group(1) if found else FLUTTER}")
 
 
@@ -88,10 +104,19 @@ def made_up_settings(folder):
     """A value for every setting the app reads, so that none is missing and none is real."""
     names = {"GOOGLE_MAPS_API_KEY"}
     for root in ("lib", os.path.join(".rokct", "cache")):
-        for path in glob.glob(os.path.join(folder, root, "**", "*.dart"), recursive=True):
-            names.update(re.findall(r"String\.fromEnvironment\(\s*'([A-Z0-9_]+)'", read(path)))
-    values = {"FACEBOOK_APP_ID": "123456789012345", "FACEBOOK_CLIENT_TOKEN": "made-up", "FB_LOGIN_PROTOCOL_SCHEME": "fb123456789012345",
-              "DEEP_LINK_URL": "made-up.invalid", "FIREBASE_API_KEY": GOOGLE_KEY}
+        for path in glob.glob(
+            os.path.join(folder, root, "**", "*.dart"), recursive=True
+        ):
+            names.update(
+                re.findall(r"String\.fromEnvironment\(\s*'([A-Z0-9_]+)'", read(path))
+            )
+    values = {
+        "FACEBOOK_APP_ID": "123456789012345",
+        "FACEBOOK_CLIENT_TOKEN": "made-up",
+        "FB_LOGIN_PROTOCOL_SCHEME": "fb123456789012345",
+        "DEEP_LINK_URL": "made-up.invalid",
+        "FIREBASE_API_KEY": GOOGLE_KEY,
+    }
     for name in names - set(values):
         if name.endswith(("_KEY", "_SECRET", "_TOKEN", "_PASSPHRASE", "_ID")):
             values[name] = "made-up"
@@ -102,11 +127,28 @@ def made_up_settings(folder):
 
 def made_up_google_file(package):
     """A google-services.json that Firebase accepts and that belongs to nobody."""
-    return json.dumps({
-        "project_info": {"project_number": "123456789012", "project_id": "made-up", "storage_bucket": "made-up.appspot.com"},
-        "client": [{"client_info": {"mobilesdk_app_id": "1:123456789012:android:" + "0" * 16, "android_client_info": {"package_name": package}},
-                    "oauth_client": [], "api_key": [{"current_key": GOOGLE_KEY}], "services": {}}],
-        "configuration_version": "1"}, indent=2)
+    return json.dumps(
+        {
+            "project_info": {
+                "project_number": "123456789012",
+                "project_id": "made-up",
+                "storage_bucket": "made-up.appspot.com",
+            },
+            "client": [
+                {
+                    "client_info": {
+                        "mobilesdk_app_id": "1:123456789012:android:" + "0" * 16,
+                        "android_client_info": {"package_name": package},
+                    },
+                    "oauth_client": [],
+                    "api_key": [{"current_key": GOOGLE_KEY}],
+                    "services": {},
+                }
+            ],
+            "configuration_version": "1",
+        },
+        indent=2,
+    )
 
 
 def namespace(folder):
@@ -115,7 +157,9 @@ def namespace(folder):
         if os.path.isfile(path):
             text = read(path)
             ours = re.search(r"^\s*namespace\s*[=(]?\s*['\"]([\w.]+)['\"]", text, re.M)
-            app_id = re.search(r"^\s*applicationId\s*[=(]?\s*['\"]([\w.]+)['\"]", text, re.M)
+            app_id = re.search(
+                r"^\s*applicationId\s*[=(]?\s*['\"]([\w.]+)['\"]", text, re.M
+            )
             if ours:
                 return ours.group(1), app_id.group(1) if app_id else ours.group(1)
     raise RuntimeError("no Android package")
@@ -136,8 +180,17 @@ def tour_of(folder, app, composer):
     path = os.path.join("tour", "app.tour.yaml")
     if not os.path.isfile(os.path.join(folder, path)):
         sdks = [s for s in composer["sdks"] if s.get("enabled")]
-        parts = [n for n in ("auth_sdk", *(s["name"] for s in sdks if s.get("home_sdk"))) if n in {s["name"] for s in sdks}]
-        write(f"app:\n  name: {app}\ntour:\n" + "".join(f"  - fragment: {p.removesuffix('_sdk')}\n" for p in parts), folder, path)
+        parts = [
+            n
+            for n in ("auth_sdk", *(s["name"] for s in sdks if s.get("home_sdk")))
+            if n in {s["name"] for s in sdks}
+        ]
+        write(
+            f"app:\n  name: {app}\ntour:\n"
+            + "".join(f"  - fragment: {p.removesuffix('_sdk')}\n" for p in parts),
+            folder,
+            path,
+        )
     return path
 
 
@@ -145,9 +198,19 @@ def put_together(work, app):
     """Composes the app from the SDK copies beside it. Returns its Dart package name, or None when that fails."""
     folder = os.path.join(work, app)
     kind = read(folder, ".rokct", "config", "app_type").strip()
-    composer = os.path.join(PROTOCOL, "core", "utils", "flutter", "composer", f"{kind}.json")
+    composer = os.path.join(
+        PROTOCOL, "core", "utils", "flutter", "composer", f"{kind}.json"
+    )
     shutil.copyfile(composer, os.path.join(folder, "composer.json"))
-    if run.quiet([sys.executable, os.path.join(PROTOCOL, "core", "skills", ".rok", "flutter", "scripts", "compose.py")], folder):
+    if run.quiet(
+        [
+            sys.executable,
+            os.path.join(
+                PROTOCOL, "core", "skills", ".rok", "flutter", "scripts", "compose.py"
+            ),
+        ],
+        folder,
+    ):
         run.say(f"RESULT {app}: not opened, its parts don't fit together")
         return None
     package, app_id = namespace(folder)
@@ -164,20 +227,61 @@ def make_steps(work, app, name):
     folder = os.path.join(work, app)
     composer = json.loads(read(folder, "composer.json"))
     script = os.path.join(work, TOOLS, "scripts", "tour", "merge_fragments.py")
-    if run.quiet([sys.executable, script, "--app-manifest", tour_of(folder, app, composer), "--composer", "composer.json",
-                  "--cache-dir", os.path.join(".rokct", "cache"), "--out-json", os.path.join(work, "steps.json"),
-                  "--out-dart", os.path.join("integration_test", "tour_steps.g.dart")], folder):
+    if run.quiet(
+        [
+            sys.executable,
+            script,
+            "--app-manifest",
+            tour_of(folder, app, composer),
+            "--composer",
+            "composer.json",
+            "--cache-dir",
+            os.path.join(".rokct", "cache"),
+            "--out-json",
+            os.path.join(work, "steps.json"),
+            "--out-dart",
+            os.path.join("integration_test", "tour_steps.g.dart"),
+        ],
+        folder,
+    ):
         return False
-    write(read(HERE, "open_test.dart").replace("APP_PACKAGE", name), folder, "integration_test", "open_test.dart")
+    write(
+        read(HERE, "open_test.dart").replace("APP_PACKAGE", name),
+        folder,
+        "integration_test",
+        "open_test.dart",
+    )
     return True
 
 
 def sign_ourselves(folder):
     """A key made here and now, so that the release build can be installed. It is thrown away with the computer."""
-    if run.quiet(["keytool", "-genkeypair", "-keystore", "made-up.jks", "-storepass", "made-up", "-keypass", "made-up", "-alias", "upload",
-                  "-keyalg", "RSA", "-dname", "CN=made-up"], os.path.join(folder, "android", "app")):
+    if run.quiet(
+        [
+            "keytool",
+            "-genkeypair",
+            "-keystore",
+            "made-up.jks",
+            "-storepass",
+            "made-up",
+            "-keypass",
+            "made-up",
+            "-alias",
+            "upload",
+            "-keyalg",
+            "RSA",
+            "-dname",
+            "CN=made-up",
+        ],
+        os.path.join(folder, "android", "app"),
+    ):
         return False
-    write("storePassword=made-up\nkeyPassword=made-up\nkeyAlias=upload\nstoreFile=made-up.jks\n", folder, "android", "key.properties")
+    write(
+        "storePassword=made-up\nkeyPassword=made-up\nkeyAlias=upload\nstoreFile=made-up.jks\n",
+        folder,
+        "android",
+        "key.properties",
+    )
     return True
 
 
@@ -187,7 +291,14 @@ def build_apk(args, folder):
         start = len(run.LOG)
         code = run.quiet(args, folder)
         said = "".join(run.LOG[start:])
-        if not code or not wait or not re.search(r"status code (429|5\d\d)|Could not GET|Read timed out|Connection reset", said):
+        if (
+            not code
+            or not wait
+            or not re.search(
+                r"status code (429|5\d\d)|Could not GET|Read timed out|Connection reset",
+                said,
+            )
+        ):
             return code
         run.say(f"a download failed, trying again in {wait} seconds")
         time.sleep(wait)
@@ -203,10 +314,22 @@ def build(work, app, how):
         return 1
     for kind in how.split():
         run.say(f"{app}: building it ({kind})")
-        args = ["flutter", "build", "apk", "--dart-define-from-file=.env/production.env", "--target-platform", "android-x64"]
+        args = [
+            "flutter",
+            "build",
+            "apk",
+            "--dart-define-from-file=.env/production.env",
+            "--target-platform",
+            "android-x64",
+        ]
         if kind == "steps":
             ready = make_steps(work, app, name)
-            args += ["--debug", "-t", "integration_test/open_test.dart", "--dart-define=TOUR_MODE=true"]
+            args += [
+                "--debug",
+                "-t",
+                "integration_test/open_test.dart",
+                "--dart-define=TOUR_MODE=true",
+            ]
         else:
             ready = sign_ourselves(folder)
             args += ["--release"]
@@ -214,7 +337,10 @@ def build(work, app, how):
             run.say(f"RESULT {app}: not opened, it does not build ({kind})")
             run.seal("".join(run.LOG))
             return 1
-        shutil.move(os.path.join(folder, "build", "app", "outputs", "flutter-apk", APK[kind]), os.path.join(work, f"{kind}.apk"))
+        shutil.move(
+            os.path.join(folder, "build", "app", "outputs", "flutter-apk", APK[kind]),
+            os.path.join(work, f"{kind}.apk"),
+        )
     # Gradle stays around with gigabytes that the emulator needs.
     subprocess.run(["pkill", "-f", "GradleDaemon|KotlinCompileDaemon"], check=False)
     return 0
@@ -232,8 +358,16 @@ def judge(lines, waits):
     """New faults, faults that wait on the queue, and lines of known.json that are out of date."""
     wrong = [line[6:] for line in lines if line.startswith("WRONG ")]
     new = [w for w in wrong if not any(w.startswith(k) for k in waits)]
-    return new, [w for w in wrong if w not in new], [k for k, why in waits.items()
-                                                            if not why.startswith("now and then") and not any(w.startswith(k) for w in wrong)]
+    return (
+        new,
+        [w for w in wrong if w not in new],
+        [
+            k
+            for k, why in waits.items()
+            if not why.startswith("now and then")
+            and not any(w.startswith(k) for w in wrong)
+        ],
+    )
 
 
 def open_all(work, app):
@@ -241,39 +375,70 @@ def open_all(work, app):
     kinds = [k for k in APK if os.path.isfile(os.path.join(work, f"{k}.apk"))]
     for kind in kinds:
         folder = os.path.join(out, kind)
-        done = subprocess.run([sys.executable, os.path.join(HERE, "open_app.py"), os.path.join(work, f"{kind}.apk"), "--out", folder,
-                               *(["--steps"] if kind == "steps" else [])], capture_output=True, text=True)
+        done = subprocess.run(
+            [
+                sys.executable,
+                os.path.join(HERE, "open_app.py"),
+                os.path.join(work, f"{kind}.apk"),
+                "--out",
+                folder,
+                *(["--steps"] if kind == "steps" else []),
+            ],
+            capture_output=True,
+            text=True,
+        )
         broke |= done.returncode not in (0, 1)
         for line in done.stdout.splitlines():
-            line = line.replace("WRONG ", f"WRONG {kind}, ", 1) if line.startswith("WRONG ") else f"{kind}: {line}"
+            line = (
+                line.replace("WRONG ", f"WRONG {kind}, ", 1)
+                if line.startswith("WRONG ")
+                else f"{kind}: {line}"
+            )
             lines.append(line)
             run.say(f"{app} {line}")
         said.append(done.stderr)
     # A release waits for a known fault too: people would meet it.
-    new, waiting, gone = judge(lines, {} if os.environ.get("STRICT") == "release" else known(app))
+    new, waiting, gone = judge(
+        lines, {} if os.environ.get("STRICT") == "release" else known(app)
+    )
     if new or not broke:
-        write("", work, "answered")  # the workflow gives an app without an answer a second emulator
+        write(
+            "", work, "answered"
+        )  # the workflow gives an app without an answer a second emulator
     # The pictures and logs are private like the code they come from.
     if os.environ.get("PICTURES") == "1":
         seal_pictures(app, out)
     if new or broke:
         for path in sorted(glob.glob(os.path.join(out, "*", "*.log"))):
-            said.append(f"\n=== {os.path.basename(path)}\n" + "\n".join(what_matters(read(path))))
+            said.append(
+                f"\n=== {os.path.basename(path)}\n"
+                + "\n".join(what_matters(read(path)))
+            )
         run.seal("\n".join(lines + said))
     for line in gone:
         run.say(f"{app}: mended, take it out of known.json: {line}")
     if broke and not new:
         run.say(f"{app}: the emulator broke, this says nothing about the app")
         return 3
-    run.say(f"RESULT {app}: {'does not open as it should' if new else 'opens'}, {len(new)} wrong, {len(waiting)} waiting on the queue")
+    run.say(
+        f"RESULT {app}: {'does not open as it should' if new else 'opens'}, {len(new)} wrong, {len(waiting)} waiting on the queue"
+    )
     return 1 if new or (gone and os.environ.get("STRICT") == "1") else 0
 
 
 def what_matters(log):
     """The app's own lines and every crash: the rest of a phone's log is Android talking to itself."""
     lines = log.splitlines()
-    crash = lines.index("--- crash log ---") if "--- crash log ---" in lines else len(lines)
-    mine = [line for line in lines[:crash] if re.search(r"\b(flutter|APPTEST|AndroidRuntime|DEBUG)\s*(\(\s*\d+\))?:| [EF] ", line)]
+    crash = (
+        lines.index("--- crash log ---") if "--- crash log ---" in lines else len(lines)
+    )
+    mine = [
+        line
+        for line in lines[:crash]
+        if re.search(
+            r"\b(flutter|APPTEST|AndroidRuntime|DEBUG)\s*(\(\s*\d+\))?:| [EF] ", line
+        )
+    ]
     return mine[-1500:] + lines[crash:]
 
 
@@ -281,7 +446,13 @@ def seal_pictures(app, out):
     folder = os.path.join(out, "build", "render")
     os.makedirs(folder, exist_ok=True)
     for path in glob.glob(os.path.join(out, "*", "*.png")):
-        shutil.copyfile(path, os.path.join(folder, f"{os.path.basename(os.path.dirname(path))}-{os.path.basename(path)}"))
+        shutil.copyfile(
+            path,
+            os.path.join(
+                folder,
+                f"{os.path.basename(os.path.dirname(path))}-{os.path.basename(path)}",
+            ),
+        )
     run.seal_pictures(app, out)
 
 
