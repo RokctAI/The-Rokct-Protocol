@@ -20,7 +20,7 @@ import fs from "node:fs";
 import { createRequire } from "node:module";
 
 const { chromium } = createRequire(process.env.TOOLS + "/package.json")("playwright");
-const { SITE, HUB, SIZE } = process.env, OUT = `${process.env.OUT}/build/render`;
+const { SITE, HUB, SIZE, SHOW } = process.env, OUT = `${process.env.OUT}/build/render`;
 const KNOWN = JSON.parse(fs.readFileSync(new URL("./known.json", import.meta.url), "utf8")).usesticks ?? {};
 const SIZES = { phone: { width: 390, height: 844 }, computer: { width: 1440, height: 900 } };
 const PW = "Chosen-pass1";
@@ -220,6 +220,19 @@ for (const size of [SIZE]) {
     const b = v.page.getByRole("button", { name: "Save my card" }); await hub("/__set", { slow: 500 }); await b.dblclick(); const f = await v.toPayfast("card: goes to PayFast"); check(f?.amount === "0.00" && f?.recurring_amount === "450.00", `${size}: card: what PayFast gets is what the page said`, JSON.stringify(f)); check((await asked("control:coupon_card_checkout")).length === 1, `${size}: card: pressed twice, asked once`); await hub("/__set", { slow: 0 });
     await v.open("/card/done"); await v.sees("Thanks, that's done", "card: thanks"); await v.looks("card done");
     for (const [t, words] of [["ended-card", "Bring your Sticks back"], ["saved-card", "Your card is already saved"], ["closed-card", "This account is closed"], ["nobody", "This link no longer works"], ["", "This link no longer works"]]) { await v.open(`/card?t=${t}`); await v.sees(words, `card ${t || "with no link"}: ${words}`); }
+  });
+  // Somebody whose plan is no longer paid. What they used meanwhile is out of the first number, and the page doesn't say so (Ray 2026-12-23).
+  await part(size, "paying again", async (v) => {
+    await v.open("/card?t=again-card"); await v.sees("Bring your Sticks back", "paying again: the page opens");
+    await v.sees("Pro, R 450 for a full month. You start with 80 credits today, and 100 every month after.", "paying again: what they get for the price"); await v.looks("paying again");
+    check(!/minus|debt|\bowe|(come|taken) off/i.test(await v.text()), `${size}: paying again: nothing sounds like a debt`, await v.text());
+    await v.page.getByRole("button", { name: /^Pay R/ }).click(); const f = await v.toPayfast("paying again: goes to PayFast"); check(f?.amount === "450.00" && f?.recurring_amount === "450.00", `${size}: paying again: PayFast gets the price on the page`, JSON.stringify(f));
+    await v.open("/card?t=again-year"); await v.sees("Pro, R 450 for a full year. You start with 100 credits today, and 100 every month after.", "paying again: a plan by the year, nothing used");
+    await v.open("/card?t=again-uncounted"); await v.sees("Pay R 450", "paying again: opens while credits aren't counted"); check(!/credits/.test(await v.text()), `${size}: paying again: says nothing of credits while they aren't counted`, await v.text());
+  });
+  if (SHOW && size === "phone") await part(size, "pictures for the owner", async (v) => {
+    for (const name of fs.readdirSync(SHOW).filter((n) => n.endsWith(".html"))) { await v.page.setContent(fs.readFileSync(`${SHOW}/${name}`, "utf8")); await v.looks(`shown ${name.slice(0, -5)}`); }
+    if (fs.existsSync(`${SHOW}/card.json`)) { await v.open("/card?t=shown"); await v.looks("shown card"); }
   });
   await part(size, "a forgotten password", async (v) => {
     const box = (name) => v.page.locator(`input[name=${name}]`).locator("visible=true"), press = (name) => v.page.getByRole("button", { name }).click();
