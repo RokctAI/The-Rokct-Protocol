@@ -238,6 +238,21 @@ for (const size of [SIZE]) {
       if (path === "/" || path === "/login") await v.looks(path === "/" ? "get the app front page" : "get the app sign in");
     }
   });
+  // Ray 2026-12-23: "Can email be protected?" Programs that collect addresses for spam read the pages and the scripts we send.
+  // So the address is in neither, and isn't written out here either: only the visitor's browser puts it together.
+  await part(size, "the help address", async (v) => {
+    const mail = ["help", "usesticks.com"].join("@"), whole = /help(@|%40|&#0*64;|&#x0*40;|&commat;|\\u0040|\\x40)usesticks/i, sent = new Set(), bad = [];
+    v.page.on("response", (r) => r.url().startsWith(SITE) && /script/.test(r.headers()["content-type"] ?? "") && sent.add(r.url()));
+    const shown = async (where, link) => { const l = v.page.locator(link); await l.waitFor().catch(() => {}); check(await l.count() === 1 && await l.innerText() === mail && await l.getAttribute("href") === `mailto:${mail}` && await l.isVisible(), `${size}: ${where}: the help address, and a tap opens a mail`, await v.text()); };
+    await v.open("/"); await shown("the foot of the front page", ".foot a[href^=mailto]"); await v.page.locator(".foot").scrollIntoViewIfNeeded(); await v.page.waitForTimeout(400); await v.page.locator(".foot").screenshot({ path: `${OUT}/help-address-front-page-${size}.png` });
+    await v.open("/register"); await v.fill({ email: "ann@made.example" }); await v.create(); await shown("a refused sign-up", ".sx-refused a[href^=mailto]"); await v.looks("help address refused");
+    await v.open("/register/paid"); await shown("the page after PayFast", ".sx-help a[href^=mailto]"); await v.looks("help address after payfast");
+    for (const path of ["/", "/register", "/register/paid", "/login", "/funding"]) { const html = await (await v.ctx.request.get(SITE + path)).text(); if (whole.test(html)) bad.push(path); for (const m of html.matchAll(/\/_next\/static\/[^"'\\ ]+\.js/g)) sent.add(SITE + m[0]); }
+    for (const url of sent) if (whole.test(await (await v.ctx.request.get(url)).text())) bad.push(url);
+    check(!bad.length && sent.size > 5, `${size}: the help address isn't in one piece in the pages or the ${sent.size > 5 ? "" : "few "}scripts we send`, bad.join(" ") || String(sent.size));
+    const plain = await browser.newContext({ viewport: SIZES[size], javaScriptEnabled: false }), page = await plain.newPage(); await page.goto(SITE + "/"); const foot = await page.locator(".foot").innerText(); await page.locator(".foot").screenshot({ path: `${OUT}/help-address-without-scripts-${size}.png` }); await plain.close();
+    check(foot.includes("help at usesticks.com"), `${size}: without scripts the foot says "help at usesticks.com"`, foot);
+  });
   await part(size, "from another country", async (v) => { await v.open("/"); await v.sees(/Pro\s+£\s?20/, "a visitor in Britain sees pounds"); await v.open("/register"); await v.fill({ kind: "Personal", plan: "Pro" }); const t = await v.text(); check(/rand|\bZAR\b|R 450/.test(t), `${size}: from another country: says that it is charged in rand`, t); }, "GB");
 }
 if (SIZE === "computer") await part(SIZE, "every link", async (v) => {
