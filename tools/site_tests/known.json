@@ -1,19 +1,7 @@
 {
   "_": "Checks that fail on the live site's code today, by the start of their name, and where the mending waits. Take a line out when it passes.",
   "usesticks": {
-    "the front page shows Ultra at": "agent queue item 569",
-    "the sign-up shows the same prices": "agent queue item 569",
-    "prices: no error in the page": "agent queue item 569",
-    "free coupon: straight to the code": "agent queue item 569",
-    "a coupon without a card: ran to its end": "agent queue item 569",
-    "after the code: says the account is ready": "agent queue item 569",
-    "after an ended sign-in: back to the page they wanted": "agent queue item 569",
-    "too many tries: says to wait": "agent queue item 569",
-    "platform away: a right password isn't called wrong": "agent queue item 569",
-    "a price that changed is on the sign-up page": "agent queue item 569",
-    "signing out tells the server": "agent queue item 569",
     "from another country: says that it is charged in rand": "agent queue item 687, needs Ray",
-    "forgotten password: can be set again": "Users #219 and agent #1987, agent queue item 446",
-    "after the code: a way to the sign-in": "agent queue item 569"
+    "forgotten password: can be set again": "Users #219 and agent #1987, agent queue item 446"
   }
 }

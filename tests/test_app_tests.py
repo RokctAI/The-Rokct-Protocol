@@ -103,11 +103,15 @@ class AppTests(unittest.TestCase):
 
     def test_an_empty_page(self):
         self.assertIn("empty", open_app.as_installed(FakePhone(raw=screen()))[0])
-        self.assertIn("no words", open_app.as_installed(FakePhone(words=()))[0])
+        for words in ((), ("from", "ROKCT")):
+            self.assertIn("opening picture", open_app.as_installed(FakePhone(words=words))[0])
 
     def test_an_app_that_hangs(self):
         self.logs["windows"] = "Window{1 u0 Application Not Responding: com.app.demo}"
         self.assertIn("hangs", open_app.as_installed(FakePhone())[0])
+        # The phone's own home screen hangs on a slow emulator: its message goes, and the app is not blamed.
+        self.logs["windows"] = "Window{1 u0 Application Not Responding: com.google.android.apps.nexuslauncher}"
+        self.assertEqual(open_app.as_installed(FakePhone()), [])
 
     def test_steps(self):
         say = "12-23 06:00:00.000  1  1 I APPTEST : "
@@ -131,7 +135,8 @@ class AppTests(unittest.TestCase):
 
     def test_known_faults_wait_and_mended_ones_are_named(self):
         lines = ["steps: 9 pages walked", "WRONG steps, home: it is empty", "WRONG installed, start: it hangs"]
-        self.assertEqual(apps.judge(lines, {"steps, home:": "queue item 1", "steps, chat:": "queue item 2"}),
+        self.assertEqual(apps.judge(lines, {"steps, home:": "queue item 1", "steps, chat:": "queue item 2",
+                                             "steps, list:": "now and then, queue item 3"}),
                          (["installed, start: it hangs"], ["steps, home: it is empty"], ["steps, chat:"]))
 
     def test_no_setting_is_real_and_none_is_missing(self):

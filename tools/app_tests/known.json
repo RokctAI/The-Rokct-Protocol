@@ -1,1 +1,8 @@
-{}
+{
+  "pitchassist": {
+    "steps, first-page:": "agent queue item 742"
+  },
+  "BetAssist": {
+    "steps, demo_sign_in:": "agent queue item 744"
+  }
+}

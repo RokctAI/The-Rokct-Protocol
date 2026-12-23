@@ -1,7 +1,8 @@
 # Copyright 2026 ROKCT INTELLIGENCE (PTY) LTD
 
 # Every night: the app, server and website tests of every SDK, on main, and
-# our websites used in a real browser (tools/site_tests).
+# our websites used in a real browser (tools/site_tests), and every phone app
+# opened on an emulator (tools/app_tests).
 # Ray 2026-12-22: "every area needs tests". A test nobody runs guards nothing.
 # Read the answer with `python3 tools/sdk_tests/ask.py --nightly`. The log is
 # public, so it holds counts only; run the part that failed again with ask.py
@@ -35,5 +36,11 @@ jobs:
     uses: ./.github/workflows/site-tests.yml
     with:
       sites: all
+      strict: '1'
+    secrets: inherit
+  phones:
+    uses: ./.github/workflows/app-tests.yml
+    with:
+      apps: all
       strict: '1'
     secrets: inherit
