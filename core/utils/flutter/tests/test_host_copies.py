@@ -98,7 +98,8 @@ class HostCopiesTest(unittest.TestCase):
                     "name": "base_sdk",
                     "version": "1.0.0",
                     "installs": [
-                        {"from": f"templates/{rel}", "to": rel} for rel in self.templates
+                        {"from": f"templates/{rel}", "to": rel}
+                        for rel in self.templates
                     ],
                 }
             ),
@@ -107,7 +108,8 @@ class HostCopiesTest(unittest.TestCase):
         with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
             base.install_sdk_files_and_routes("base_sdk")
         with open(
-            os.path.join(self.root, ".rokct", "cache", "install_state.json"), encoding="utf-8"
+            os.path.join(self.root, ".rokct", "cache", "install_state.json"),
+            encoding="utf-8",
         ) as f:
             return json.load(f)["packages"]["base_sdk"].get("host_copies", {})
 

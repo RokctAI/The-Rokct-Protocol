@@ -43,12 +43,22 @@ import zlib
 
 REPO = "RokctAI/The-Rokct-Protocol"
 KEYS = os.path.expanduser("~/.sdk_tests")
-APPS, SERVER, NIGHTLY, CALLS = "sdk-tests.yml", "server-tests.yml", "nightly-tests.yml", "calls-check.yml"
+APPS, SERVER, NIGHTLY, CALLS = (
+    "sdk-tests.yml",
+    "server-tests.yml",
+    "nightly-tests.yml",
+    "calls-check.yml",
+)
 
 
 def gh(*args, body=None):
     cmd = ["gh", "api", *args] + (["--input", "-"] if body is not None else [])
-    done = subprocess.run(cmd, input=json.dumps(body) if body is not None else None, capture_output=True, text=True)
+    done = subprocess.run(
+        cmd,
+        input=json.dumps(body) if body is not None else None,
+        capture_output=True,
+        text=True,
+    )
     if done.returncode:
         raise RuntimeError(done.stderr.strip()[:500])
     return done.stdout
@@ -57,8 +67,26 @@ def gh(*args, body=None):
 def new_key(tag):
     os.makedirs(KEYS, mode=0o700, exist_ok=True)
     key, cert = (os.path.join(KEYS, f"{tag}.{end}") for end in ("key", "pem"))
-    subprocess.run(["openssl", "req", "-x509", "-newkey", "rsa:3072", "-nodes", "-days", "7", "-subj", "/CN=app-tests",
-                    "-keyout", key, "-out", cert], check=True, capture_output=True)
+    subprocess.run(
+        [
+            "openssl",
+            "req",
+            "-x509",
+            "-newkey",
+            "rsa:3072",
+            "-nodes",
+            "-days",
+            "7",
+            "-subj",
+            "/CN=app-tests",
+            "-keyout",
+            key,
+            "-out",
+            cert,
+        ],
+        check=True,
+        capture_output=True,
+    )
     os.chmod(key, 0o600)
     with open(cert, "rb") as f:
         return base64.b64encode(f.read()).decode()
@@ -69,16 +97,32 @@ def unseal(log, tag, word):
     body = "".join(re.findall(rf"\b{word} ([A-Za-z0-9+/=]+)", log))
     if not body:
         return b""
-    done = subprocess.run(["openssl", "cms", "-decrypt", "-binary", "-inform", "DER",
-                           "-inkey", os.path.join(KEYS, f"{tag}.key"), os.path.join(KEYS, f"{tag}.pem")],
-                          input=base64.b64decode(body), capture_output=True)
+    done = subprocess.run(
+        [
+            "openssl",
+            "cms",
+            "-decrypt",
+            "-binary",
+            "-inform",
+            "DER",
+            "-inkey",
+            os.path.join(KEYS, f"{tag}.key"),
+            os.path.join(KEYS, f"{tag}.pem"),
+        ],
+        input=base64.b64decode(body),
+        capture_output=True,
+    )
     return None if done.returncode else zlib.decompress(done.stdout)
 
 
 def open_sealed(log, tag):
     """The details in a job's log, or an empty text when it has none."""
     raw = unseal(log, tag, "SEALED")
-    return "(the details were sealed for another computer)" if raw is None else raw.decode("utf-8", "replace")
+    return (
+        "(the details were sealed for another computer)"
+        if raw is None
+        else raw.decode("utf-8", "replace")
+    )
 
 
 def save_pictures(log, tag, folder):
@@ -106,7 +150,9 @@ def read(run_id, wait, short=False):
         time.sleep(20)
     tag = re.search(r"[0-9a-f]{12}", run["display_title"])
     tag = tag.group(0) if tag else ""
-    for job in json.loads(gh(f"repos/{REPO}/actions/runs/{run_id}/jobs?per_page=100"))["jobs"]:
+    for job in json.loads(gh(f"repos/{REPO}/actions/runs/{run_id}/jobs?per_page=100"))[
+        "jobs"
+    ]:
         sdk = job["name"].split(" / ")[-1]
         if sdk == "plan":
             if job["conclusion"] != "success":
@@ -133,27 +179,74 @@ def read(run_id, wait, short=False):
 
 def nightly():
     """The newest finished run of everything on main: one line for each part that failed."""
-    runs = json.loads(gh(f"repos/{REPO}/actions/workflows/{NIGHTLY}/runs?status=completed&per_page=1"))["workflow_runs"]
+    runs = json.loads(
+        gh(f"repos/{REPO}/actions/workflows/{NIGHTLY}/runs?status=completed&per_page=1")
+    )["workflow_runs"]
     if not runs:
         print("No night has run yet.")
         return 2
-    print(f"{runs[0]['created_at']}: {'everything passed' if runs[0]['conclusion'] == 'success' else 'these failed'}")
+    print(
+        f"{runs[0]['created_at']}: {'everything passed' if runs[0]['conclusion'] == 'success' else 'these failed'}"
+    )
     return read(runs[0]["id"], 0, short=True)
 
 
 def main():
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("sdks", nargs="*", help='SDK names (repo names with --server), or "all"')
-    ap.add_argument("--ref", action="append", default=[], metavar="REPO=REF", help="test this branch, not main")
-    ap.add_argument("--test", action="append", default=[], metavar="FILE", help="only this test file (with --server: only the test files whose path holds this word)")
-    ap.add_argument("--pictures", action="store_true", help="also bring back the PNGs that render tests draw")
-    ap.add_argument("--windows", action="store_true", help="on a real Windows computer, not on Linux")
-    ap.add_argument("--server", action="store_true", help="the server and website tests; name repos, not SDKs")
-    ap.add_argument("--calls", action="store_true", help="only look whether the server knows every call the apps and websites name")
-    ap.add_argument("--nightly", action="store_true", help="read what last night's run of everything said")
+    ap = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
+    ap.add_argument(
+        "sdks", nargs="*", help='SDK names (repo names with --server), or "all"'
+    )
+    ap.add_argument(
+        "--ref",
+        action="append",
+        default=[],
+        metavar="REPO=REF",
+        help="test this branch, not main",
+    )
+    ap.add_argument(
+        "--test",
+        action="append",
+        default=[],
+        metavar="FILE",
+        help="only this test file (with --server: only the test files whose path holds this word)",
+    )
+    ap.add_argument(
+        "--pictures",
+        action="store_true",
+        help="also bring back the PNGs that render tests draw",
+    )
+    ap.add_argument(
+        "--windows",
+        action="store_true",
+        help="on a real Windows computer, not on Linux",
+    )
+    ap.add_argument(
+        "--server",
+        action="store_true",
+        help="the server and website tests; name repos, not SDKs",
+    )
+    ap.add_argument(
+        "--calls",
+        action="store_true",
+        help="only look whether the server knows every call the apps and websites name",
+    )
+    ap.add_argument(
+        "--nightly",
+        action="store_true",
+        help="read what last night's run of everything said",
+    )
     ap.add_argument("--read", metavar="RUN_ID", help="read a run started before")
-    ap.add_argument("--wait", type=int, default=540, help="seconds to wait (default 540)")
-    ap.add_argument("--tool-ref", default="main", metavar="REF", help="this repo's branch to run the tool from (default main)")
+    ap.add_argument(
+        "--wait", type=int, default=540, help="seconds to wait (default 540)"
+    )
+    ap.add_argument(
+        "--tool-ref",
+        default="main",
+        metavar="REF",
+        help="this repo's branch to run the tool from (default main)",
+    )
     a = ap.parse_args()
     if a.read:
         return read(a.read, a.wait)
@@ -170,16 +263,29 @@ def main():
             ap.error("--calls takes only --ref")
     elif a.server:
         if a.pictures or a.windows or len(a.test) > 1:
-            ap.error("--server takes no --pictures or --windows, and one --test word at most")
+            ap.error(
+                "--server takes no --pictures or --windows, and one --test word at most"
+            )
         inputs.update(repos=" ".join(a.sdks), word="".join(a.test))
     else:
-        inputs.update(sdks=" ".join(a.sdks), tests=" ".join(a.test), pictures="1" if a.pictures else "",
-                      # Named only when asked for, so a branch from before it still runs.
-                      **({"windows": "1"} if a.windows else {}))
-    gh("-X", "POST", f"repos/{REPO}/actions/workflows/{workflow}/dispatches", body={"ref": a.tool_ref, "inputs": inputs})
+        inputs.update(
+            sdks=" ".join(a.sdks),
+            tests=" ".join(a.test),
+            pictures="1" if a.pictures else "",
+            # Named only when asked for, so a branch from before it still runs.
+            **({"windows": "1"} if a.windows else {}),
+        )
+    gh(
+        "-X",
+        "POST",
+        f"repos/{REPO}/actions/workflows/{workflow}/dispatches",
+        body={"ref": a.tool_ref, "inputs": inputs},
+    )
     for _ in range(12):
         time.sleep(5)
-        runs = json.loads(gh(f"repos/{REPO}/actions/workflows/{workflow}/runs?per_page=20"))["workflow_runs"]
+        runs = json.loads(
+            gh(f"repos/{REPO}/actions/workflows/{workflow}/runs?per_page=20")
+        )["workflow_runs"]
         mine = [r["id"] for r in runs if tag in r["display_title"]]
         if mine:
             print(f"Run {mine[0]} started.")
