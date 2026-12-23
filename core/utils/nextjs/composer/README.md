@@ -18,18 +18,30 @@ does not need a frappe template of the same name, and a client site such as
 southriver-web has no backend and no template at all (base_sdk's local data
 mode, its own composer.json).
 
-## `rokctapp_web`
+## `sticks_web`: usesticks.com takes every SDK
 
-`rokctapp_web.json` is the web-only template for RokctAI_frontend: the
-rokctapp shell's `sdks[]` (no `hosting_sdk`) with no backend modules. The
-backend stays `core/utils/frappe/composer/rokctapp.json`. `rokctapp.json` here
-keeps the same list so shells still naming `rokctapp` keep composing; the
-frontend's `.rokct/config/app_type` can switch to `rokctapp_web` later.
+A name that ends in `_web` is a website's list; one without it is a backend's,
+for Pulsar (Ray 2026-12-23: "_web are for websites those without are for
+backend. pulsar side"). `sticks_web.json`, once `rokctapp_web.json`, is the
+list of usesticks.com (RokctAI/sticks-web). It names every SDK with a Next.js
+half, except the ones in its `not_on_the_site` (Ray, same day: "it must take
+all sdks now except betassist").
+
+- `"own_block_only": true` on an entry: the SDK joins the site once its
+  manifest has an `app_type.sticks` block, and brings only the files that
+  block names. Until then nothing of it lands on the site or in its cache.
+- `waiting`: how many of each SDK's pages are not on the site yet, with the
+  item on the agent queue that brings them.
+- `tools/check_sticks_web.py` compares the list with the SDK repos and fails
+  when an SDK, or a page of one, is missing and nobody said so. It runs with
+  the calls check (`tools/sdk_tests/ask.py --calls`), so with every app and
+  server test run, and each night.
 
 ## Resolution
 
 A thin shell commits a one-line `.rokct/config/app_type` naming a template
 here; the composer materializes `composer.json` from
+`core/utils/nextjs/composer/<app_type>_web.json`, else
 `core/utils/nextjs/composer/<app_type>.json` (via the shared core,
 `core/utils/frappe/compose_backend.py` `resolve_composer_config(registry_rel=...)`,
 or a data-only fetch from this repo's `main` when no protocol checkout is
