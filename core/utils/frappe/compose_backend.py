@@ -673,6 +673,18 @@ def _sdks_only_template(text):
     return json.dumps(out, indent=2, ensure_ascii=False) + "\n"
 
 
+def template_names(app_type, registry_rel=COMPOSER_TEMPLATES_REL):
+    """The names a shell's app_type may have in a registry, first match wins.
+
+    In the Next.js registry a website's list is named <app_type>_web (Ray
+    2026-12-23: "_web are for websites those without are for backend. pulsar
+    side"), so that one is looked for first. The app_type stays the shell's
+    own role marker, the key of the SDKs' app_type blocks."""
+    if registry_rel == NEXTJS_COMPOSER_TEMPLATES_REL and not app_type.endswith("_web"):
+        return [f"{app_type}_web", app_type]
+    return [app_type]
+
+
 def resolve_composer_config(
     project_root=None, registry_rel=COMPOSER_TEMPLATES_REL, fallback_rel=None
 ):
@@ -696,7 +708,11 @@ def resolve_composer_config(
     name = resolve_app_type(root)
     if not name:
         return False
-    text, source = fetch_composer_template(name, root, registry_rel)
+    text = source = None
+    for candidate in template_names(name, registry_rel):
+        text, source = fetch_composer_template(candidate, root, registry_rel)
+        if text is not None:
+            break
     if text is None and fallback_rel:
         legacy, legacy_source = fetch_composer_template(name, root, fallback_rel)
         if legacy is not None:

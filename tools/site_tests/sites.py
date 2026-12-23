@@ -35,9 +35,12 @@ import urllib.request
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [HERE, os.path.join(HERE, os.pardir, "sdk_tests")]
 import run  # noqa: E402
+import server as server_tests  # noqa: E402
 import with_sdks  # noqa: E402
 
-SITES = {"sticks-web": "usesticks"}  # a website's repo -> its test here
+# What can be asked for: the website's repo, its test here, and whether it talks to the real server (of core, with two
+# made-up businesses) instead of the made-up platform. That one needs every SDK repo, so a website's own checks leave it out.
+SITES = {"sticks-web": ("sticks-web", "usesticks", False), "sticks-web-business": ("sticks-web", "business", True)}
 run.REPOS = sorted({*run.REPOS, "control"})  # the app tests don't use it; a website's platform pages come from it
 SIZES = ("phone", "computer")
 SITE, HUB = "http://localhost:3000", "http://127.0.0.1:8899"
@@ -54,10 +57,11 @@ def plan(wanted):
     return [{"site": n, "size": s} for n in names for s in SIZES]
 
 
-def fetch(work, site):
-    others = sorted(set(refs()) - {site})
-    known = set(run.REPOS)
-    if set(others) - known - set(SITES):
+def fetch(work, asked):
+    site, _, real = SITES[asked]
+    known = set(run.REPOS) | set(server_tests.REPOS)
+    others = sorted((set(refs()) | (set(server_tests.REPOS) if real else set())) - {site})
+    if set(others) - known:
         sys.exit("refs names a repo no website uses. Known: " + " ".join(sorted(known)))
     run.REPOS = [site] + [r for r in others if r in known]
     os.environ["REFS"] = json.dumps({r: ref for r, ref in refs().items() if r in run.REPOS})
@@ -74,17 +78,27 @@ def wait_for(url, seconds):
     return None
 
 
-def test(work, site, size):
+def server_parts(work, env, log):
+    """The real server with two made-up businesses, on the port the made-up platform would have."""
+    if run.quiet([sys.executable, os.path.join(HERE, os.pardir, "sdk_tests", "server.py"), "needs", work], work):
+        raise SystemExit("the server's own packages didn't install")
+    env = dict(env, PULSAR_SDK_ROOT=work, PULSAR_PLUGINS_ROOT=os.path.join(work, "plugins"))
+    return subprocess.Popen([sys.executable, os.path.join(work, "core", "pulsar", "tests", "site_server.py"), env["HUB_PORT"]],
+                            env=env, stdout=log, stderr=log)
+
+
+def test(work, asked, size):
+    site, visits, real = SITES[asked]
     folder, out = os.path.join(work, site), os.path.join(work, "out")
     os.makedirs(out, exist_ok=True)
-    sdks = [r for r in refs() if r in run.REPOS]
+    sdks = [r for r in refs() if r in run.REPOS or r in server_tests.REPOS]
     if sdks:
         run.say("From the branches: " + ", ".join(with_sdks.put(folder, work, sdks)))
     for cmd in (["npm", "ci", "--no-audit", "--no-fund"], ["bash", "scripts/compose.sh"], ["npm", "run", "build"]):
         if run.quiet(cmd, folder):
-            run.say(f"RESULT {site}-{size}: the site doesn't build ({' '.join(cmd[:3])})")
+            run.say(f"RESULT {asked}-{size}: the site doesn't build ({' '.join(cmd[:3])})")
             log = "".join(run.LOG)[-60000:]
-            run.seal(log) if sdks else run.say(log[-6000:])
+            run.seal(log) if sdks or real else run.say(log[-6000:])
             return 1
     env = dict(os.environ, SITE=SITE, HUB=HUB, HUB_PORT=HUB.rsplit(":", 1)[-1], OUT=out, SIZE=size)
     env.pop("SEAL_CERT", None)
@@ -92,13 +106,16 @@ def test(work, site, size):
                   ROKCT_ADMIN_API_KEY="k", ROKCT_ADMIN_API_SECRET="s", ROKCT_BASE_URL="https://platform.usesticks.com",
                   NODE_OPTIONS="--import " + os.path.join(HERE, "to_hub.mjs"))
     with open(os.path.join(out, "site.log"), "w", encoding="utf-8") as log:
-        up = [subprocess.Popen(["node", os.path.join(HERE, "hub.mjs")], env=env, stdout=log, stderr=log),
+        up = [server_parts(work, env, log) if real else subprocess.Popen(["node", os.path.join(HERE, "hub.mjs")], env=env, stdout=log, stderr=log),
               subprocess.Popen(["node", "node_modules/next/dist/bin/next", "start", "-p", "3000"], cwd=folder, env=server, stdout=log, stderr=log)]
         try:
-            if not wait_for(SITE + "/robots.txt", 60):
-                run.say(f"RESULT {site}-{size}: the site didn't start")
+            if not wait_for(SITE + "/robots.txt", 60) or (real and not wait_for(HUB + "/__mails", 120)):
+                run.say(f"RESULT {asked}-{size}: the site didn't start")
+                log.flush()
+                with open(log.name, encoding="utf-8") as said:
+                    run.seal(said.read()[-60000:])
                 return 1
-            done = subprocess.run(["node", os.path.join(HERE, SITES[site] + ".mjs")], env=env, capture_output=True, text=True, timeout=1500)
+            done = subprocess.run(["node", os.path.join(HERE, visits + ".mjs")], env=env, capture_output=True, text=True, timeout=1500)
         finally:
             for p in up:
                 p.terminate()
@@ -106,15 +123,16 @@ def test(work, site, size):
     lines = done.stdout.splitlines()
     for line in lines:
         if re.match(r"(FAIL|known|FIXED) ", line):
-            run.say(line.split("  ")[0] if sdks else line)
-    if sdks and done.returncode:
-        run.seal(done.stdout + done.stderr)
-    if done.stderr and not sdks:
+            run.say(line.split("  ")[0] if sdks or real else line)
+    if (sdks or real) and done.returncode:
+        with open(os.path.join(out, "site.log"), encoding="utf-8") as said:
+            run.seal(done.stdout + done.stderr + "\n--- the site and the server ---\n" + said.read()[-60000:])
+    if done.stderr and not sdks and not real:
         run.say(done.stderr[-4000:])
     if os.environ.get("PICTURES") == "1":
-        run.seal_pictures(f"{site}-{size}", out)
+        run.seal_pictures(f"{asked}-{size}", out)
     said = [line for line in lines if line.startswith("RESULT ")]
-    run.say(f"RESULT {site}-{size}: {said[-1][7:] if said else 'the test stopped half way'}")
+    run.say(f"RESULT {asked}-{size}: {said[-1][7:] if said else 'the test stopped half way'}")
     return done.returncode
 
 
