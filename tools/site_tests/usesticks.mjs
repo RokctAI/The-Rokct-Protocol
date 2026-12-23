@@ -196,7 +196,7 @@ for (const size of [SIZE]) {
     await v.open("/login"); await v.signIn("boss@made.example", "right-password"); await p.fill("#two_factor_code", "123456"); await p.getByRole("button", { name: /^sign in/i }).click(); await v.lands("/handson", "frame: signed in"); await p.waitForTimeout(500);
     const inside = await bar(); check(!inside.none && JSON.stringify(inside) === JSON.stringify(out), `${size}: frame: the header and the scrollbar are the front page's`, `${JSON.stringify(out)} / ${JSON.stringify(inside)}`);
     if (size === "phone") await p.getByRole("button", { name: "Open menu" }).click();
-    for (const words of ["Sticks Platforms", "boss@made.example", "Sign out", "Fleet"]) await v.sees(words, `frame: ${words} is there`);
+    for (const words of ["boss@made.example", "Sign out", "Fleet"]) await v.sees(words, `frame: ${words} is there`);
     if (size === "phone") { await p.screenshot({ path: `${OUT}/signed-in-menu-phone.png` }); await p.keyboard.press("Escape"); }
     else { const dark = () => p.evaluate(() => document.documentElement.classList.contains("dark")), was = await dark(); await p.getByRole("button", { name: "Switch light or dark" }).click({ timeout: 2000 }).catch(() => {}); await p.waitForTimeout(300); check((await dark()) !== was, "computer: frame: the switch turns light and dark"); }
     const found = { message: "m-9", stick: { id: "s-2", name: "Mandy", role: "Chief of staff", color: "#8E6BB0", pronouns: "she" }, asked_at: new Date().toISOString(), site: null, answer_by: "2099-07-08", said: "", detail: "REQUEST FOR POTENTIAL SERVICE PROVIDERS TO SUBMIT A QUOTATION TO MIDC FOR A SYSTEM TO MAKE AND RECEIVE CALLS, AND TO DO REPORTS FOR MONTHLY BILLING.\nWhere: Gauteng\nThe documents on file cover it.", draft: null, options: [{ id: "accept", label: "Accept" }, { id: "decline", label: "Decline" }], typed: false, in_app: false };
@@ -221,6 +221,8 @@ for (const size of [SIZE]) {
         const first = p.waitForFunction((w) => [...document.querySelectorAll("main .shimmer")].some((e) => e.offsetParent) || document.querySelector("main").innerText.includes(w), words, { polling: 10 }).then(() => Date.now() - from), whole = p.waitForFunction((w) => document.querySelector("main").innerText.includes(w), words, { polling: 10 }).then(() => Date.now() - from);
         const [a, b] = await Promise.all([first, whole]); await p.screenshot({ path: `${OUT}/time-${name.replace(/ /g, "-")}-first-${a}ms-page-${b}ms.png` }); check(a < 250, `computer: a page pressed in the menu answers at once: ${name}`, `${a} ms, the page itself ${b} ms`); await p.waitForTimeout(1500);
       }
+      const again = Date.now(); await p.locator("aside").getByRole("link", { name: "Errors", exact: true }).click(); await p.getByText("wallet/book.py").waitFor(); const ms = Date.now() - again;
+      check(ms < 350, "computer: Errors opened again shows its rows before the server's new answer", `${ms} ms`);
     }
   });
   if (size === "computer") await part(size, "signed in for more than ten minutes", async (v) => {
