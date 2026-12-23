@@ -57,6 +57,9 @@ def put(site, work, repos):
             sdk["version"] = json.load(f)["version"]
         sdk.update(install_py_sha256=sha(os.path.join(cache, "install.py")), content_sha256=content(cache))
         done.append(sdk["name"])
+    state = os.path.join(site, ".rokct", "cache", "install_state.json")
+    if os.path.exists(state):
+        os.remove(state)  # what the old copies put where; a refresh drops it too, and with it menu lines would come twice
     with open(lock_path, "w", encoding="utf-8") as f:
         json.dump(lock, f, indent=2)
     return done
