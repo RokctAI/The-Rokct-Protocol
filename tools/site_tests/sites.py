@@ -108,6 +108,9 @@ def test(work, asked, size):
             return 1
     env = dict(os.environ, SITE=SITE, HUB=HUB, HUB_PORT=HUB.rsplit(":", 1)[-1], OUT=out, SIZE=size)
     env.pop("SEAL_CERT", None)
+    shown = [d for d in (os.path.join(work, r, ".rokct", "site_pictures") for r in sdks) if os.path.isdir(d)]
+    if shown and os.environ.get("PICTURES") == "1":
+        env["SHOW"] = shown[0]
     if asked in OWN:
         open(os.path.join(out, "site.log"), "a", encoding="utf-8").close()
         done = subprocess.run(["node", os.path.join(folder, OWN[asked])], env=dict(env, FOLDER=folder), capture_output=True, text=True, timeout=900)
@@ -125,7 +128,8 @@ def test(work, asked, size):
                 with open(log.name, encoding="utf-8") as said:
                     run.seal(said.read()[-60000:])
                 return 1
-            done = subprocess.run(["node", os.path.join(HERE, visits + ".mjs")], env=env, capture_output=True, text=True, timeout=1500)
+            own = os.path.join(env.get("SHOW", ""), "visits.mjs")
+            done = subprocess.run(["node", own if env.get("SHOW") and os.path.exists(own) else os.path.join(HERE, visits + ".mjs")], env=env, capture_output=True, text=True, timeout=1500)
         finally:
             for p in up:
                 p.terminate()

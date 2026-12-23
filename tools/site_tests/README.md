@@ -18,6 +18,11 @@ python3 tools/sdk_tests/ask.py --site sticks-web --ref agent=my-branch --ref Use
 - It runs every night on main (`ask.py --nightly`). A website's own pull requests run it too, once its repo calls
   `site-tests.yml`.
 
+- A picture with real amounts, which this public repo must not hold: put it in `.rokct/site_pictures/` of the SDK repo's branch
+  for that run. Every `*.html` there (an email) is drawn at phone size, and `card.json` is what `/card` then shows. They come
+  back sealed as `shown-*.png`. A `visits.mjs` there is run in
+  place of the usual visits, for pages that aren't live yet. Take the folder out again before the branch is merged.
+
 What is in it:
 
 - `usesticks.mjs`: the visits, for sticks-web. Each check has a name that says what should be true.
