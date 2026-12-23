@@ -186,6 +186,7 @@ if (OPEN) {
     for (const words of ["Or buy a ticket.", "Holiday ticket", "Lesson ticket", "in your Library forever", "A ticket isn't refunded."]) check((await prices.innerText()).includes(words) || (await prices.innerText()).toLowerCase().includes(words.toLowerCase()), `the prices say "${words}"`);
     check(!/most popular/i.test(await prices.innerText()), "and call nothing most popular");
     await prices.evaluate((el) => { const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT); for (let n = w.nextNode(); n; n = w.nextNode()) if (/^R\s25$/.test(n.data.trim())) n.data = "R …"; }); // its price is the owner's to set: none is shown on the picture
+    const cards = await prices.evaluate((el) => [...el.querySelectorAll('[data-card^="plan:"]')].map((c) => Math.min(...[...c.querySelectorAll(".rounded-3xl")].map((f) => f.clientHeight)))); check(cards.length === 3 && cards.every((h) => h > 250), "every card shows all that is on it", JSON.stringify(cards));
     await guest.looks("prices-with-tickets");
   });
   await part("somebody of 18", guest, async () => {
