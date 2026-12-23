@@ -60,6 +60,14 @@ List only what the app changes on purpose. `template` is the SDK's version the f
 with: when that template changes, the compose stops and asks for another look. An app without the list
 composes as before and gets one line with the number of files that differ.
 
+**An app with its own Kotlin folder (`kotlin_package`).** The SDKs' Kotlin files land in
+`android/app/src/main/kotlin/com/app/demo/`, and the release build moves that folder to the app's package. It does not do
+so for an app that already has a folder of its own there (Radio: `app/radio/fm`): it builds that folder and leaves the SDKs'
+files out, so the updater and the other native parts were missing without a word. Such an app names its folder's package
+next to `files`, `"kotlin_package": "app.radio.fm"`. A compose then puts the SDKs' Kotlin files there, under that package
+name, and checks the committed copies like every other file. The app's own `MainActivity` stays and has to register the
+parts it wants, as base_sdk's `MainActivity` does.
+
 **Why the copy is per-app rather than derived** (e.g. from `.rokct/config/app_type`): an app can pin
 an SDK set that differs from the template's current state. `app_type` is a different mechanism
 entirely — it selects which file variants an SDK installs, via `app_type` blocks inside SDK

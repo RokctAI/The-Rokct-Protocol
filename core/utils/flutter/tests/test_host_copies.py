@@ -200,6 +200,56 @@ class HostCopiesTest(unittest.TestCase):
         self.write(".rokct/config/own_files.json", "[]")
         self.assertFalse(self.check()[0])
 
+    KOTLIN = "android/app/src/main/kotlin/com/app/demo/"
+    OURS = "android/app/src/main/kotlin/app/radio/fm/"
+
+    def with_kotlin(self, package="app.radio.fm"):
+        text = "package com.app.demo\n\n// com.app.demo stays in words\nclass Bridge\n"
+        self.templates = {self.KOTLIN + "Bridge.kt": text, self.KOTLIN + "MainActivity.kt": text}
+        self.write(".rokct/config/own_files.json", json.dumps({"kotlin_package": package, "files": {}}))
+        return text.replace("package com.app.demo", "package app.radio.fm")
+
+    def read(self, rel):
+        with open(os.path.join(self.root, *rel.split("/")), encoding="utf-8") as f:
+            return f.read()
+
+    def test_the_sdks_kotlin_goes_to_the_app_s_own_package(self):
+        wanted = self.with_kotlin()
+        self.assertEqual(self.install(), {})
+        self.assertEqual(self.read(self.OURS + "Bridge.kt"), wanted)
+        self.assertFalse(os.path.exists(os.path.join(self.root, *self.KOTLIN.split("/"))))
+        self.assertTrue(self.check()[0])
+
+    def test_an_old_copy_in_the_app_s_own_package_stops_the_compose(self):
+        wanted = self.with_kotlin()
+        self.write(self.OURS + "Bridge.kt", wanted)
+        self.write(self.OURS + "MainActivity.kt", "package app.radio.fm\n// the app's own\n")
+        self.assertEqual(self.install(), {self.OURS + "MainActivity.kt": _hash(wanted)})
+        composed, said = self.check()
+        self.assertFalse(composed)
+        self.assertIn(self.OURS + "MainActivity.kt", said)
+        self.assertNotIn("Bridge.kt", said)
+
+    def test_without_a_package_kotlin_stays_where_the_sdk_puts_it(self):
+        self.with_kotlin()
+        self.write_own({})
+        self.assertEqual(self.install(), {})
+        self.assertTrue(self.read(self.KOTLIN + "Bridge.kt").startswith("package com.app.demo\n"))
+
+    def test_a_folder_of_templates_goes_there_too(self):
+        wanted = self.with_kotlin()
+        self.write(f".rokct/cache/base/templates/{self.KOTLIN}Bridge.kt", self.templates[self.KOTLIN + "Bridge.kt"])
+        base = _load("sdk_installer_base.py", self.root)
+        source = os.path.join(self.root, ".rokct", "cache", "base")
+        placed = [rel for _, _, rel in base._expand_install_entry(source, "templates/android", "android")]
+        self.assertEqual(placed, [self.OURS + "Bridge.kt"])
+        self.assertTrue(wanted)
+
+    def test_a_package_that_is_none_stops_the_compose(self):
+        self.with_kotlin(package="../radio")
+        with self.assertRaises(SystemExit):
+            self.install()
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -62,6 +62,15 @@ python3 tools/sdk_tests/ask.py --site sticks-web --ref agent=my-branch --picture
 Signs up, pays, signs in and out and follows every link, on a phone and on a computer, against a made-up platform. When: before
 a change to a page of usesticks.com, its sign-in or its sign-up is merged. More: `tools/site_tests/README.md`.
 
+## A phone app, opened
+
+```bash
+python3 tools/sdk_tests/ask.py --app paas_driver --ref zones=my-branch --pictures
+```
+
+Builds the app, opens it on an emulator, signs in with made-up data and walks its first pages. When: before an app is released,
+and after a change to how an app starts. More: `tools/app_tests/README.md`.
+
 ## Every night
 
 `nightly-tests.yml` runs all of it on main. Read what the last night said with `python3 tools/sdk_tests/ask.py --nightly`: one
