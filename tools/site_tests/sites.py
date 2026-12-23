@@ -41,6 +41,9 @@ import with_sdks  # noqa: E402
 # What can be asked for: the website's repo, its test here, and whether it talks to the real server (of core, with two
 # made-up businesses) instead of the made-up platform. That one needs every SDK repo, so a website's own checks leave it out.
 SITES = {"sticks-web": ("sticks-web", "usesticks", False), "sticks-web-business": ("sticks-web", "business", True)}
+# A website whose test stands with its SDK: the file in the site's copy of it. It starts the site itself, with what it needs.
+OWN = {"hosting": ".rokct/cache/hosting/tests/site_visits.mjs"}
+SITES.update({name: (name, "", False) for name in OWN})
 run.REPOS = sorted({*run.REPOS, "control"})  # the app tests don't use it; a website's platform pages come from it
 SIZES = ("phone", "computer")
 SITE, HUB = "http://localhost:3000", "http://127.0.0.1:8899"
@@ -94,6 +97,9 @@ def test(work, asked, size):
     sdks = [r for r in refs() if r in run.REPOS or r in server_tests.REPOS]
     if sdks:
         run.say("From the branches: " + ", ".join(with_sdks.put(folder, work, sdks)))
+    if asked in OWN and not os.path.exists(os.path.join(folder, OWN[asked])):
+        run.say(f"RESULT {asked}-{size}: the site has no test of its own yet")
+        return 0
     for cmd in (["npm", "ci", "--no-audit", "--no-fund"], ["bash", "scripts/compose.sh"], ["npm", "run", "build"]):
         if run.quiet(cmd, folder):
             run.say(f"RESULT {asked}-{size}: the site doesn't build ({' '.join(cmd[:3])})")
@@ -102,6 +108,10 @@ def test(work, asked, size):
             return 1
     env = dict(os.environ, SITE=SITE, HUB=HUB, HUB_PORT=HUB.rsplit(":", 1)[-1], OUT=out, SIZE=size)
     env.pop("SEAL_CERT", None)
+    if asked in OWN:
+        open(os.path.join(out, "site.log"), "a", encoding="utf-8").close()
+        done = subprocess.run(["node", os.path.join(folder, OWN[asked])], env=dict(env, FOLDER=folder), capture_output=True, text=True, timeout=900)
+        return answer(asked, size, done, out, bool(sdks))
     server = dict(env, AUTH_SECRET=secrets.token_hex(32), AUTH_TRUST_HOST="true", AUTH_URL=SITE, TEST_HUB=HUB,
                   ROKCT_ADMIN_API_KEY="k", ROKCT_ADMIN_API_SECRET="s", ROKCT_BASE_URL="https://platform.usesticks.com",
                   NODE_OPTIONS="--import " + os.path.join(HERE, "to_hub.mjs"))
@@ -119,15 +129,20 @@ def test(work, asked, size):
         finally:
             for p in up:
                 p.terminate()
+    return answer(asked, size, done, out, bool(sdks or real))
+
+
+def answer(asked, size, done, out, private):
+    """Prints what the test said: all of it when the site was built from its public repo alone, else names and counts."""
     # A line is "word name  what the page showed": the name is ours, the rest is the page's.
     lines = done.stdout.splitlines()
     for line in lines:
         if re.match(r"(FAIL|known|FIXED) ", line):
-            run.say(line.split("  ")[0] if sdks or real else line)
-    if (sdks or real) and done.returncode:
+            run.say(line.split("  ")[0] if private else line)
+    if private and done.returncode:
         with open(os.path.join(out, "site.log"), encoding="utf-8") as said:
             run.seal(done.stdout + done.stderr + "\n--- the site and the server ---\n" + said.read()[-60000:])
-    if done.stderr and not sdks and not real:
+    if done.stderr and not private:
         run.say(done.stderr[-4000:])
     if os.environ.get("PICTURES") == "1":
         run.seal_pictures(f"{asked}-{size}", out)
