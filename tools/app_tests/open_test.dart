@@ -87,6 +87,9 @@ Future<void> _judge(WidgetTester tester, String key) async {
   if ((key == 'first-page' || key == 'demo_sign_in') && _path(tester) == '/no-connection') {
     await _say('BAD', key, 'it opens on "No internet connection", not on a page of its own');
   }
+  if (key == 'demo_sign_in' && !await _until(() => _path(tester) != '/login', 20)) {
+    await _say('BAD', key, 'signing in leads nowhere, it stays on the sign-in page');
+  }
   await _say('PAGE', key, '${page.words} words');
   await _wait(2500);
 }
