@@ -179,6 +179,15 @@ if (OPEN) {
     await guest.open("/forgot-password"); await guest.looks("forgot-password"); await guest.page.locator("input[type=email], input[name=email]").first().fill(KID); await guest.page.locator("form button[type=submit]").first().click();
     await guest.page.waitForTimeout(2000); const c = await codeFor(KID); check(c, "a code is emailed"); await guest.looks("forgot-password-code");
   });
+  // Ray 2026-12-23: one plan; a holiday and a single lesson are tickets, and only what can be bought today is offered.
+  await part("the plan and the tickets", guest, async () => {
+    await guest.open("/landing"); const before = await guest.text(); check(/One clear plan\./.test(before) && !/ticket|Holiday/i.test(before), "no ticket is offered that nobody can buy", before.match(/.{0,40}(ticket|Holiday).{0,40}/i)?.[0]);
+    await fetch(HUB + "/__tickets"); await guest.open("/landing"); const prices = guest.page.locator("#pricing");
+    for (const words of ["Or buy a ticket.", "Holiday ticket", "Lesson ticket", "in your Library forever", "A ticket isn't refunded."]) check((await prices.innerText()).includes(words) || (await prices.innerText()).toLowerCase().includes(words.toLowerCase()), `the prices say "${words}"`);
+    check(!/most popular/i.test(await prices.innerText()), "and call nothing most popular");
+    await prices.evaluate((el) => { const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT); for (let n = w.nextNode(); n; n = w.nextNode()) if (/^R\s25$/.test(n.data.trim())) n.data = "R …"; }); // its price is the owner's to set: none is shown on the picture
+    await guest.looks("prices-with-tickets");
+  });
   await part("somebody of 18", guest, async () => {
     const e = "sipho@example.invalid"; await guest.ctx.clearCookies(); await guest.register({ first: "Sipho", email: e, age: 19 }); await guest.sees(/We emailed six numbers to/, "gets the code too"); await guest.code(await codeFor(e));
     await guest.lands(LESSONS, "and is in"); await guest.sees(/Hey,/, "with nobody to ask");

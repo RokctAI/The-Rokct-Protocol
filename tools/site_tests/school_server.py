@@ -19,11 +19,13 @@ Not a test itself, and never for a real site.
 The school is the one of the lessons' own tests (agent lms/pulsar/cmds_tests/school_calls.py): two pupils of Grade 10 with a
 parent each, a teacher, a stranger, and Mathematics with three lessons. Everybody's password is PW there. Whatever address
 a call was meant for, it goes to this school. /__mails answers with the mails that would have gone out. /__pays?parent=&pupil=
-puts money in that parent's wallet and pays a month for the pupil, as the app does. The owner is OWNER."""
+puts money in that parent's wallet and pays a month for the pupil, as the app does. /__tickets puts the holiday ticket and a
+lesson ticket on sale. The owner is OWNER."""
 
 import json
 import os
 import sys
+from datetime import date, timedelta
 from urllib.parse import parse_qs
 from wsgiref.simple_server import WSGIRequestHandler, make_server
 
@@ -66,6 +68,16 @@ def main(port):
             paid = pays(who["parent"][0], who["pupil"][0])
             start("200 OK", [("Content-Type", "application/json")])
             return [json.dumps(paid, default=str).encode()]
+        if env["PATH_INFO"] == "/__tickets":
+            school.lms("plans", school.account("ticket@acme.io", "Ticket"))  # the first call makes the plans
+            today = date.today()
+            for row in school.rows("acme", "LMS Plan"):
+                if row["plan_key"] == "holiday-programme":
+                    school.change("acme", "LMS Plan", row["name"], window_start=str(today + timedelta(days=30)), window_end=str(today + timedelta(days=45)))
+                if row["plan_key"] == "per-lesson":
+                    school.change("acme", "LMS Plan", row["name"], active=1, price=25)
+            start("200 OK", [("Content-Type", "application/json")])
+            return [b"{}"]
         env["HTTP_HOST"] = "acme." + BASE
         request_guards._counter = request_guards.Counter()  # many visits a minute, from one place
         return school.app(env, start)
