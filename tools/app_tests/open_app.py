@@ -196,6 +196,64 @@ class Phone:
         return log
 
 
+CANNOT_DRAW = re.compile(r"can.t (load|show)|problem loading|couldn.t (load|add)", re.I)  # what a home screen writes in its place
+
+
+def widgets_of(package, dump):
+    """The app's home screen widgets, from what Android says of all of them."""
+    found = re.findall(rf"{re.escape(package)}/([\w.$]+)", dump.split("Widgets:")[0])
+    return list(dict.fromkeys(package + c if c.startswith(".") else c for c in found))
+
+
+def middle_of(node):
+    left, top, right, bottom = map(int, re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', node).groups())
+    return str((left + right) // 2), str((top + bottom) // 2)
+
+
+def read_page():
+    adb("shell", "rm", "-f", "/sdcard/page.xml")
+    adb("shell", "uiautomator", "dump", "/sdcard/page.xml", timeout=90)
+    return adb("shell", "cat", "/sdcard/page.xml")
+
+
+def add_widgets(phone):
+    """Puts each widget of the running app on the phone's home screen and looks whether it draws there."""
+    wrong, names = [], widgets_of(phone.package, adb("shell", "dumpsys", "appwidget"))
+    for name in names:
+        short = name.rsplit(".", 1)[-1]
+        adb("shell", "setprop", "debug.apptest.widget", name)
+        adb("shell", "monkey", "-p", phone.package, "-c", "android.intent.category.LAUNCHER", "1")
+        end, said, button = time.time() + 40, None, None
+        while time.time() < end and not button and (not said or said.group(1) == "asked"):
+            time.sleep(2)
+            said = re.search(rf"APPTEST ?: WIDGET {re.escape(name)} (\w+)", adb("logcat", "-d", "-s", "APPTEST:I"))
+            if said and said.group(1) == "asked":
+                button = re.search(r'<node[^>]*text="Add[^"]*"[^>]*class="android.widget.Button"[^>]*>', read_page())
+        if not button:
+            print(f"widget {short}: not tried, the phone did not offer to add it")
+            continue
+        adb("shell", "input", "tap", *middle_of(button.group(0)))
+        time.sleep(4)
+        adb("shell", "input", "keyevent", "KEYCODE_HOME")
+        page = ""
+        for _ in range(4):
+            time.sleep(3)
+            page = read_page()
+            if f'resource-id="{phone.package}:id/' in page or CANNOT_DRAW.search(page):
+                break
+            adb("shell", "input", "swipe", "900", "1000", "100", "1000", "200")  # it may be on the next page
+        phone.picture(f"widget-{short}")
+        if f'resource-id="{phone.package}:id/' in page:
+            print(f"widget {short}: on the home screen")
+        elif CANNOT_DRAW.search(page):
+            wrong.append(f"widget {short}: the phone can't draw it")
+        else:
+            print(f"widget {short}: added, but not found on the home screen")
+    adb("shell", "setprop", "debug.apptest.widget", "none")
+    why = crash_in(adb("logcat", "-b", "crash", "-d"), phone.package) if names else ""
+    return [*wrong, f"widget: the app closed itself ({why})"] if why else wrong
+
+
 def as_installed(phone):
     """Opens the app and looks at it from outside only, as for a build that people download."""
     pid = phone.start()
@@ -277,9 +335,11 @@ def main():
         errors = errors_in(phone.keep_log("walk"))
         print(f"{pages} pages walked, {errors} errors it caught itself")
         if not wrong:
+            adb("shell", "setprop", "debug.apptest.widget", "wait")
             second, _ = with_steps(phone, True)
-            phone.keep_log("second-start")
             wrong += [f"second start, {w}" for w in second]
+            wrong += [] if second else add_widgets(phone)
+            phone.keep_log("second-start")
     else:
         wrong = as_installed(phone)
         print(f"{errors_in(phone.keep_log('as-installed'))} errors it caught itself")
