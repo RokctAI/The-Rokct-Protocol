@@ -3,6 +3,35 @@
   "version": "1.0.0",
   "description": "Frappe compose template for the rokctapp docker product (composes an app named rcore)",
   "_comment": "The erp and hrms frappe modules are wired below: the doctype-collision review is done (pay#35) — the erp fork excludes its five fleet-colliding doctypes (Branch, Brand, Delivery Settings, Subscription, Subscription Settings, plus the dependent Process Subscription and Subscription Invoice; exclusion over rename, crm-excision precedent, reversible via the port script's EXCLUDE_FLEET_DOCTYPES) so erp composes cleanly beside base and subscriptions. Both entries are pinned to the pay head that carries the exclusion; strict-compose verified at that SHA against this template's full module set.",
+  "pulsar": {
+    "_comment": "The app `rcore` for Pulsar: PlatformStack platform/scripts/build_ecosystem.sh takes the modules below plus these, as <repo>/<sdk>/pulsar, at the repos' main (the refs below are the old Frappe composer's). What a business has. leave_out: an SDK named there stays out of the images.",
+    "add": [
+      "Users/onboarding",
+      "agent/agent",
+      "agent/fav",
+      "agent/lms",
+      "agent/radio",
+      "agent/replay",
+      "commerce/betassist",
+      "commerce/booking",
+      "commerce/forex",
+      "commerce/kitchen",
+      "commerce/loyalty",
+      "commerce/merchants",
+      "commerce/orders",
+      "commerce/products",
+      "commerce/promotions",
+      "commerce/water",
+      "corporate/builder",
+      "corporate/polaris",
+      "productivity/productivity",
+      "zones/delivery",
+      "zones/map",
+      "zones/weather",
+      "zones/zones"
+    ],
+    "leave_out": []
+  },
   "modules": [
     {
       "name": "base",

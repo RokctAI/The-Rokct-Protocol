@@ -3,6 +3,17 @@
   "version": "1.0.0",
   "description": "Frappe compose template for the hub/control docker (composes an app named control)",
   "_comment": "Hub/control docker template. Unlike the tenant templates (all 'rcore_app'), this template is named 'control_app' so the composer derives an app named 'control' — the hub app keeps the name control per the owner ruling of 2026-08-20, matching the live hub's existing app name, so no app-rename migration is needed on the hub. The control module itself joins this list when the control repo's SDK-ification lands (separate wave). tender is composed here and ONLY here: tender is control-only per the owner ruling of 2026-08-18 — it must not appear in any tenant template. tender self-registers its gateway cmds from its control persona block (corporate#30), so no hook lines are needed here.",
+  "pulsar": {
+    "_comment": "The app `control` for Pulsar: PlatformStack platform/scripts/build_ecosystem.sh takes the modules below plus these, as <repo>/<sdk>/pulsar, at the repos' main (the refs below are the old Frappe composer's). Parts that only Sticks Platforms has. leave_out: an SDK named there stays out of the images.",
+    "add": [
+      "control/hub",
+      "control/onboarding",
+      "corporate/dev",
+      "hardware/hosting",
+      "hardware/telephony"
+    ],
+    "leave_out": []
+  },
   "modules": [
     {
       "name": "base",
