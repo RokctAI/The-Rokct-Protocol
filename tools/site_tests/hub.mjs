@@ -35,6 +35,7 @@ const fresh = () => ({
     ["boss@made.example", { email: "boss@made.example", first: "Boss", pw: "right-password", site: null, code: "123456" }],
   ]),
   coupons: { FREE30: { days: 30 }, CARD60: { days: 60, card: true }, PROONLY: { days: 14, plans: ["Pro (Monthly)"] }, OLD: { no: "That coupon has expired." }, USED: { no: "That coupon has been used up." } },
+  names: new Set(["sunny bakery"]), left: new Set(["back@made.example"]),
   signups: new Map(), codes: new Map(), cards: new Map([["good-card", { state: "open" }], ["ended-card", { state: "open", ended: true }], ["saved-card", { state: "saved" }], ["closed-card", { state: "ended" }]]),
   asks: { Boss: [ask("m-1", "Should I restart the server tonight?", [["a", "Restart at 22:00"], ["deny", "Not tonight"]])],
     Ann: [ask("m-2", "Should I send the quote for 120 rolls?", [["yes", "Send the email"], ["deny", "Don't send"]]), ask("m-3", "Which photo goes on Saturday's post?", [])] },
@@ -57,11 +58,15 @@ function signUp(p) {
   if (!slug(p.company_name)) throw new No(417, `'${p.company_name}' does not give a usable site name. Please choose a different company name.`);
   const pl = S.plans.find((x) => x.plan_name === p.plan);
   if (!pl) throw new No(417, `Subscription Plan '${p.plan}' not found.`);
+  const yes = String(p.agreed ?? "").split(",");
+  if (p.profile_type !== "life" && S.names.has(p.company_name.trim().toLowerCase()) && !yes.includes("same_name")) throw new No(417, `A business called '${p.company_name}' is already here.`);
+  const back = S.left.has(email), per = pl.billing_cycle === "Yearly" ? "year" : "month";
+  if (back && !yes.includes("pay_today")) throw new No(417, `You have had your free days. You pay R${Math.round(rand(pl))} today, then R${Math.round(rand(pl))} a ${per}.`);
   const code = (p.voucher_code ?? "").trim().toUpperCase(); const coupon = S.coupons[code];
   if (code && !coupon) throw new No(417, "That coupon code is not valid. Please check it and try again.");
   if (coupon?.no) throw new No(417, coupon.no);
   if (coupon?.plans && !coupon.plans.includes(p.plan)) throw new No(417, `That coupon does not work for this plan. It works for: ${coupon.plans.join(", ")}.`);
-  const row = { id: `S${++S.n}`, email, first: p.first_name, pw: p.password, site: slug(p.company_name), state: "Awaiting Payment", days: coupon?.days ?? pl.trial_period_days };
+  const row = { id: `S${++S.n}`, email, first: p.first_name, pw: p.password, site: slug(p.company_name), state: "Awaiting Payment", days: coupon?.days ?? (back ? 0 : pl.trial_period_days) };
   if (coupon && !coupon.card) return make(row), { status: "success", site_name: `${row.site}.usesticks.com`, onboarding_token: row.token };
   row.claim = `claim-${row.id}`; S.signups.set(row.id, row);
   return { status: "payment_required", payment_claim: row.claim, message: "Please pay for your plan to continue.",
@@ -89,7 +94,11 @@ const answers = {
   "control:onboarding_state": (p) => ({ email_verified: !!session(p.session_token).done }),
   "control:onboarding_verify_pin": (p) => { const c = session(p.session_token); if (c.done) return { verified: true }; if (c.old) throw new No(417, "That code has expired. Send a new one."); if (c.tries <= 0) throw new No(417, "Too many wrong codes. Send a new one.");
     if (p.pin !== c.code) { c.tries--; throw new No(417, c.tries ? `That code isn't right. ${c.tries} ${c.tries === 1 ? "try" : "tries"} left.` : "Too many wrong codes. Send a new one."); } c.done = true; return { verified: true }; },
-  "control:onboarding_resend_pin": (p) => { const c = session(p.session_token); if (c.sent && Date.now() - c.sent < 6e4) throw new No(417, "Please wait 60 seconds before asking for a new code."); Object.assign(c, { code: String(100000 + ((++S.n * 7919) % 899999)), tries: 3, sent: Date.now(), old: false }); return { sent: true, resend_after: 60 }; },
+  "control:onboarding_resend_pin": (p) => { const c = session(p.session_token); if (c.sent && Date.now() - c.sent < 6e4) throw new No(417, "Please wait 60 seconds before asking for a new code."); const both = !c.old && c.tries > 0; Object.assign(c, { before: both ? c.code : null, code: String(100000 + ((++S.n * 7919) % 899999)), tries: 3, sent: Date.now(), old: false }); return { sent: true, resend_after: 60, both_work: both }; },
+  "control:onboarding_change_email": (p) => { const c = session(p.session_token), email = String(p.email).trim().toLowerCase(); if (c.done) return { verified: true };
+    if (S.people.has(email) && email !== c.email) throw new No(417, "A user with this email address already exists.");
+    const who = S.people.get(c.email); S.people.delete(c.email); S.people.set(email, { ...who, email });
+    Object.assign(c, { email, before: null, code: String(100000 + ((++S.n * 7919) % 899999)), tries: 3, sent: Date.now(), old: false }); return { sent: true, resend_after: 60, both_work: false }; },
   "control:coupon_card_page": (p) => { const c = S.cards.get(p.t); if (!c) return { ok: false, reason: "unknown" }; if (c.state !== "open") return { ok: false, reason: c.state };
     return { ok: true, business: "Sunny", plan: "Pro", price: rand(S.plans[2]), currency: "ZAR", cycle: "Monthly", free_until: c.ended ? day(-2) : day(3), first_charge_on: c.ended ? day(1) : day(4), ended: !!c.ended }; },
   "control:coupon_card_checkout": (p) => { const info = answers["control:coupon_card_page"](p); return info.ok ? { ok: true, payment: checkout({ return_url: `${process.env.SITE}/card/done`, cancel_url: `${process.env.SITE}/card?t=${p.t}`, m_payment_id: `card-${p.t}`, amount: "0.00", item_name: "Sunny - Pro (Monthly)", billing_date: info.first_charge_on, recurring_amount: info.price }) } : info; },
