@@ -31,6 +31,7 @@ import re
 import shutil
 import subprocess
 import sys
+import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PROTOCOL = os.path.dirname(os.path.dirname(HERE))
@@ -70,6 +71,7 @@ def fetch(work, app):
     refs = json.loads(os.environ.get("REFS") or "{}")
     run.REPOS = [app, TOOLS, *run.REPOS]
     os.environ["REFS"] = json.dumps({r: ref for r, ref in refs.items() if r not in APPS or r == app})
+    os.environ.pop("PICTURES", None)  # the drawn pictures' faces are not needed here
     run.fetch(work)
     for config in glob.glob(os.path.join(work, "*", ".git", "config")):
         if "AUTHORIZATION" in read(config) or "x-access-token" in read(config):
@@ -179,6 +181,18 @@ def sign_ourselves(folder):
     return True
 
 
+def build_apk(args, folder):
+    """Builds, and tries again when only a download failed: Maven turns GitHub's computers away now and then."""
+    for wait in (60, 180, 0):
+        start = len(run.LOG)
+        code = run.quiet(args, folder)
+        said = "".join(run.LOG[start:])
+        if not code or not wait or not re.search(r"status code (429|5\d\d)|Could not GET|Read timed out|Connection reset", said):
+            return code
+        run.say(f"a download failed, trying again in {wait} seconds")
+        time.sleep(wait)
+
+
 def build(work, app, how):
     folder, out = os.path.join(work, app), os.path.join(work, "out")
     os.makedirs(out, exist_ok=True)
@@ -196,7 +210,7 @@ def build(work, app, how):
         else:
             ready = sign_ourselves(folder)
             args += ["--release"]
-        if not ready or run.quiet(args, folder):
+        if not ready or build_apk(args, folder):
             run.say(f"RESULT {app}: not opened, it does not build ({kind})")
             run.seal("".join(run.LOG))
             return 1
@@ -218,7 +232,8 @@ def judge(lines, waits):
     """New faults, faults that wait on the queue, and lines of known.json that are out of date."""
     wrong = [line[6:] for line in lines if line.startswith("WRONG ")]
     new = [w for w in wrong if not any(w.startswith(k) for k in waits)]
-    return new, [w for w in wrong if w not in new], [k for k in waits if not any(w.startswith(k) for w in wrong)]
+    return new, [w for w in wrong if w not in new], [k for k, why in waits.items()
+                                                            if not why.startswith("now and then") and not any(w.startswith(k) for w in wrong)]
 
 
 def open_all(work, app):
@@ -234,7 +249,8 @@ def open_all(work, app):
             lines.append(line)
             run.say(f"{app} {line}")
         said.append(done.stderr)
-    new, waiting, gone = judge(lines, known(app))
+    # A release waits for a known fault too: people would meet it.
+    new, waiting, gone = judge(lines, {} if os.environ.get("STRICT") == "release" else known(app))
     if new or not broke:
         write("", work, "answered")  # the workflow gives an app without an answer a second emulator
     # The pictures and logs are private like the code they come from.

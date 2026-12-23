@@ -53,7 +53,7 @@ on:
         type: string
         default: 'steps installed'
       strict:
-        description: '1 when known.json has to be up to date too'
+        description: '"1" when known.json has to be up to date too, "release" when a known fault counts as well'
         type: string
         default: ''
       pictures:
