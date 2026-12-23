@@ -36,7 +36,10 @@ NATIVE = "F DEBUG   : pid: 1, tid: 1, name: x  >>> com.app.demo <<<\nF DEBUG   :
 
 def screen(draw=0, wide=100, high=200):
     """A white screen as adb's screencap writes it, with that many black rows in its middle."""
-    rows = [b"\0\0\0\xff" * wide if 80 <= y < 80 + draw else b"\xff" * 4 * wide for y in range(high)]
+    rows = [
+        b"\0\0\0\xff" * wide if 80 <= y < 80 + draw else b"\xff" * 4 * wide
+        for y in range(high)
+    ]
     return struct.pack("<IIII", wide, high, 1, 0) + b"".join(rows)
 
 
@@ -65,10 +68,20 @@ class AppTests(unittest.TestCase):
         self.logs = {"crash": "", "steps": "", "windows": ""}
 
         def adb(*args, **_):
-            return self.logs["crash" if "crash" in args else "steps" if "APPTEST:I" in args else "windows"]
+            return self.logs[
+                "crash"
+                if "crash" in args
+                else "steps"
+                if "APPTEST:I" in args
+                else "windows"
+            ]
 
-        for patch in (mock.patch.object(open_app, "adb", adb), mock.patch.object(open_app.time, "sleep", lambda s: None),
-                      mock.patch.object(open_app, "WATCH", 0.05), mock.patch("builtins.print")):
+        for patch in (
+            mock.patch.object(open_app, "adb", adb),
+            mock.patch.object(open_app.time, "sleep", lambda s: None),
+            mock.patch.object(open_app, "WATCH", 0.05),
+            mock.patch("builtins.print"),
+        ):
             patch.start()
             self.addCleanup(patch.stop)
 
@@ -80,9 +93,20 @@ class AppTests(unittest.TestCase):
                 apps.plan(wrong)
 
     def test_every_app_has_its_composer_file_and_known_faults_name_an_app(self):
-        kinds = {f[:-5] for f in os.listdir(os.path.join(ROOT, "core", "utils", "flutter", "composer")) if f.endswith(".json")}
-        self.assertLessEqual({a.replace("paas_", "").replace("mini", "").lower() for a in apps.APPS}, kinds)
-        with open(os.path.join(ROOT, "tools", "app_tests", "known.json"), encoding="utf-8") as f:
+        kinds = {
+            f[:-5]
+            for f in os.listdir(
+                os.path.join(ROOT, "core", "utils", "flutter", "composer")
+            )
+            if f.endswith(".json")
+        }
+        self.assertLessEqual(
+            {a.replace("paas_", "").replace("mini", "").lower() for a in apps.APPS},
+            kinds,
+        )
+        with open(
+            os.path.join(ROOT, "tools", "app_tests", "known.json"), encoding="utf-8"
+        ) as f:
             for app, faults in json.load(f).items():
                 self.assertIn(app, apps.APPS)
                 for where in faults.values():
@@ -93,8 +117,12 @@ class AppTests(unittest.TestCase):
         self.assertEqual(open_app.as_installed(FakePhone(words=None)), [])
 
     def test_an_app_that_closes_itself(self):
-        self.assertIn("closed itself", open_app.as_installed(FakePhone(pids=("1", "")))[0])
-        self.assertIn("started again", open_app.as_installed(FakePhone(pids=("1", "2")))[0])
+        self.assertIn(
+            "closed itself", open_app.as_installed(FakePhone(pids=("1", "")))[0]
+        )
+        self.assertIn(
+            "started again", open_app.as_installed(FakePhone(pids=("1", "2")))[0]
+        )
         self.assertIn("does not start", open_app.as_installed(FakePhone(pids=("",)))[0])
         for log, kind in ((JAVA, "RuntimeException"), (NATIVE, "SIGSEGV")):
             self.logs["crash"] = log
@@ -104,63 +132,131 @@ class AppTests(unittest.TestCase):
     def test_an_empty_page(self):
         self.assertIn("empty", open_app.as_installed(FakePhone(raw=screen()))[0])
         for words in ((), ("from", "ROKCT")):
-            self.assertIn("opening picture", open_app.as_installed(FakePhone(words=words))[0])
+            self.assertIn(
+                "opening picture", open_app.as_installed(FakePhone(words=words))[0]
+            )
 
     def test_an_app_that_hangs(self):
         self.logs["windows"] = "Window{1 u0 Application Not Responding: com.app.demo}"
         self.assertIn("hangs", open_app.as_installed(FakePhone())[0])
         # The phone's own home screen hangs on a slow emulator: its message goes, and the app is not blamed.
-        self.logs["windows"] = "Window{1 u0 Application Not Responding: com.google.android.apps.nexuslauncher}"
+        self.logs["windows"] = (
+            "Window{1 u0 Application Not Responding: com.google.android.apps.nexuslauncher}"
+        )
         self.assertEqual(open_app.as_installed(FakePhone()), [])
 
     def test_steps(self):
         say = "12-23 06:00:00.000  1  1 I APPTEST : "
-        good = [say + "START app ", say + "PAGE first-page 9 words", say + "STEP demo_sign_in ", say + "PAGE home 30 words", say + "DONE 2 "]
+        good = [
+            say + "START app ",
+            say + "PAGE first-page 9 words",
+            say + "STEP demo_sign_in ",
+            say + "PAGE home 30 words",
+            say + "DONE 2 ",
+        ]
         self.logs["steps"] = "\n".join(good)
         self.assertEqual(open_app.with_steps(FakePhone(), False), ([], 2))
         self.assertEqual(len(open_app.with_steps(FakePhone(raw=screen()), False)[0]), 2)
-        self.logs["steps"] = "\n".join([*good[:3], say + "BAD home a part of the page broke (1)", *good[3:]])
-        self.assertEqual(open_app.with_steps(FakePhone(), False)[0], ["home: a part of the page broke (1)"])
+        self.logs["steps"] = "\n".join(
+            [*good[:3], say + "BAD home a part of the page broke (1)", *good[3:]]
+        )
+        self.assertEqual(
+            open_app.with_steps(FakePhone(), False)[0],
+            ["home: a part of the page broke (1)"],
+        )
         self.logs["steps"] = "\n".join(good[:2])
         with mock.patch.object(open_app, "SILENCE", 0.05):
-            self.assertEqual(open_app.with_steps(FakePhone(), False)[0], ["after first-page: it got stuck"])
-        self.assertIn("after first-page: it closed itself", open_app.with_steps(FakePhone(pids=("1", "1", "")), False)[0][0])
+            self.assertEqual(
+                open_app.with_steps(FakePhone(), False)[0],
+                ["after first-page: it got stuck"],
+            )
+        self.assertIn(
+            "after first-page: it closed itself",
+            open_app.with_steps(FakePhone(pids=("1", "1", "")), False)[0][0],
+        )
 
     def test_what_is_on_the_page(self):
-        self.assertEqual(open_app.words_on('<node text="" content-desc="Sign in&#10;now"/><node text=" "/>'), ["Sign in now"])
+        self.assertEqual(
+            open_app.words_on(
+                '<node text="" content-desc="Sign in&#10;now"/><node text=" "/>'
+            ),
+            ["Sign in now"],
+        )
         self.assertEqual(open_app.ink(screen()), 0)
         self.assertGreater(open_app.ink(screen(40)), 0.1)
         self.assertTrue(open_app.png(screen(40)).startswith(b"\x89PNG"))
-        self.assertEqual(open_app.errors_in("Uncaught Flutter error: a\nUncaught Flutter error: a\nUncaught platform error: b\n"), 2)
+        self.assertEqual(
+            open_app.errors_in(
+                "Uncaught Flutter error: a\nUncaught Flutter error: a\nUncaught platform error: b\n"
+            ),
+            2,
+        )
 
     def test_known_faults_wait_and_mended_ones_are_named(self):
-        lines = ["steps: 9 pages walked", "WRONG steps, home: it is empty", "WRONG installed, start: it hangs"]
-        self.assertEqual(apps.judge(lines, {"steps, home:": "queue item 1", "steps, chat:": "queue item 2",
-                                             "steps, list:": "now and then, queue item 3"}),
-                         (["installed, start: it hangs"], ["steps, home: it is empty"], ["steps, chat:"]))
+        lines = [
+            "steps: 9 pages walked",
+            "WRONG steps, home: it is empty",
+            "WRONG installed, start: it hangs",
+        ]
+        self.assertEqual(
+            apps.judge(
+                lines,
+                {
+                    "steps, home:": "queue item 1",
+                    "steps, chat:": "queue item 2",
+                    "steps, list:": "now and then, queue item 3",
+                },
+            ),
+            (
+                ["installed, start: it hangs"],
+                ["steps, home: it is empty"],
+                ["steps, chat:"],
+            ),
+        )
 
     def test_no_setting_is_real_and_none_is_missing(self):
         with tempfile.TemporaryDirectory() as tmp:
-            apps.write("const a = String.fromEnvironment('BASE_URL'); const b = String.fromEnvironment(\n 'PAY_KEY');\n"
-                       "const c = String.fromEnvironment('LOCALE_CODE', defaultValue: 'en');", tmp, "lib", "a.dart")
+            apps.write(
+                "const a = String.fromEnvironment('BASE_URL'); const b = String.fromEnvironment(\n 'PAY_KEY');\n"
+                "const c = String.fromEnvironment('LOCALE_CODE', defaultValue: 'en');",
+                tmp,
+                "lib",
+                "a.dart",
+            )
             text = apps.made_up_settings(tmp)
         self.assertIn("BASE_URL=https://made-up.invalid\n", text)
         self.assertIn("PAY_KEY=made-up\n", text)
         self.assertNotIn("LOCALE_CODE", text)  # its default is the app's own
 
     def test_an_app_without_a_tour_signs_in_and_opens_its_home(self):
-        composer = {"sdks": [{"name": n, "enabled": True, "home_sdk": n == "betassist_sdk"} for n in ("betassist_sdk", "auth_sdk", "base_sdk")]}
+        composer = {
+            "sdks": [
+                {"name": n, "enabled": True, "home_sdk": n == "betassist_sdk"}
+                for n in ("betassist_sdk", "auth_sdk", "base_sdk")
+            ]
+        }
         with tempfile.TemporaryDirectory() as tmp:
             path = apps.tour_of(tmp, "BetAssist", composer)
-            self.assertEqual(yaml.safe_load(apps.read(tmp, path))["tour"], [{"fragment": "auth"}, {"fragment": "betassist"}])
+            self.assertEqual(
+                yaml.safe_load(apps.read(tmp, path))["tour"],
+                [{"fragment": "auth"}, {"fragment": "betassist"}],
+            )
 
     def test_the_workflow_keeps_private_code_private(self):
-        with open(os.path.join(ROOT, ".github", "workflows", "app-tests.yml"), encoding="utf-8") as f:
+        with open(
+            os.path.join(ROOT, ".github", "workflows", "app-tests.yml"),
+            encoding="utf-8",
+        ) as f:
             text = f.read()
         steps = yaml.safe_load(text)["jobs"]["open"]["steps"]
-        self.assertEqual([s["name"] for s in steps if "MONOREPO_PAT" in str(s)], ["Fetch the app and its parts"])
+        self.assertEqual(
+            [s["name"] for s in steps if "MONOREPO_PAT" in str(s)],
+            ["Fetch the app and its parts"],
+        )
         self.assertNotIn("upload-artifact", text)
-        self.assertEqual(set(yaml.safe_load(text)[True]), {"workflow_dispatch", "workflow_call"})
+        self.assertEqual(
+            set(yaml.safe_load(text)[True]), {"workflow_dispatch", "workflow_call"}
+        )
 
 
 if __name__ == "__main__":
