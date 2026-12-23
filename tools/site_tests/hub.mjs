@@ -40,6 +40,7 @@ const fresh = () => ({
     Ann: [ask("m-2", "Should I send the quote for 120 rolls?", [["yes", "Send the email"], ["deny", "Don't send"]]), ask("m-3", "Which photo goes on Saturday's post?", [])] },
   balance: null, engineDown: false,
   invites: new Map([["sunny.made-up-secret", { business: "Sunny", email: "lerato@made.example" }]]),
+  team: [{ user: "ann@made.example", full_name: "Ann Botha", owner: true, you: true, platform: false, can_take_off: false }, { user: "sipho@made.example", full_name: "Sipho Dube", owner: false, you: false, platform: false, can_take_off: true }],
   resets: new Map(), fails: new Map(), calls: [], down: false, slow: 0, n: 0,
 });
 let S = fresh();
@@ -105,10 +106,14 @@ const answers = {
     S.resets.set(usr, { ...r, code: String(100000 + ((++S.n * 7919) % 899999)) }); return say("If a user with this email/phone exists, a password reset code has been sent."); },
   "api.user.forgot_password_confirm": (p) => { const usr = String(p.email).trim().toLowerCase(), r = S.resets.get(usr), who = S.people.get(usr); if (r && ++r.tries > 10) return say("Too many requests, try again later", 429);
     if (!r?.code || r.code !== p.verify_code || !who) return say("Invalid or expired verification code", 400); r.code = null; who.pw = p.password; return say("Password updated successfully"); },
-  // The link of somebody an owner adds (core pulsar/business_people.py): it works once.
+  // The people of a business (core pulsar/business_people.py): its owner adds them and takes them off, and a link works once.
+  "api.sticks.business_people": (p, h) => ({ business: "Sunny", can_add: owner(h).can_add !== false, people: S.team, invited: [...S.invites.values()].map((i) => ({ email: i.email, until: day(6) })) }),
+  "api.sticks.invite_person": (p, h) => { owner(h); const email = String(p.email).toLowerCase(); if (!/^\S+@\S+\.\S+$/.test(email)) throw new No(400, "That doesn't look like an email address."); if (S.people.has(email)) throw new No(409, "taken"); S.invites.set(`sunny.${++S.n}`, { business: "Sunny", email }); return { email, until: day(7) }; },
+  "api.sticks.take_back_invite": (p, h) => { owner(h); const key = [...S.invites].find(([, i]) => i.email === p.email)?.[0]; if (!key) throw new No(404, "gone"); S.invites.delete(key); return { email: p.email }; },
+  "api.sticks.take_off_person": (p, h) => { owner(h); if (!S.team.some((x) => x.user === p.user && x.can_take_off)) throw new No(404, "gone"); S.team = S.team.filter((x) => x.user !== p.user); return { user: p.user }; },
   "api.user.invite": (p) => { const i = S.invites.get(p.key); if (!i) throw new No(410, "This link no longer works."); return i; },
   "api.user.accept_invite": (p) => { const i = S.invites.get(p.key); if (!i) throw new No(410, "This link no longer works."); if (!String(p.name).trim()) throw new No(400, "Type your name."); if (p.password.length < 8) throw new No(422, "Your password needs at least 8 characters.");
-    S.invites.delete(p.key); S.people.set(i.email, { email: i.email, first: p.name.trim().split(" ")[0], pw: p.password, site: "sunny" }); return i; },
+    S.invites.delete(p.key); S.people.set(i.email, { email: i.email, first: p.name.trim().split(" ")[0], pw: p.password, site: "sunny", member: true }); return i; },
   "tenant.api.get_subscription_details": () => ({ plan: "Pro (Monthly)", status: "Active", is_free_plan: 0, is_ai: 1, modules: ["rokct"] }),
   // The signed-in home: figures, and the way to the Sticks server.
   "api.platform.spaces": () => ({ spaces: [{ space: "sticks-platforms", name: "Sticks Platforms", current: true }] }),
@@ -122,6 +127,7 @@ const answers = {
   "api.system.my_sdks": () => ({ sdks: ["agent", "crm", "wallet"] }),
 };
 const whose = (h) => { const who = [...S.people.values()].find((x) => h.authorization === `token K${x.first}:S${x.first}`); if (!who) throw new No(401, "login required"); return who; };
+const owner = (h) => { const who = whose(h); if (who.site !== "sunny" || who.member) throw new No(403, "Only the owner manages the people of a business."); return who; };
 const staff = (h) => { if (whose(h).site) throw new No(403, "not permitted"); };
 // The Sticks server (/sticks-engine at each address): trades that token for a session, then shows what waits and takes the answer.
 function sticks(path, auth, b) {
@@ -130,6 +136,7 @@ function sticks(path, auth, b) {
   const open = S.asks[/^Bearer E(\w+)$/.exec(auth)?.[1]]; if (!open) throw new No(401, "unauthorized");
   const credits = { total: 1268, days: [{ date: day(-1), credits: 600 }, { date: day(0), credits: 668 }] };
   if (path === "/internal/home") return { waiting: { count: open.length, first: open[0] ?? null }, credits, tasks: { open: 5, doing: 2 }, ...(auth === "Bearer EBoss" ? { platform: { credits, claude_spent_usd: 80 } } : {}) };
+  if (path === "/internal/assignments/mine") return { allowed: true, assignments: [{ botId: "s-2", botName: "Naledi", spaceId: "sunny", person: "sipho@made.example", personName: "Sipho Dube", kind: "pa", creditCap: null }] };
   if (path === "/internal/waiting") return { items: open };
   if (path === "/internal/waiting/answer") { const i = open.findIndex((x) => x.message === b.message); if (i < 0) throw new No(409, "not_waiting"); open.splice(i, 1); return { answered: true }; }
   throw new No(404, "not found");
