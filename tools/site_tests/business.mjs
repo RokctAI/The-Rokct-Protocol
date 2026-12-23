@@ -167,6 +167,23 @@ if (await t.signIn(THANDI)) {
     await p.getByRole("link", { name: /Buy boxes/ }).click(); await p.waitForSelector("#note"); check((await p.inputValue("#note")) === "The white ones" && (await p.isChecked("input[value=High]")), "with its note and how important it is");
     await t.press("Remove"); await t.press("Yes, remove it for good"); await t.at("/handson/tasks", "a task is removed"); check(!/Buy boxes/.test(await t.text()), "and gone");
   });
+  await part("your business and VAT", t, async () => {
+    await t.open("/handson/quotes/new"); await p.getByRole("combobox", { name: "Customer" }).fill("Baobab"); await p.getByRole("option", { name: /Baobab Lodge/ }).click();
+    await p.getByRole("combobox", { name: "What for" }).fill("Wedding cake"); await p.fill("#price-0", "2000"); await p.keyboard.press("Tab"); await t.press("Save as a draft");
+    await t.at(/^\/handson\/quotes\/SAL-QTN/, "a quote without VAT is written"); const old = new URL(p.url()).pathname; await t.sees("There is no VAT on this.", "and says so"); await t.looks("quote-no-vat");
+    await p.getByRole("link", { name: "Registered for VAT? Add your number" }).click(); await t.at("/handson/business", "from there the owner finds Your business"); await t.sees("none yet", "which has no VAT number yet");
+    if (size === "phone") await p.getByRole("button", { name: "Open menu" }).click();
+    check(await p.locator("#panel-menu").getByRole("link", { name: "Your business", exact: true }).isVisible(), "the menu has Your business"); await t.picture("menu-business", false);
+    if (size === "phone") await p.getByRole("button", { name: "Close menu" }).click();
+    await t.press("Save the number"); await t.sees("Type your VAT number first.", "an empty number says what is missing");
+    await p.fill("#vat-number", "1234567890"); await t.press("Save the number"); await t.sees("10 digits and starts with 4", "a number that can't be one is refused"); await t.looks("business-refused");
+    await p.fill("#vat-number", "4123 456 789"); check(!/starts with 4\./.test(await t.text()), "and the warning goes when another is typed"); await t.picture("business-typing"); await t.press("Save the number");
+    await t.sees("have VAT on them from now on", "a right one is saved"); await t.sees("4123456789", "and shown"); await t.sees("15%", "with what VAT adds"); await t.looks("business-vat");
+    await t.open(old); await t.sees("before you added your VAT number", "the older draft says that it has no VAT"); await t.looks("quote-old-draft");
+    await p.getByRole("link", { name: "Change", exact: true }).click(); await t.at(/edit$/, "it opens to be changed"); await t.sees("R300.00", "VAT shows while it adds up"); await t.sees("R2,300.00", "and is in the total"); await t.looks("quote-with-vat"); await t.press("Save");
+    await t.sees("R2,300.00", "saved again, the server says the same total"); await t.sees("Before VAT", "with the VAT apart"); check(!/before you added your VAT number/.test(await t.text()), "and the warning is gone");
+    await t.open("/handson/business"); await t.press("We're not registered any more"); await t.picture("business-off"); await t.press("Take the number off"); await t.sees("have no VAT on them from now on", "the number can be taken off"); await t.sees("none yet", "and is gone");
+  });
 }
 // Somebody else's: the other business, a shopper, a bookkeeper, and nobody.
 const a = await person();
@@ -180,13 +197,13 @@ await part("the other business", a, async () => {
 });
 await a.ctx.close();
 const s = await person();
-await part("a shopper", s, async () => { if (!(await s.signIn("shopper@sunny.example"))) return; for (const path of ["customers", "invoices"]) { await s.open(`/handson/${path}`); await s.sees("You don't have the rights for this page.", `a shopper can't open the ${path}`); check(!/Riverside|Green Gate/.test(await s.page.content()), `and nothing of the ${path} is in the page`); } });
+await part("a shopper", s, async () => { if (!(await s.signIn("shopper@sunny.example"))) return; for (const path of ["customers", "invoices", "business"]) { await s.open(`/handson/${path}`); await s.sees("You don't have the rights for this page.", `a shopper can't open the ${path}`); check(!/Riverside|Green Gate/.test(await s.page.content()), `and nothing of the ${path} is in the page`); } });
 await s.ctx.close();
 const b = await person();
-await part("a bookkeeper", b, async () => { if (!(await b.signIn("books@sunny.example"))) return; await b.open("/handson/invoices"); await b.sees("Riverside Coffee", "a bookkeeper works with the invoices"); });
+await part("a bookkeeper", b, async () => { if (!(await b.signIn("books@sunny.example"))) return; await b.open("/handson/invoices"); await b.sees("Riverside Coffee", "a bookkeeper works with the invoices"); await b.open("/handson/business"); await b.sees("Only the owner of the business can change the VAT number.", "but doesn't change the VAT number"); check(!(await b.page.locator("#vat-number").count()), "and finds no box for it"); });
 await b.ctx.close();
 const n = await person();
-await part("nobody", n, async () => { for (const path of ["customers", "quotes/new", "tasks", `invoices/${encodeURIComponent(invoice)}`]) { await n.open(`/handson/${path}`); check(new URL(n.page.url()).pathname === "/login", `signed out, /handson/${path.split("/")[0]} asks to sign in`, n.page.url()); } });
+await part("nobody", n, async () => { for (const path of ["customers", "quotes/new", "tasks", "business", `invoices/${encodeURIComponent(invoice)}`]) { await n.open(`/handson/${path}`); check(new URL(n.page.url()).pathname === "/login", `signed out, /handson/${path.split("/")[0]} asks to sign in`, n.page.url()); } });
 await n.ctx.close();
 // A business whose plan isn't paid: it reads everything, makes two quotes and no invoice, and an export is the way to leave.
 const u = await person(), q = u.page;
