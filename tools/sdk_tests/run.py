@@ -45,7 +45,7 @@ SDKS = {
     "corporate": "corporate/corporate", "polaris": "corporate/polaris", "revenue": "corporate/revenue",
     "vehicle": "corporate/vehicle",
     "depot": "hardware/depot", "desktop": "hardware/desktop", "hardware": "hardware/hardware",
-    "hms": "hardware/hms", "pitch": "hardware/pitch", "telephony": "hardware/telephony",
+    "hms": "hardware/hms", "pitch": "hardware/pitch",
     "auth": "Users/auth", "onboarding": "Users/onboarding", "users": "Users/users",
     "betassist": "commerce/betassist", "booking": "commerce/booking", "forex": "commerce/forex",
     "kitchen": "commerce/kitchen", "loyalty": "commerce/loyalty", "marketplace": "commerce/marketplace",
