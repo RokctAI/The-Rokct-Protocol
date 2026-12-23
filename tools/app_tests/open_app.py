@@ -1,0 +1,284 @@
+#!/usr/bin/env python3
+# Copyright (c) 2026 ROKCT INTELLIGENCE (PTY) LTD
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU Affero General Public License as published
+# by the Free Software Foundation, version 3.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+# GNU Affero General Public License for more details.
+#
+# You should have received a copy of the GNU Affero General Public License
+# along with this program. If not, see <https://www.gnu.org/licenses/>.
+"""Opens one built Android app on an emulator the way a person does, and says whether it opened.
+
+  open_app.py APP.apk                 the app as people install it: it has to stay open and show a page with words on it
+  open_app.py APP.apk --steps OUT     built from open_test.dart: also walks the first screens with made-up data, twice
+
+Needs a running emulator and adb, and nothing but Python. Prints a line for each thing that is wrong, in words of our
+own: the app's own log can quote code, so it goes to OUT (or nowhere) and is never printed.
+Exit code 0: it opened. 1: it didn't. 3: the emulator broke, which says nothing about the app.
+"""
+
+import argparse
+import glob
+import os
+import re
+import struct
+import subprocess
+import sys
+import time
+import zlib
+
+WATCH = 45  # seconds an app is watched after it starts
+SILENCE = 150  # seconds without a word from open_test.dart before we call it stuck
+LIMIT = 1500  # seconds for all steps
+BLANK = 0.004  # a page with less ink than this is empty
+EDGE = 0.06  # part of the height at the top and the bottom that belongs to the phone, not to the app
+
+
+class EmulatorBroke(Exception):
+    pass
+
+
+def adb(*args, timeout=60, raw=False):
+    try:
+        done = subprocess.run(["adb", *args], capture_output=True, timeout=timeout)
+    except subprocess.TimeoutExpired:
+        raise EmulatorBroke(args[0]) from None
+    text = (done.stdout + done.stderr).decode("utf-8", "replace")
+    if done.returncode and re.search(r"device offline|no devices|device '.*' not found|closed", text):
+        raise EmulatorBroke(text.strip()[:200])
+    return done.stdout if raw else text.replace("\r", "")
+
+
+def package_of(apk):
+    sdk = os.environ.get("ANDROID_HOME") or os.environ.get("ANDROID_SDK_ROOT") or "/usr/local/lib/android/sdk"
+    tools = sorted(glob.glob(os.path.join(sdk, "build-tools", "*", "aapt2")))
+    if not tools:
+        sys.exit("No aapt2 on this computer")
+    return subprocess.run([tools[-1], "dump", "packagename", apk], capture_output=True, text=True, check=True).stdout.strip()
+
+
+# ---- what the phone says -------------------------------------------------------------------------------------------
+
+
+def crash_in(log, package):
+    """Why the app closed, from Android's crash log, or ''. Only the kind of error: the rest can quote code."""
+    java = re.search(rf"FATAL EXCEPTION.*\n.*Process: {re.escape(package)}\b.*\n[^\n]*?((?:\w+\.)+\w*(?:Exception|Error))", log)
+    if java:
+        return java.group(1).rsplit(".", 1)[-1]
+    if re.search(rf"FATAL EXCEPTION.*\n.*Process: {re.escape(package)}\b", log):
+        return "an error in the Android part"
+    native = re.search(rf"signal \d+ \((SIG\w+)\)", log)
+    return native.group(1) if native and f">>> {package} <<<" in log else ""
+
+
+def errors_in(log):
+    """How many errors the app caught itself (base_sdk's main.dart writes them), each kind once."""
+    return len(set(re.findall(r"Uncaught (?:Flutter|platform) error: ([^\n]{0,160})", log)))
+
+
+def words_on(dump):
+    """The words and named buttons on the page, from Android's own reading of it (what a screen reader hears)."""
+    found = re.findall(r'(?:text|content-desc)="([^"]*)"', dump)
+    return [w for w in (re.sub(r"&#\d+;|&\w+;|\s+", " ", f).strip() for f in found) if w]
+
+
+def ink(raw):
+    """How much of the page differs from its most common colour, 0 to 1. raw is what adb's screencap writes."""
+    wide, high = struct.unpack("<II", raw[:8])
+    pixels = raw[len(raw) - wide * high * 4:]
+    counts = {}
+    seen = 0
+    for y in range(int(high * EDGE), int(high * (1 - EDGE)), 6):
+        row = y * wide * 4
+        for x in range(0, wide, 6):
+            at = row + x * 4
+            colour = (pixels[at] >> 3, pixels[at + 1] >> 3, pixels[at + 2] >> 3)
+            counts[colour] = counts.get(colour, 0) + 1
+            seen += 1
+    return 1 - max(counts.values()) / seen if seen else 0.0
+
+
+def png(raw):
+    """The same picture as a small PNG, every second pixel."""
+    wide, high = struct.unpack("<II", raw[:8])
+    pixels = memoryview(raw)[len(raw) - wide * high * 4:]
+    lines = bytearray()
+    for y in range(0, high, 2):
+        lines.append(0)
+        row = pixels[y * wide * 4:(y + 1) * wide * 4]
+        line = bytearray(len(range(0, wide, 2)) * 3)
+        for part in range(3):
+            line[part::3] = row[part::8]
+        lines += line
+
+    def chunk(kind, data):
+        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
+
+    head = struct.pack(">IIBBBBB", len(range(0, wide, 2)), len(range(0, high, 2)), 8, 2, 0, 0, 0)
+    return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", head) + chunk(b"IDAT", zlib.compress(bytes(lines), 6)) + chunk(b"IEND", b"")
+
+
+# ---- one opening ---------------------------------------------------------------------------------------------------
+
+
+class Phone:
+    def __init__(self, package, out):
+        self.package, self.out, self.shots = package, out, 0
+
+    def pid(self):
+        found = adb("shell", "pidof", self.package).split()
+        return found[0] if found else ""
+
+    def picture(self, name):
+        raw = adb("exec-out", "screencap", raw=True)
+        if len(raw) < 1000:
+            raise EmulatorBroke("no picture")
+        if self.out:
+            self.shots += 1
+            with open(os.path.join(self.out, f"{self.shots:02d}-{name}.png"), "wb") as f:
+                f.write(png(raw))
+        return raw
+
+    def words(self):
+        """What a screen reader would read out, or None when Android can't tell (a page that never stops moving)."""
+        for _ in range(3):
+            adb("shell", "rm", "-f", "/sdcard/page.xml")
+            adb("shell", "uiautomator", "dump", "/sdcard/page.xml", timeout=90)
+            page = adb("shell", "cat", "/sdcard/page.xml")
+            if "<hierarchy" in page:
+                mine = "".join(re.findall(rf'<node[^>]*package="{re.escape(self.package)}"[^>]*>', page))
+                return words_on(mine)
+            time.sleep(4)
+        return None
+
+    def start(self, again=False):
+        adb("shell", "am", "force-stop", self.package)
+        adb("shell", "setprop", "debug.apptest.again", "1" if again else "0")
+        adb("logcat", "-b", "all", "-c")
+        main = adb("shell", "cmd", "package", "resolve-activity", "--brief", "-c", "android.intent.category.LAUNCHER", self.package)
+        activity = main.split()[-1] if "/" in main else f"{self.package}/.MainActivity"
+        adb("shell", "am", "start", "-n", activity, timeout=120)
+        time.sleep(4)
+        return self.pid()
+
+    def closed(self, pid):
+        """Why the app is no longer the one that was started, or ''."""
+        why = crash_in(adb("logcat", "-b", "crash", "-d"), self.package)
+        if why:
+            return f"it closed itself ({why})"
+        now = self.pid()
+        if not now:
+            return "it closed itself"
+        if now != pid:
+            return "it closed itself and started again"
+        if f"Application Not Responding: {self.package}" in adb("shell", "dumpsys", "window", "windows"):
+            return "it hangs"
+        return ""
+
+    def keep_log(self, name):
+        log = adb("logcat", "-d", timeout=120)
+        if self.out:
+            with open(os.path.join(self.out, f"{name}.log"), "w", encoding="utf-8") as f:
+                f.write(log[-3_000_000:] + "\n--- crash log ---\n" + adb("logcat", "-b", "crash", "-d"))
+        return log
+
+
+def as_installed(phone):
+    """Opens the app and looks at it from outside only, as for a build that people download."""
+    pid = phone.start()
+    if not pid:
+        return [f"start: {crash_in(adb('logcat', '-b', 'crash', '-d'), phone.package) or 'it does not start'}"]
+    end = time.time() + WATCH
+    while time.time() < end:
+        why = phone.closed(pid)
+        if why:
+            return [f"start: {why}"]
+        time.sleep(3)
+    raw = phone.picture("first-page")
+    words = phone.words()
+    why = phone.closed(pid)
+    if why:
+        return [f"start: {why}"]
+    if ink(raw) < BLANK:
+        return ["first page: it is empty"]
+    if words is not None and not words:
+        return ["first page: no words on it, so it never got past its opening picture"]
+    print(f"first page: {len(words) if words is not None else 'some'} words and buttons")
+    return []
+
+
+def with_steps(phone, again):
+    """Lets open_test.dart walk the screens and judges each one. again: only that it opens a second time, signed in."""
+    pid = phone.start(again)
+    wrong, seen, heard, began = [], 0, time.time(), time.time()
+    if not pid:
+        return [f"start: {crash_in(adb('logcat', '-b', 'crash', '-d'), phone.package) or 'it does not start'}"], 0
+    while True:
+        said = re.findall(r"APPTEST ?: (\S+) (\S+) ?(.*)", adb("logcat", "-d", "-s", "APPTEST:I"))
+        for kind, key, rest in said[seen:]:
+            seen += 1
+            heard = time.time()
+            if kind == "BAD":
+                wrong.append(f"{key}: {rest}")
+            elif kind == "PAGE" and ink(phone.picture(key)) < BLANK:
+                wrong.append(f"{key}: the page is empty")
+            elif kind == "DONE":
+                return wrong, int(key)
+        why = phone.closed(pid)
+        if why:
+            last = said[-1][1] if said else "start"
+            return [*wrong, f"after {last}: {why}"], 0
+        if time.time() - heard > SILENCE or time.time() - began > LIMIT:
+            phone.picture("stuck")
+            return [*wrong, f"after {said[-1][1] if said else 'start'}: it got stuck"], 0
+        time.sleep(1)
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("apk")
+    ap.add_argument("--steps", action="store_true", help="the APK is built from open_test.dart")
+    ap.add_argument("--out", default="", help="folder for the pictures and the app's log")
+    a = ap.parse_args()
+    if a.out:
+        os.makedirs(a.out, exist_ok=True)
+    package = package_of(a.apk)
+    phone = Phone(package, a.out)
+    adb("wait-for-device", timeout=300)
+    adb("shell", "settings", "put", "secure", "immersive_mode_confirmations", "confirmed")
+    adb("uninstall", package)
+    # -g: Android's own questions (notifications, place) would cover the page.
+    said = adb("install", "-g", a.apk, timeout=600)
+    if "Success" not in said:
+        reason = re.search(r"INSTALL_\w+", said)
+        if not reason:
+            raise EmulatorBroke("install")
+        print(f"install: Android refuses it ({reason.group(0)})")
+        return 1
+    if a.steps:
+        wrong, pages = with_steps(phone, False)
+        errors = errors_in(phone.keep_log("walk"))
+        print(f"{pages} pages walked, {errors} errors it caught itself")
+        if not wrong:
+            second, _ = with_steps(phone, True)
+            phone.keep_log("second-start")
+            wrong += [f"second start, {w}" for w in second]
+    else:
+        wrong = as_installed(phone)
+        print(f"{errors_in(phone.keep_log('as-installed'))} errors it caught itself")
+    for line in wrong:
+        print("WRONG " + line)
+    return 1 if wrong else 0
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main())
+    except EmulatorBroke as e:
+        print(f"The emulator broke: {e}")
+        sys.exit(3)

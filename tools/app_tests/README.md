@@ -1,0 +1,31 @@
+# Open every phone app before people do
+
+Each app here is put together as its release build does it, installed on an Android emulator and opened, two ways:
+
+- **steps**: with made-up data. It walks the app's guided tour: the welcome, signing in, home and the pages after it. Then it
+  opens the app a second time, signed in.
+- **installed**: the release build, with nothing behind it, as on a phone without a connection.
+
+It fails when the app closes itself, starts again by itself, hangs, gets stuck, or shows a page that is empty, broken or has
+nothing to read on it. The settings, the Google file and the signing key are made up: no live server or account is touched.
+
+```bash
+python3 tools/sdk_tests/ask.py --app paas_driver --ref zones=my-branch --pictures
+python3 tools/sdk_tests/ask.py --app all
+```
+
+- Name an app by its repo. `--ref REPO=BRANCH` takes a branch of an SDK, or of the app itself, in place of main.
+- `--how steps` or `--how installed` does one of the two. `--pictures` brings every page back to `~/.sdk_tests/`.
+- What went wrong is in the answer, in our own words. The app's own log quotes code, so it comes back sealed.
+- An app takes about half an hour, most of it building.
+
+When: before an app is released, and after a change to how an app starts (`main.dart`, a boot hook, sign-in, the home page).
+
+What is in it:
+
+- `apps.py`: puts an app together, builds it, prints the answer. A new app: add its repo to `APPS`.
+- `open_app.py`: opens one APK on an emulator and judges it. Needs only Python and adb, so a release can use it on its own file.
+- `open_test.dart`: goes into the app for "steps" and looks at each page from the inside. The steps themselves are the tour's
+  (`tour/app.tour.yaml` in the app, `templates/tour/` in the SDKs), so a new page in the tour is tested too.
+- `known.json`: what is wrong today, by the start of its line, with the queue item that mends it. The nightly run fails when one
+  is mended: take the line out then. Never put a new fault in it without an item on the agent queue.
