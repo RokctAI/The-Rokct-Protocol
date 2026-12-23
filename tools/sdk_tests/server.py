@@ -223,6 +223,17 @@ def calls(work):
     run.say(f"RESULT calls: {'passed' if done.returncode == 0 else 'failed'}, {counts.group(0) if counts else 'no counts'}")
     if done.returncode:
         run.seal("FAILED calls\n" + said)
+    return int(done.returncode != 0) | web_pages(work)
+
+
+def web_pages(work):
+    """Is a page of any SDK missing from usesticks.com without anybody saying so? The names stay sealed."""
+    done = subprocess.run([sys.executable, os.path.join(os.path.dirname(CHILD), os.pardir, "check_sticks_web.py"), work],
+                          stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    said = done.stdout.decode("utf-8", "replace")
+    run.say("RESULT usesticks.com's pages: " + ("passed" if done.returncode == 0 else "failed, some are missing and nobody said so"))
+    if done.returncode:
+        run.seal("FAILED usesticks.com's pages (tools/check_sticks_web.py)\n" + said)
     return int(done.returncode != 0)
 
 
