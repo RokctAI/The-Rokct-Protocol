@@ -53,7 +53,7 @@ SDKS = {
     "erp": "pay/erp", "payments": "pay/payments", "wallet": "pay/wallet",
     "calc": "productivity/calc", "crm": "productivity/crm", "processing": "productivity/processing",
     "productivity": "productivity/productivity", "projects": "productivity/projects",
-    "delivery": "zones/delivery", "weather": "zones/weather", "zones": "zones/zones",
+    "delivery": "zones/delivery", "map": "zones/map", "weather": "zones/weather", "zones": "zones/zones",
 }
 REPOS = sorted({folder.split("/")[0] for folder in SDKS.values()})
 SEALED_MAX = 400_000  # bytes of detail kept, before compression
