@@ -89,6 +89,14 @@ def put(site, work, repos):
         done.append(sdk["name"])
     with open(lock_path, "w", encoding="utf-8") as f:
         json.dump(lock, f, indent=2)
+    state_path = os.path.join(site, ".rokct", "cache", "install_state.json")  # what the replaced SDKs put in last time
+    if os.path.exists(state_path):
+        with open(state_path, encoding="utf-8") as f:
+            state = json.load(f)
+        for name in done:
+            state.get("packages", {}).pop(name, None)
+        with open(state_path, "w", encoding="utf-8") as f:
+            json.dump(state, f, indent=2)
     return done
 
 

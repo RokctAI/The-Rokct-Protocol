@@ -59,9 +59,12 @@ class SiteTests(unittest.TestCase):
                 sdks.append({"name": f"{sdk}_sdk", "git": f"https://github.com/RokctAI/{repo}", "path": f"../{repo}/{sdk}/nextjs",
                              "cache": f".rokct/cache/{sdk}", "version": "site", "content_sha256": "old", "install_py_sha256": "old"})
             put("site/.rokct/lock.json", json.dumps({"sdks": sdks}))
+            put("site/.rokct/cache/install_state.json", json.dumps({"packages": {"auth_sdk": {"integrations": ["old"]}, "agent_sdk": {}}}))
             self.assertEqual(with_sdks.put(os.path.join(tmp, "site"), os.path.join(tmp, "work"), ["Users"]), ["auth_sdk"])
             with open(os.path.join(tmp, "site/.rokct/lock.json"), encoding="utf-8") as f:
                 auth, agent = json.load(f)["sdks"]
+            with open(os.path.join(tmp, "site/.rokct/cache/install_state.json"), encoding="utf-8") as f:
+                self.assertEqual(json.load(f), {"packages": {"agent_sdk": {}}})  # nothing the old copy put in comes back
             cache = os.path.join(tmp, "site/.rokct/cache/auth")
             self.assertEqual(sorted(os.listdir(cache)), ["install.py", "manifest.json"])
             self.assertEqual((auth["version"], auth["content_sha256"]), ("work", with_sdks.content(cache)))
