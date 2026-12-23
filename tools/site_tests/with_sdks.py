@@ -59,6 +59,16 @@ def put(site, work, repos):
         done.append(sdk["name"])
     with open(lock_path, "w", encoding="utf-8") as f:
         json.dump(lock, f, indent=2)
+    # The installers write down the lines they put into shared files and put the old ones back too: a line an SDK has
+    # changed since, like a menu entry, would then stand there twice.
+    state_path = os.path.join(site, ".rokct", "cache", "install_state.json")
+    if os.path.exists(state_path):
+        with open(state_path, encoding="utf-8") as f:
+            state = json.load(f)
+        for name in done:
+            state.get("packages", {}).get(name, {}).pop("integrations", None)
+        with open(state_path, "w", encoding="utf-8") as f:
+            json.dump(state, f, indent=2)
     return done
 
 
