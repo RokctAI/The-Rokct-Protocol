@@ -50,6 +50,7 @@ const say = (message, status_code = 200, data) => ({ message, status_code, ...(d
 const checkout = (o) => ({ url: "https://sandbox.payfast.co.za/eng/process", fields: { merchant_id: "10000100", merchant_key: "made-up", frequency: "3", ...o, subscription_type: "1", cycles: "0", signature: "made-up" } });
 const slug = (s) => s.toLowerCase().replace(/[^a-z0-9]+/g, "").slice(0, 40);
 
+const asksFirst = (title, message) => ({ status: "failed", alert: { title, message } }); // a question: nothing is made yet
 function signUp(p) {
   const email = String(p.email).trim().toLowerCase();
   if (p.password.length < 8) throw new No(417, "Password must be at least 8 characters long.");
@@ -59,9 +60,9 @@ function signUp(p) {
   const pl = S.plans.find((x) => x.plan_name === p.plan);
   if (!pl) throw new No(417, `Subscription Plan '${p.plan}' not found.`);
   const yes = String(p.agreed ?? "").split(",");
-  if (p.profile_type !== "life" && S.names.has(p.company_name.trim().toLowerCase()) && !yes.includes("same_name")) throw new No(417, `A business called '${p.company_name}' is already here.`);
+  if (p.profile_type !== "life" && S.names.has(p.company_name.trim().toLowerCase()) && !yes.includes("same_name")) return asksFirst("Name In Use", `A business called '${p.company_name}' is already here.`);
   const back = S.left.has(email), per = pl.billing_cycle === "Yearly" ? "year" : "month";
-  if (back && !yes.includes("pay_today")) throw new No(417, `You have had your free days. You pay R${Math.round(rand(pl))} today, then R${Math.round(rand(pl))} a ${per}.`);
+  if (back && !yes.includes("pay_today")) return asksFirst("Welcome Back", `You have had your free days. You pay R${Math.round(rand(pl))} today, then R${Math.round(rand(pl))} a ${per}.`);
   const code = (p.voucher_code ?? "").trim().toUpperCase(); const coupon = S.coupons[code];
   if (code && !coupon) throw new No(417, "That coupon code is not valid. Please check it and try again.");
   if (coupon?.no) throw new No(417, coupon.no);
@@ -91,7 +92,7 @@ const answers = {
   "control:payfast_signup_status": (p) => { const r = [...S.signups.values()].find((x) => x.claim === p.claim); if (!r) return { state: "unknown" };
     const out = { state: r.state, site_name: r.token ? `${r.site}.usesticks.com` : null, email: r.email, nothing_today: r.days > 0, ...(r.message ? { message: r.message } : {}) };
     if (r.token && !r.handed) { r.handed = true; out.onboarding_token = r.token; } return out; },
-  "control:onboarding_state": (p) => ({ email_verified: !!session(p.session_token).done }),
+  "control:onboarding_state": (p) => { const c = session(p.session_token); return { email_verified: !!c.done, can_change_email: !c.done && !c.email.endsWith("@older.example") }; },
   "control:onboarding_verify_pin": (p) => { const c = session(p.session_token); if (c.done) return { verified: true }; if (c.old) throw new No(417, "That code has expired. Send a new one."); if (c.tries <= 0) throw new No(417, "Too many wrong codes. Send a new one.");
     if (p.pin !== c.code) { c.tries--; throw new No(417, c.tries ? `That code isn't right. ${c.tries} ${c.tries === 1 ? "try" : "tries"} left.` : "Too many wrong codes. Send a new one."); } c.done = true; return { verified: true }; },
   "control:onboarding_resend_pin": (p) => { const c = session(p.session_token); if (c.sent && Date.now() - c.sent < 6e4) throw new No(417, "Please wait 60 seconds before asking for a new code."); const both = !c.old && c.tries > 0; Object.assign(c, { before: both ? c.code : null, code: String(100000 + ((++S.n * 7919) % 899999)), tries: 3, sent: Date.now(), old: false }); return { sent: true, resend_after: 60, both_work: both }; },
