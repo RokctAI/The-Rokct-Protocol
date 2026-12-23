@@ -54,12 +54,9 @@ def plan(wanted):
     return [{"site": n, "size": s} for n in names for s in SIZES]
 
 
-PARTS = tuple(run.REPOS) + ("control",)  # the repos a website is put together from; control has no app, but it has pages
-
-
 def fetch(work, site):
     others = sorted(set(refs()) - {site})
-    known = set(PARTS)
+    known = set(run.REPOS)
     if set(others) - known - set(SITES):
         sys.exit("refs names a repo no website uses. Known: " + " ".join(sorted(known)))
     run.REPOS = [site] + [r for r in others if r in known]
@@ -80,7 +77,7 @@ def wait_for(url, seconds):
 def test(work, site, size):
     folder, out = os.path.join(work, site), os.path.join(work, "out")
     os.makedirs(out, exist_ok=True)
-    sdks = [r for r in refs() if r in PARTS]
+    sdks = [r for r in refs() if r in run.REPOS]
     if sdks:
         run.say("From the branches: " + ", ".join(with_sdks.put(folder, work, sdks)))
     for cmd in (["npm", "ci", "--no-audit", "--no-fund"], ["bash", "scripts/compose.sh"], ["npm", "run", "build"]):
