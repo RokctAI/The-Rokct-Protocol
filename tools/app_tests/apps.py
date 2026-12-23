@@ -31,6 +31,7 @@ import re
 import shutil
 import subprocess
 import sys
+import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PROTOCOL = os.path.dirname(os.path.dirname(HERE))
@@ -180,6 +181,18 @@ def sign_ourselves(folder):
     return True
 
 
+def build_apk(args, folder):
+    """Builds, and tries again when only a download failed: Maven turns GitHub's computers away now and then."""
+    for wait in (60, 180, 0):
+        start = len(run.LOG)
+        code = run.quiet(args, folder)
+        said = "".join(run.LOG[start:])
+        if not code or not wait or not re.search(r"status code (429|5\d\d)|Could not GET|Read timed out|Connection reset", said):
+            return code
+        run.say(f"a download failed, trying again in {wait} seconds")
+        time.sleep(wait)
+
+
 def build(work, app, how):
     folder, out = os.path.join(work, app), os.path.join(work, "out")
     os.makedirs(out, exist_ok=True)
@@ -197,7 +210,7 @@ def build(work, app, how):
         else:
             ready = sign_ourselves(folder)
             args += ["--release"]
-        if not ready or run.quiet(args, folder):
+        if not ready or build_apk(args, folder):
             run.say(f"RESULT {app}: not opened, it does not build ({kind})")
             run.seal("".join(run.LOG))
             return 1
