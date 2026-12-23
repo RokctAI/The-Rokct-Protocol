@@ -61,7 +61,11 @@ class ServerTests(unittest.TestCase):
         self.work = self.tmp.name
         for name in ("SEAL_CERT", "RUNNER_TEMP"):
             old = os.environ.pop(name, None)
-            self.addCleanup(lambda n=name, o=old: os.environ.pop(n, None) if o is None else os.environ.update({n: o}))
+            self.addCleanup(
+                lambda n=name, o=old: (
+                    os.environ.pop(n, None) if o is None else os.environ.update({n: o})
+                )
+            )
 
     def write(self, path, text=""):
         path = os.path.join(self.work, path)
@@ -76,17 +80,32 @@ class ServerTests(unittest.TestCase):
         return code, out.getvalue()
 
     def test_it_finds_the_folders_in_use_and_leaves_the_old_ones(self):
-        for path in ("pay/wallet/pulsar/cmds_tests/test_a.py", "pay/wallet/nextjs/tests/test_b.py",
-                     "pay/wallet/frappe/tests/test_old.py", "pay/wallet/pulsar/cmds_tests/helper.py",
-                     "pay/scripts/test_c.py"):
+        for path in (
+            "pay/wallet/pulsar/cmds_tests/test_a.py",
+            "pay/wallet/nextjs/tests/test_b.py",
+            "pay/wallet/frappe/tests/test_old.py",
+            "pay/wallet/pulsar/cmds_tests/helper.py",
+            "pay/scripts/test_c.py",
+        ):
             self.write(path)
         self.write("core/pulsar/tests/plans/test_d.py")
-        found = [(name, os.path.relpath(top, self.work), modules)
-                 for repo in ("pay", "core") for name, top, modules in server.sets(self.work, repo)]
-        self.assertEqual(sorted(found), [
-            ("core/pulsar/tests/plans", "core/pulsar", ["tests.plans.test_d"]),
-            ("pay/wallet/nextjs/tests", "pay/wallet/nextjs/tests", ["test_b"]),
-            ("pay/wallet/pulsar/cmds_tests", "pay/wallet/pulsar", ["cmds_tests.test_a"])])
+        found = [
+            (name, os.path.relpath(top, self.work), modules)
+            for repo in ("pay", "core")
+            for name, top, modules in server.sets(self.work, repo)
+        ]
+        self.assertEqual(
+            sorted(found),
+            [
+                ("core/pulsar/tests/plans", "core/pulsar", ["tests.plans.test_d"]),
+                ("pay/wallet/nextjs/tests", "pay/wallet/nextjs/tests", ["test_b"]),
+                (
+                    "pay/wallet/pulsar/cmds_tests",
+                    "pay/wallet/pulsar",
+                    ["cmds_tests.test_a"],
+                ),
+            ],
+        )
 
     def test_passed_and_skipped_are_counted(self):
         self.write("pay/wallet/pulsar/cmds_tests/__init__.py")
@@ -134,9 +153,13 @@ class ServerTests(unittest.TestCase):
         folder = os.path.join(self.tmp.name, "agent", ".rokct", "tools")
         os.makedirs(folder)
         if tool:
-            with open(os.path.join(folder, "missing_calls.py"), "w", encoding="utf-8") as f:
+            with open(
+                os.path.join(folder, "missing_calls.py"), "w", encoding="utf-8"
+            ) as f:
                 f.write(textwrap.dedent(tool))
-            with open(os.path.join(folder, "missing_calls_known.txt"), "w", encoding="utf-8"):
+            with open(
+                os.path.join(folder, "missing_calls_known.txt"), "w", encoding="utf-8"
+            ):
                 pass
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
@@ -150,11 +173,16 @@ class ServerTests(unittest.TestCase):
             sys.exit(1 if "--check" in sys.argv else 5)
         """)
         self.assertEqual(code, 1)
-        self.assertIn("RESULT calls: failed, 9 calls named, 1 not on the server, 1 of them new", said)
+        self.assertIn(
+            "RESULT calls: failed, 9 calls named, 1 not on the server, 1 of them new",
+            said,
+        )
         self.assertNotIn("private", said)
 
     def test_calls_that_all_have_an_answer_pass(self):
-        code, said = self.calls("""print("9 calls named, 0 not on the server, 0 of them new")""")
+        code, said = self.calls(
+            """print("9 calls named, 0 not on the server, 0 of them new")"""
+        )
         self.assertEqual(code, 0)
         self.assertIn("RESULT calls: passed", said)
 
@@ -168,7 +196,9 @@ class ServerTests(unittest.TestCase):
 
     def test_tests_see_neither_the_key_nor_the_token(self):
         self.write("pay/wallet/pulsar/cmds_tests/__init__.py")
-        self.write("pay/wallet/pulsar/cmds_tests/test_a.py", """
+        self.write(
+            "pay/wallet/pulsar/cmds_tests/test_a.py",
+            """
             import os
             import unittest
 
@@ -176,7 +206,8 @@ class ServerTests(unittest.TestCase):
                 def test_env(self):
                     self.assertNotIn("SEAL_CERT", os.environ)
                     self.assertNotIn("GH_TOKEN", os.environ)
-        """)
+        """,
+        )
         os.environ["SEAL_CERT"] = "x"
         self.addCleanup(os.environ.pop, "SEAL_CERT", None)
         self.assertEqual(self.run_repo("pay")[0], 0)

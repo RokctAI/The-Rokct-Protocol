@@ -39,21 +39,50 @@ import zlib
 
 # SDK name -> its folder: the repo, then the path in it.
 SDKS = {
-    "agent": "agent/agent", "fav": "agent/fav", "lms": "agent/lms", "radio": "agent/radio",
-    "replay": "agent/replay", "subscriptions": "agent/subscriptions",
-    "base": "core/base", "comms": "core/comms", "launch": "core/launch", "telemetry": "core/telemetry",
-    "corporate": "corporate/corporate", "polaris": "corporate/polaris", "revenue": "corporate/revenue",
+    "agent": "agent/agent",
+    "fav": "agent/fav",
+    "lms": "agent/lms",
+    "radio": "agent/radio",
+    "replay": "agent/replay",
+    "subscriptions": "agent/subscriptions",
+    "base": "core/base",
+    "comms": "core/comms",
+    "launch": "core/launch",
+    "telemetry": "core/telemetry",
+    "corporate": "corporate/corporate",
+    "polaris": "corporate/polaris",
+    "revenue": "corporate/revenue",
     "vehicle": "corporate/vehicle",
-    "depot": "hardware/depot", "desktop": "hardware/desktop", "hardware": "hardware/hardware",
-    "hms": "hardware/hms", "pitch": "hardware/pitch",
-    "auth": "Users/auth", "onboarding": "Users/onboarding", "users": "Users/users",
-    "betassist": "commerce/betassist", "booking": "commerce/booking", "forex": "commerce/forex",
-    "kitchen": "commerce/kitchen", "loyalty": "commerce/loyalty", "marketplace": "commerce/marketplace",
-    "merchants": "commerce/merchants", "orders": "commerce/orders", "products": "commerce/products", "promotions": "commerce/promotions",
-    "erp": "pay/erp", "payments": "pay/payments", "wallet": "pay/wallet",
-    "calc": "productivity/calc", "crm": "productivity/crm", "processing": "productivity/processing",
-    "productivity": "productivity/productivity", "projects": "productivity/projects",
-    "delivery": "zones/delivery", "map": "zones/map", "weather": "zones/weather", "zones": "zones/zones",
+    "depot": "hardware/depot",
+    "desktop": "hardware/desktop",
+    "hardware": "hardware/hardware",
+    "hms": "hardware/hms",
+    "pitch": "hardware/pitch",
+    "auth": "Users/auth",
+    "onboarding": "Users/onboarding",
+    "users": "Users/users",
+    "betassist": "commerce/betassist",
+    "booking": "commerce/booking",
+    "forex": "commerce/forex",
+    "kitchen": "commerce/kitchen",
+    "loyalty": "commerce/loyalty",
+    "marketplace": "commerce/marketplace",
+    "merchants": "commerce/merchants",
+    "orders": "commerce/orders",
+    "products": "commerce/products",
+    "promotions": "commerce/promotions",
+    "erp": "pay/erp",
+    "payments": "pay/payments",
+    "wallet": "pay/wallet",
+    "calc": "productivity/calc",
+    "crm": "productivity/crm",
+    "processing": "productivity/processing",
+    "productivity": "productivity/productivity",
+    "projects": "productivity/projects",
+    "delivery": "zones/delivery",
+    "map": "zones/map",
+    "weather": "zones/weather",
+    "zones": "zones/zones",
 }
 REPOS = sorted({folder.split("/")[0] for folder in SDKS.values()})
 SEALED_MAX = 400_000  # bytes of detail kept, before compression
@@ -73,13 +102,24 @@ def quiet(cmd, cwd, env=None):
     """Runs cmd, keeps its output for the sealed block, returns the exit code."""
     # On Windows flutter and dart are .bat files, which only their full name starts.
     program = shutil.which(cmd[0]) or cmd[0]
-    done = subprocess.run([program, *cmd[1:]], cwd=cwd, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
-    LOG.append(f"\n$ {' '.join(cmd)}  (exit {done.returncode})\n" + done.stdout.decode("utf-8", "replace"))
+    done = subprocess.run(
+        [program, *cmd[1:]],
+        cwd=cwd,
+        env=env,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+    )
+    LOG.append(
+        f"\n$ {' '.join(cmd)}  (exit {done.returncode})\n"
+        + done.stdout.decode("utf-8", "replace")
+    )
     return done.returncode
 
 
 def plan(wanted):
-    names = sorted(SDKS) if wanted.strip() == "all" else wanted.replace(",", " ").split()
+    names = (
+        sorted(SDKS) if wanted.strip() == "all" else wanted.replace(",", " ").split()
+    )
     unknown = [n for n in names if n not in SDKS]
     if unknown or not names:
         sys.exit("Unknown SDK. Known: " + " ".join(sorted(SDKS)))
@@ -90,28 +130,63 @@ def fetch(work):
     refs = json.loads(os.environ.get("REFS") or "{}")
     token = os.environ["GH_TOKEN"]
     basic = base64.b64encode(f"x-access-token:{token}".encode()).decode()
-    env = dict(os.environ, GIT_CONFIG_COUNT="1", GIT_TERMINAL_PROMPT="0",
-               GIT_CONFIG_KEY_0="http.https://github.com/.extraheader",
-               GIT_CONFIG_VALUE_0=f"AUTHORIZATION: basic {basic}")
+    env = dict(
+        os.environ,
+        GIT_CONFIG_COUNT="1",
+        GIT_TERMINAL_PROMPT="0",
+        GIT_CONFIG_KEY_0="http.https://github.com/.extraheader",
+        GIT_CONFIG_VALUE_0=f"AUTHORIZATION: basic {basic}",
+    )
     unknown = set(refs) - set(REPOS)
     if unknown:
         sys.exit("refs names a repo this run does not use. Known: " + " ".join(REPOS))
-    if any(not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._/-]*", str(ref)) for ref in refs.values()):
+    if any(
+        not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._/-]*", str(ref))
+        for ref in refs.values()
+    ):
         sys.exit("refs holds a name that is not a branch or a commit")
     for repo in REPOS:
         folder = os.path.join(work, repo)
         os.makedirs(folder)
-        ok = (quiet(["git", "init", "-q"], folder) == 0
-              and quiet(["git", "fetch", "-q", "--depth", "1", f"https://github.com/RokctAI/{repo}",
-                         refs.get(repo, "main")], folder, env) == 0
-              and quiet(["git", "checkout", "-q", "FETCH_HEAD"], folder) == 0)
+        ok = (
+            quiet(["git", "init", "-q"], folder) == 0
+            and quiet(
+                [
+                    "git",
+                    "fetch",
+                    "-q",
+                    "--depth",
+                    "1",
+                    f"https://github.com/RokctAI/{repo}",
+                    refs.get(repo, "main"),
+                ],
+                folder,
+                env,
+            )
+            == 0
+            and quiet(["git", "checkout", "-q", "FETCH_HEAD"], folder) == 0
+        )
         if not ok:
             sys.exit(f"Could not fetch {repo} at {refs.get(repo, 'main')}")
-        head = subprocess.run(["git", "rev-parse", "HEAD"], cwd=folder, capture_output=True, text=True).stdout.strip()
+        head = subprocess.run(
+            ["git", "rev-parse", "HEAD"], cwd=folder, capture_output=True, text=True
+        ).stdout.strip()
         say(f"{repo}: {refs.get(repo, 'main')} at {head[:12]}")
     if os.environ.get("PICTURES") == "1":
         folder = os.path.join(work, FACES[0])
-        if quiet(["git", "clone", "-q", "--depth", "1", f"https://github.com/RokctAI/{FACES[0]}", folder], work, env):
+        if quiet(
+            [
+                "git",
+                "clone",
+                "-q",
+                "--depth",
+                "1",
+                f"https://github.com/RokctAI/{FACES[0]}",
+                folder,
+            ],
+            work,
+            env,
+        ):
             sys.exit("Could not fetch the faces the pictures use")
     # Some pubspecs write this folder's name in lower case (Windows takes either).
     if not os.path.exists(os.path.join(work, "users")):
@@ -179,7 +254,12 @@ def add_words(base, folders):
 
 def read_results(path):
     """Counts and failures from flutter's JSON reporter file."""
-    names, errors, counts, failures = {}, {}, {"passed": 0, "failed": 0, "skipped": 0}, []
+    names, errors, counts, failures = (
+        {},
+        {},
+        {"passed": 0, "failed": 0, "skipped": 0},
+        [],
+    )
     finished = False
     if not os.path.isfile(path):
         return counts, failures, finished
@@ -197,7 +277,11 @@ def read_results(path):
                 t = e["test"]
                 names[t["id"]] = f"{suites.get(t.get('suiteID'), '')}: {t['name']}"
             elif kind in ("error", "print"):
-                text = f"{e.get('error', '')}\n{e.get('stackTrace', '')}" if kind == "error" else e.get("message", "")
+                text = (
+                    f"{e.get('error', '')}\n{e.get('stackTrace', '')}"
+                    if kind == "error"
+                    else e.get("message", "")
+                )
                 errors.setdefault(e.get("testID"), []).append(text)
             elif kind == "testDone":
                 bad = e.get("result") != "success"
@@ -207,7 +291,9 @@ def read_results(path):
                 counts[key] += 1
                 if bad:
                     text = "\n".join(errors.get(e["testID"], []))
-                    failures.append(f"FAILED {names.get(e['testID'], '?')}\n{text[:6000]}")
+                    failures.append(
+                        f"FAILED {names.get(e['testID'], '?')}\n{text[:6000]}"
+                    )
             elif kind == "done":
                 finished = e.get("success") is not None
     return counts, failures, finished
@@ -216,18 +302,24 @@ def read_results(path):
 def seal(text):
     cert = (os.environ.get("SEAL_CERT") or "").strip()
     if not cert:
-        say("No certificate was given, so the details are dropped. Use tools/sdk_tests/ask.py.")
+        say(
+            "No certificate was given, so the details are dropped. Use tools/sdk_tests/ask.py."
+        )
         return
     raw = text.encode()
     if len(raw) > SEALED_MAX:
-        raw = raw[: SEALED_MAX // 2] + b"\n\n... cut ...\n\n" + raw[-SEALED_MAX // 2:]
+        raw = raw[: SEALED_MAX // 2] + b"\n\n... cut ...\n\n" + raw[-SEALED_MAX // 2 :]
     send(raw, "SEALED")
 
 
 def seal_pictures(sdk, folder):
     """Sends back every PNG the tests drew under build/render."""
-    found = sorted(os.path.join(at, name) for at, _, names in os.walk(os.path.join(folder, "build", "render"))
-                   for name in names if name.endswith(".png"))
+    found = sorted(
+        os.path.join(at, name)
+        for at, _, names in os.walk(os.path.join(folder, "build", "render"))
+        for name in names
+        if name.endswith(".png")
+    )
     say(f"{sdk}: {len(found)} pictures drawn")
     if sum(map(os.path.getsize, found)) > PICTURES_MAX:
         say("They are too big to send back. Ask for fewer test files.")
@@ -245,15 +337,27 @@ def send(raw, word):
     cert_file = os.path.join(os.environ.get("RUNNER_TEMP", "/tmp"), "seal.pem")
     with open(cert_file, "wb") as f:
         f.write(base64.b64decode(cert))
-    done = subprocess.run(["openssl", "cms", "-encrypt", "-binary", "-aes256", "-outform", "DER", cert_file],
-                          input=zlib.compress(raw, 9), capture_output=True)
+    done = subprocess.run(
+        [
+            "openssl",
+            "cms",
+            "-encrypt",
+            "-binary",
+            "-aes256",
+            "-outform",
+            "DER",
+            cert_file,
+        ],
+        input=zlib.compress(raw, 9),
+        capture_output=True,
+    )
     if done.returncode:
         say("The certificate could not be used, so the details are dropped.")
         return
     body = base64.b64encode(done.stdout).decode()
     say(f"{word}-BEGIN")
     for i in range(0, len(body), WIDTH):
-        say(f"{word} " + body[i:i + WIDTH])
+        say(f"{word} " + body[i : i + WIDTH])
     say(f"{word}-END")
 
 
@@ -295,12 +399,19 @@ def test(sdk, work, args):
     env = dict(os.environ)
     pictures = env.get("PICTURES") == "1"
     if pictures:
-        env.update({flag: "1" for flag in PICTURE_FLAGS}, RENDER_FONT_DIR=os.path.join(work, *FACES))
-    code = quiet(["flutter", "test", "--file-reporter", f"json:{results}", *args], folder, env)
+        env.update(
+            {flag: "1" for flag in PICTURE_FLAGS},
+            RENDER_FONT_DIR=os.path.join(work, *FACES),
+        )
+    code = quiet(
+        ["flutter", "test", "--file-reporter", f"json:{results}", *args], folder, env
+    )
     if pictures:
         seal_pictures(sdk, folder)
     counts, failures, finished = read_results(results)
-    say(f"RESULT {sdk}: {counts['passed']} passed, {counts['failed']} failed, {counts['skipped']} skipped")
+    say(
+        f"RESULT {sdk}: {counts['passed']} passed, {counts['failed']} failed, {counts['skipped']} skipped"
+    )
     if code == 0 and finished and not counts["failed"]:
         return 0
     seal("\n\n".join(failures) or "".join(LOG)[-60000:])
