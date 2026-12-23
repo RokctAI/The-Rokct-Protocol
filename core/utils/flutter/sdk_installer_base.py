@@ -302,6 +302,62 @@ def _render_template_text(file_src, file_dest, sdk_name):
     return content
 
 
+# Where the SDKs' manifests put their Android Kotlin files. The release build
+# moves this folder to the app's own package, except in an app that already has
+# a folder of its own there (Radio): it then builds only that folder, and the
+# SDKs' files were left out of the app without a word.
+SDK_KOTLIN_PACKAGE = "com.app.demo"
+_KOTLIN_ROOT = "android/app/src/main/kotlin/"
+_kotlin_package = None
+
+
+def app_kotlin_package():
+    """The package the SDKs' Kotlin files get in this app: what the app asks
+    for as "kotlin_package" in .rokct/config/own_files.json, or the SDKs' own."""
+    global _kotlin_package
+    if _kotlin_package is None:
+        _kotlin_package = SDK_KOTLIN_PACKAGE
+        path = os.path.join(PROJECT_ROOT, ".rokct", "config", "own_files.json")
+        if os.path.exists(path):
+            try:
+                with open(path, "r", encoding="utf-8") as f:
+                    asked = json.load(f).get("kotlin_package")
+            except (OSError, ValueError, AttributeError):
+                asked = None  # check_host_copies() stops the compose on a broken list
+            if asked is not None:
+                if not re.fullmatch(r"[a-z_]\w*(\.[a-z_]\w*)+", str(asked)):
+                    raise SystemExit(
+                        f"[!] Compose FAILED: kotlin_package {asked!r} in own_files.json is not an Android package"
+                    )
+                _kotlin_package = asked
+    return _kotlin_package
+
+
+def _to_app_package(rel):
+    """`rel` (forward slashes), with the SDKs' Kotlin folder turned into the app's."""
+    home = _KOTLIN_ROOT + SDK_KOTLIN_PACKAGE.replace(".", "/")
+    if rel == home or rel.startswith(home + "/"):
+        return _KOTLIN_ROOT + app_kotlin_package().replace(".", "/") + rel[len(home) :]
+    return rel
+
+
+def _install_bytes(file_src, file_dest, sdk_name):
+    """What an install writes for one template, line endings as in the SDK."""
+    if file_dest.endswith(TEXT_SUBSTITUTION_EXTENSIONS):
+        return _render_template_text(file_src, file_dest, sdk_name).encode("utf-8")
+    with open(file_src, "rb") as f:
+        content = f.read()
+    if file_dest.endswith(".kt") and app_kotlin_package() != SDK_KOTLIN_PACKAGE:
+        content = re.sub(
+            rb"^package " + re.escape(SDK_KOTLIN_PACKAGE).encode() + rb"(?=[\s.])",
+            b"package " + app_kotlin_package().encode(),
+            content,
+            count=1,
+            flags=re.M,
+        )
+    return content
+
+
 def _is_unmodified_install_copy(file_src, file_dest, sdk_name, recorded_hash):
     """True when the host file at file_dest is verifiably this SDK's own
     untouched install output of file_src: its hash matches the one the
@@ -320,7 +376,8 @@ def _is_unmodified_install_copy(file_src, file_dest, sdk_name, recorded_hash):
             hashlib.sha256(c.encode("utf-8")).hexdigest() == current_hash
             for c in candidates
         )
-    return file_hash(file_src) == current_hash
+    wanted = _install_bytes(file_src, file_dest, sdk_name)
+    return hashlib.sha256(wanted).hexdigest() == current_hash
 
 
 # The folders of an app shell that hold copies of the SDKs' native files. The
@@ -337,11 +394,7 @@ def _template_hash_if_different(file_src, file_dest, rel_dest, sdk_name):
     from the install state."""
     if not rel_dest.startswith(NATIVE_COPY_DIRS):
         return None
-    if file_dest.endswith(TEXT_SUBSTITUTION_EXTENSIONS):
-        wanted = _render_template_text(file_src, file_dest, sdk_name).encode("utf-8")
-    else:
-        with open(file_src, "rb") as f:
-            wanted = f.read()
+    wanted = _install_bytes(file_src, file_dest, sdk_name)
     with open(file_dest, "rb") as f:
         current = f.read()
     wanted = wanted.replace(b"\r\n", b"\n")
@@ -363,10 +416,14 @@ def _expand_install_entry(sdk_path, from_rel, to_rel):
                 rel_to_src = os.path.relpath(abs_src, src_path)
                 abs_dest = os.path.join(dest_path, rel_to_src)
                 rel_dest = os.path.relpath(abs_dest, PROJECT_ROOT).replace("\\", "/")
-                files.append((abs_src, abs_dest, rel_dest))
+                files.append((abs_src, rel_dest))
     elif os.path.exists(src_path):
-        files.append((src_path, dest_path, to_rel.replace("\\", "/")))
-    return files
+        files.append((src_path, to_rel.replace("\\", "/")))
+    placed = []
+    for abs_src, rel_dest in files:
+        rel_dest = _to_app_package(rel_dest)
+        placed.append((abs_src, os.path.join(PROJECT_ROOT, rel_dest), rel_dest))
+    return placed
 
 
 def _prune_empty_dirs(start_dir):
@@ -582,18 +639,8 @@ def _manifest_install_targets(manifest, sdk_path):
         to_rel = entry.get("to") if isinstance(entry, dict) else None
         if not from_rel or not to_rel:
             continue
-        src_path = os.path.join(sdk_path, from_rel)
-        if os.path.isdir(src_path):
-            for root, _, filenames in os.walk(src_path):
-                for filename in filenames:
-                    rel_to_src = os.path.relpath(os.path.join(root, filename), src_path)
-                    targets.add(
-                        os.path.normpath(os.path.join(to_rel, rel_to_src)).replace(
-                            "\\", "/"
-                        )
-                    )
-        elif os.path.exists(src_path):
-            targets.add(to_rel.replace("\\", "/"))
+        for _, _, rel_dest in _expand_install_entry(sdk_path, from_rel, to_rel):
+            targets.add(rel_dest)
     return targets
 
 
@@ -1159,7 +1206,6 @@ def install_sdk_files_and_routes(sdk_name):
             continue
 
         src_path = os.path.join(sdk_path, from_rel)
-        dest_path = os.path.join(PROJECT_ROOT, to_rel)
 
         if not os.path.exists(src_path):
             compose_warning(
@@ -1168,22 +1214,9 @@ def install_sdk_files_and_routes(sdk_name):
             )
             continue
 
-        files_to_sync = []
-        if os.path.isdir(src_path):
-            for root, _, filenames in os.walk(src_path):
-                for filename in filenames:
-                    abs_src = os.path.join(root, filename)
-                    rel_to_src = os.path.relpath(abs_src, src_path)
-                    abs_dest = os.path.join(dest_path, rel_to_src)
-                    rel_dest = os.path.relpath(abs_dest, PROJECT_ROOT).replace(
-                        "\\", "/"
-                    )
-                    files_to_sync.append((abs_src, abs_dest, rel_dest))
-        else:
-            rel_dest = to_rel.replace("\\", "/")
-            files_to_sync.append((src_path, dest_path, rel_dest))
-
-        for file_src, file_dest, rel_dest in files_to_sync:
+        for file_src, file_dest, rel_dest in _expand_install_entry(
+            sdk_path, from_rel, to_rel
+        ):
             if rel_dest in home_owned:
                 print(
                     f"  [i] SKIP: {rel_dest} is owned by the home SDK {home_sdk_name}; {sdk_name}'s copy is not installed."
@@ -1256,6 +1289,9 @@ def install_sdk_files_and_routes(sdk_name):
                     fd.write(content)
             else:
                 shutil.copy2(file_src, file_dest)
+                if rel_dest.endswith(".kt"):
+                    with open(file_dest, "wb") as fd:
+                        fd.write(_install_bytes(file_src, file_dest, sdk_name))
 
             # Store the resulting file's hash in state
             package_state["files"][rel_dest] = file_hash(file_dest)
