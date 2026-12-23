@@ -81,6 +81,11 @@ Future<void> _judge(WidgetTester tester, String key) async {
   await _until(() => _look(tester).problem == null, 20);
   final _Page page = _look(tester);
   if (page.problem != null) await _say('BAD', key, page.problem!);
+  // base_sdk opens this page when the app has no page of its own to open.
+  if (key == 'first-page' || key == 'demo_sign_in') {
+    final String path = AutoRouter.of(tester.element(find.byType(Navigator).first)).root.currentPath;
+    if (path == '/no-connection') await _say('BAD', key, 'it opens on "No internet connection", not on a page of its own');
+  }
   await _say('PAGE', key, '${page.words} words');
   await _wait(2500);
 }
