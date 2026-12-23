@@ -124,7 +124,7 @@ for (const size of [SIZE]) {
     const press = (name) => v.page.getByRole("button", { name }).click();
     await v.page.clock.install(); await v.open("/register"); await v.fill({ company: "Sunny Bakery", email: "thandi@sunny.example" }); await v.create();
     await v.sees("There's already a business called Sunny Bakery", "a name in use: asks"); await v.page.clock.runFor(1000); await shot("name-in-use");
-    await v.fill({ company: "Sunny Bakery", email: "thandi@sunny.example", coupon: "free30" }); await v.create(); await v.sees("There's already a business called Sunny Bakery", "a name in use: asks again after a change"); await press("Go on with this name"); await v.sees("6-digit code to thandi@sunny.example", "a name in use: goes on"); await shot("code");
+    await v.fill({ company: "Sunny", email: "thandi@sunny.example", coupon: "free30" }); await v.fill({ company: "Sunny Bakery", email: "thandi@sunny.example" }); await v.create(); await v.sees("There's already a business called Sunny Bakery", "a name in use: asks again after a change"); await press("Go on with this name"); await v.sees("6-digit code to thandi@sunny.example", "a name in use: goes on"); await shot("code");
     await v.page.fill("input[name=code]", "482915"); await shot("code-typed");
     await v.page.fill("input[name=code]", "111111"); await press("Verify email"); await v.sees("2 tries left", "wrong code"); await shot("code-wrong");
     await v.page.reload({ waitUntil: "networkidle" }).catch(() => {});
