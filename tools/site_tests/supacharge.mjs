@@ -65,6 +65,8 @@ async function person() {
     await page.setViewportSize(SCREEN);
   };
   v.links = () => page.evaluate(() => [...new Set([...document.querySelectorAll("a[href]")].filter((a) => a.offsetParent).map((a) => a.getAttribute("href")))]);
+  // On a phone the menu is behind a button; on a computer it is always there.
+  v.menu = async () => { const b = page.getByRole("button", { name: "Toggle menu" }); if (await b.isVisible()) { await b.click(); await page.waitForTimeout(400); } };
   v.logIn = async (email, pw = PW) => { await v.open("/login"); await page.fill("#email", email); await page.fill("#password", pw); await page.click(".sa-card button[type=submit]"); };
   v.register = async ({ who = "pupil", first, email, age, pw = PW }) => {
     await v.open("/register"); if (who === "parent") await page.getByRole("radio", { name: /parent or guardian/i }).click();
@@ -118,6 +120,7 @@ if (OPEN) {
     const before = (await mails()).length; await k.fill("#parent-email", MUM); await kid.press("Email them"); await kid.sees("Now it's their turn", "the parent is emailed");
     check((await mails()).length === before + 1, "once"); await kid.looks("their-turn"); await kid.press("They said yes"); await kid.sees("We don't have their yes yet.", "pressing too early says so");
     for (const path of ["/courses", "/courses/MATHS10", "/me/profile", ""]) { await kid.open(LESSONS + path); await kid.sees("Ask a parent or guardian", `${path || "the home"} stays closed`); }
+    await kid.menu(); check((await k.getByRole("button", { name: "Log out" }).filter({ visible: true }).count()) === 1, "and even here they can log out"); await kid.looks("way-out");
   });
   await part("a parent says yes", mum, async () => {
     await mum.open("/partner/accept"); await mum.looks("parent-says-yes");
@@ -148,6 +151,9 @@ if (OPEN) {
   await part("somebody of 18", guest, async () => {
     const e = "sipho@example.invalid"; await guest.ctx.clearCookies(); await guest.register({ first: "Sipho", email: e, age: 19 }); await guest.sees(/We emailed six numbers to/, "gets the code too"); await guest.code(await codeFor(e));
     await guest.lands(LESSONS, "and is in"); await guest.sees(/Hey,/, "with nobody to ask");
+    // Ray 2026-12-23: from every screen everybody finds the way out.
+    for (const path of ["", "/courses", "/courses/MATHS10", "/me/profile", "/me/batches", "/jobs", "/children"]) { await guest.open(LESSONS + path); await guest.menu(); check((await guest.page.getByRole("button", { name: "Log out" }).filter({ visible: true }).count()) === 1, `Log out is on ${path || "the home"}`); }
+    await guest.press("Log out"); await guest.lands("/login", "logging out leads to the log-in"); await guest.open(LESSONS); check(/\/login/.test(guest.page.url()), "and the lessons are closed again", guest.page.url());
   });
 }
 await browser.close();
