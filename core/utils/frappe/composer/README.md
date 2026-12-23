@@ -12,20 +12,6 @@ hosting, while the control hub's backend carries the hosting modules and the
 separate hosting shell (`nextjs/composer/hosting.json`) sells them from the
 control site. A Next.js template needs no frappe template of the same name.
 
-## Pulsar's images are built from two of these templates
-
-`control.json` makes the app `control` (what only Sticks Platforms has) and `rokctapp.json` makes the app `rcore` (what a
-business has). PlatformStack's `platform/scripts/build_ecosystem.sh` reads them (Ray, 2026-12-23): an app is the template's
-`modules` plus its `pulsar.add` list, each named `<repo>/<sdk>`, and of each it takes the folder `<repo>/<sdk>/pulsar`. Both
-apps go into every image, since one server serves the hub and all businesses.
-
-- **A new SDK with a `pulsar/` folder** gets a line in `pulsar.add` of the app it belongs to. Without one the build takes it in
-  all the same and warns.
-- **To leave an SDK out** of the images, name it in `pulsar.leave_out`.
-- **An SDK that is named and isn't there** stops the build.
-
-The rest of this page, `modules`' `ref` and `path` included, describes the old Frappe composer.
-
 ## Thin shells: `.rokct/config/app_type`
 
 A shell repo no longer needs a hand-copied `composer.json`: committing a
@@ -97,7 +83,7 @@ Common to all products: `base`, `auth`, `users`, `subscriptions`, `gateways`,
 | `deliveryplatform.json` | `merchants`, `products`, `orders`, `promotions`, `loyalty`, `booking`, `kitchen`, `delivery`, `map`, `zones`, `weather`, `hardware`, `builder`, `erp`, `hrms`, `crm` (erp/hrms/crm serve the delivery tenant's own company, not its merchants; erp+hrms carry rokctapp.json's pay pin) |
 | `polaris.json` | `polaris`, `crm`, `erp`, `hrms` (polaris `loan_application` reads CRM Lead.kyc_status; erp+hrms carry rokctapp.json's pay pin) |
 | `rokcthub.json` | **Enabled** (`"enabled": true`, since control#179 dropped control's seven duplicate doctypes). rokctapp.json's module set plus `fleet` and `provisioning` (control persona), hub-only: `subscriptions` and `wallet` carry `"personas": ["tenant", "control"]` so the control-persona code composes only here and the tenant rokctapp docker never gets it. Covered by rCore's Compose Test, which composes every registry template. Its control modules and the cohosted control app are pinned to the control#199 merge 72473c5 (fleet 1.11.0, control 1.17.0). Not yet built into an image: the hub image switches from `rokctapp.json` to this template once PlatformStack builds with `PRODUCT=rokcthub` |
-| `control.json` | The app `control` of Pulsar's images (see above). For the old Frappe composer it was never activated; the hub's rcore uses `rokctapp.json` (Ray 2026-10-24). Its modules there: `tender`, `weather` (hub/control docker; composes an app named `control`, not `rcore`; tender is control-only per owner ruling 2026-08-18; weather composes its hub-side `src/control/` persona tree here — zones#54/#55; the `control` module itself joins when the control repo's SDK-ification lands) |
+| `control.json` | **Deprecated** — never activated; the hub's rcore uses `rokctapp.json` (Ray 2026-10-24). Kept as a record: `tender`, `weather` (hub/control docker; composes an app named `control`, not `rcore`; tender is control-only per owner ruling 2026-08-18; weather composes its hub-side `src/control/` persona tree here — zones#54/#55; the `control` module itself joins when the control repo's SDK-ification lands) |
 | `rpanel.json` | NOT the common set: `hosting` only (the rPanel Frappe shell, RokctAI/rPanel; composes an app named `rpanel`, not `rcore`, keeping the live hub app name as `control.json` does; rpanel installs on the hub beside `control`, which already carries the common modules; the shell commits its composed output because it is open source, Ray 2026-09-26) |
 
 To build a given backend shell:
