@@ -39,6 +39,8 @@ const fresh = () => ({
   asks: { Boss: [ask("m-1", "Should I restart the server tonight?", [["a", "Restart at 22:00"], ["deny", "Not tonight"]])],
     Ann: [ask("m-2", "Should I send the quote for 120 rolls?", [["yes", "Send the email"], ["deny", "Don't send"]]), ask("m-3", "Which photo goes on Saturday's post?", [])] },
   balance: null, engineDown: false,
+  // The business's credits as the Sticks server tells them (null: nothing counts them, as today), and the packs on sale.
+  credits: null, packs: [], packOwner: true, orders: new Map(),
   fails: new Map(), calls: [], down: false, slow: 0, n: 0,
 });
 let S = fresh();
@@ -122,6 +124,20 @@ function sticks(path, auth, b) {
   if (path === "/internal/home") return { waiting: { count: open.length, first: open[0] ?? null }, credits, tasks: { open: 5, doing: 2 }, ...(auth === "Bearer EBoss" ? { platform: { credits, claude_spent_usd: 80 } } : {}) };
   if (path === "/internal/waiting") return { items: open };
   if (path === "/internal/waiting/answer") { const i = open.findIndex((x) => x.message === b.message); if (i < 0) throw new No(409, "not_waiting"); open.splice(i, 1); return { answered: true }; }
+  // No credits counted: no balance in the answer and no pack on sale.
+  if (path === "/internal/credits") return { state: "ok", ...S.credits };
+  if (path === "/internal/credits/packs") return { packs: S.credits ? S.packs : [] };
+  if (path === "/internal/credits/checkout") {
+    if (!S.packOwner) throw new No(403, "owner_only");
+    const pack = S.packs.find((x) => x.product_id === b.product_id && x.web_price_zar); if (!pack) throw new No(402, "unknown_pack");
+    const order = `pf:order-${++S.n}`; S.orders.set(order, { ...pack, paid: false });
+    return { ok: true, order, checkout: { url: "https://sandbox.payfast.co.za/eng/process", fields: { merchant_id: "10000100", m_payment_id: order.slice(3), amount: pack.web_price_zar, item_name: `Sticks credits: ${pack.credits}`, signature: "made-up" } } };
+  }
+  if (path === "/internal/credits/top_up") {
+    const o = S.orders.get(b.purchase_token); if (!o?.paid || o.product_id !== b.product_id) throw new No(402, "purchase_not_valid");
+    if (!o.added) { o.added = true; S.credits = { ...S.credits, state: "ok", balance: S.credits.balance + o.credits, percent: 10 }; }
+    return { ok: true, added: o.credits, balance: S.credits.balance };
+  }
   throw new No(404, "not found");
 }
 const steer = {
@@ -131,7 +147,7 @@ const steer = {
   "/__later": (b) => { [...S.codes.values()].filter((c) => c.email === b.email).at(-1).sent = 0; return "ok"; }, // a minute after the code was sent
   "/__expire": (b) => { [...S.codes.values()].filter((c) => c.email === b.email).at(-1).old = true; return "ok"; },
   // What PayFast tells the server: paid, cancelled, or that the account could not be made yet.
-  "/__payfast": (b) => { if (b.id.startsWith("card-")) { S.cards.delete(b.id.slice(5)); return "ok"; } const r = S.signups.get(b.id); if (b.what === "paid") make(r); else if (b.what === "cancelled") r.state = "Cancelled"; else if (b.what === "late") r.state = "Paid"; else if (b.what === "failed") Object.assign(r, { state: "Setup Failed", message: "made up" }); return "ok"; },
+  "/__payfast": (b) => { if (S.orders.has(`pf:${b.id}`)) { S.orders.get(`pf:${b.id}`).paid = b.what === "paid"; return "ok"; } if (b.id.startsWith("card-")) { S.cards.delete(b.id.slice(5)); return "ok"; } const r = S.signups.get(b.id); if (b.what === "paid") make(r); else if (b.what === "cancelled") r.state = "Cancelled"; else if (b.what === "late") r.state = "Paid"; else if (b.what === "failed") Object.assign(r, { state: "Setup Failed", message: "made up" }); return "ok"; },
 };
 http.createServer((req, res) => {
   let raw = ""; req.on("data", (c) => (raw += c)); req.on("end", async () => {

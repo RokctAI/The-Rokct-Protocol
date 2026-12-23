@@ -184,6 +184,23 @@ for (const size of [SIZE]) {
     check((await asked("/internal/waiting/answer")).at(-1)?.payload.text === "The bread rack", `${size}: answered in own words: the words reached the Stick`);
     await hub("/__set", { engineDown: true }); await v.open("/handson"); await v.sees("We couldn't reach your Sticks", "home: says so when the Sticks can't be reached"); check(/54[,\s]400/.test(await v.text()), `${size}: home: and still shows the other figures`);
   });
+  await part(size, "buying credits", async (v) => {
+    const packs = [{ product_id: "p-small", credits: 20, web_price_zar: "11.00" }, { product_id: "p-app", credits: 30 }, { product_id: "p-large", credits: 60, web_price_zar: "33.00" }], soon = new Date(Date.now() + 9 * 864e5).toISOString();
+    await v.open("/handson/credits"); await v.lands("/login", "credits: signed out: asks to sign in");
+    await v.signIn("ann@made.example", "right-password"); await v.lands("/handson/credits", "credits: and goes on to them"); await v.sees("aren't counted right now", "credits: nothing to buy while none are counted");
+    await hub("/__set", { credits: { state: "out", balance: 0, percent: 100, renews_at: soon }, packs });
+    await v.open("/handson"); await v.sees("You have used all your credits", "home: says that the credits are used up"); await v.sees("2 waiting for your answer", "home: and that questions wait"); await v.looks("home with no credits left");
+    await v.page.getByRole("link", { name: "Top up" }).click(); await v.lands("/handson/credits", "credits: Top up opens them"); await v.sees(/Your Sticks carry on by themselves when you top up, or on \d/, "credits: what happens next"); await v.sees("R33", "credits: the packs with their prices"); check(!/30 credits/.test(await v.text()), `${size}: credits: a pack that only the app sells isn't here`); await v.looks("top up credits");
+    await v.page.getByText("60 credits").click(); await v.page.getByRole("button", { name: "Pay R33" }).dblclick(); await v.page.waitForURL(/payfast/, { timeout: 8000 }).catch(() => {});
+    const f = v.payments.at(-1); check(f?.amount === "33.00" && (await asked("/internal/credits/checkout")).length === 1, `${size}: credits: pressed twice, PayFast is asked once, for the pack that was picked`, JSON.stringify(f));
+    await v.open("/credits/paid?left=1"); await v.lands("/handson/credits", "credits: left PayFast: back to them"); await v.sees("Nothing was charged", "credits: and says that nothing was charged");
+    await v.page.getByText("60 credits").click(); await v.page.getByRole("button", { name: "Pay R33" }).click(); await v.page.waitForURL(/payfast/, { timeout: 8000 }).catch(() => {});
+    await v.open("/credits/paid"); await v.lands("/handson/credits", "credits: paid: back to them"); await v.sees("PayFast is telling us about your payment", "credits: waits for PayFast's word"); check(/You have used all your credits/.test(await v.text()), `${size}: credits: nothing is added before it`);
+    await hub("/__payfast", { id: v.payments.at(-1).m_payment_id, what: "paid" }); await v.sees("Your credits are in", "credits: they are in", 12000); await v.sees(/Credits left\s+60/i, "credits: and counted"); await v.looks("credits are in");
+    await v.open("/credits/paid"); await v.sees("Go back to the Sticks app", "credits: bought in the app: says where to go"); await v.looks("credits bought in the app");
+    await v.open("/handson"); await v.sees("Should I send the quote for 120 rolls?", "home: the questions are first again"); await v.page.getByRole("link", { name: /Credits used/ }).click(); await v.lands("/handson/credits", "home: Credits used opens the credits");
+    await hub("/__set", { packOwner: false }); await v.page.getByRole("button", { name: "Pay R11" }).click(); await v.sees("Only the owner of the business can buy credits", "credits: only the owner buys");
+  });
   await part(size, "the platform's home", async (v) => {
     await v.open("/login"); await v.signIn("boss@made.example", "right-password"); await v.page.fill("#two_factor_code", "123456"); await v.page.getByRole("button", { name: /^sign in/i }).click(); await v.lands("/handson", "the platform's home opens");
     await v.sees("Should I restart the server tonight?", "platform home: the question"); await v.sees("Your suppliers", "platform home: the suppliers"); await v.sees(/1 of 1/, "platform home: servers running"); await v.looks("home of the platform");
@@ -218,7 +235,7 @@ for (const size of [SIZE]) {
   await part(size, "from another country", async (v) => { await v.open("/"); await v.sees(/Pro\s+£\s?20/, "a visitor in Britain sees pounds"); await v.open("/register"); await v.fill({ kind: "Personal", plan: "Pro" }); const t = await v.text(); check(/rand|\bZAR\b|R 450/.test(t), `${size}: from another country: says that it is charged in rand`, t); }, "GB");
 }
 if (SIZE === "computer") await part(SIZE, "every link", async (v) => {
-  const seen = new Map(["/", "/login", "/register", "/card", "/card/done", "/register/paid", "/funding", "/blog", "/link-workspace", "/forgot-password"].map((p) => [p, "typed"])), todo = [...seen.keys()], bad = [];
+  const seen = new Map(["/", "/login", "/register", "/card", "/card/done", "/credits/paid", "/register/paid", "/funding", "/blog", "/link-workspace", "/forgot-password"].map((p) => [p, "typed"])), todo = [...seen.keys()], bad = [];
   while (todo.length) { const path = todo.shift(); const r = await v.ctx.request.get(SITE + path, { maxRedirects: 0 }); if (r.status() >= 400) { bad.push(`${path} from ${seen.get(path)}: ${r.status()}`); continue; } if (r.status() >= 300 || !(r.headers()["content-type"] ?? "").includes("html")) continue;
     const html = await r.text(), ids = new Set([...html.matchAll(/ id="([^"]+)"/g)].map((m) => m[1])); for (const m of html.replace(/<script[\s\S]*?<\/script>/g, "").matchAll(/<a [^>]*href="([^"]*)"/g)) { const h = m[1].replace(/&amp;/g, "&"); if (/^(https?|mailto|tel):/.test(h)) continue; if (h === "" || h === "#") bad.push(`an empty link on ${path}`); else if (h[0] === "#") ids.has(h.slice(1)) || bad.push(`${h} on ${path}`); else { const u = h.split("#")[0] || "/"; if (!seen.has(u) && seen.size < 150) { seen.set(u, path); todo.push(u); } } } }
   check(!bad.length, `${SIZE}: every link leads somewhere (${seen.size} addresses)`, bad.join("; "));
