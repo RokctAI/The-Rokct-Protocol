@@ -33,16 +33,26 @@ class SiteTests(unittest.TestCase):
 
     def test_every_site_has_its_visits_and_known_checks_name_a_site(self):
         folder = os.path.dirname(sites.__file__)
-        for site, (_, name, _) in sites.SITES.items():
-            # A site of OWN brings its test along in its SDK (#776), so only the others have theirs here.
-            here = os.path.isfile(os.path.join(folder, name + ".mjs"))
-            self.assertTrue(sites.OWN[site].endswith(".mjs") if site in sites.OWN else here, site)
+        for asked, (_, name, _) in sites.SITES.items():
+            if asked in sites.OWN:  # its visits stand with its SDK, not here
+                self.assertRegex(sites.OWN[asked], r"^\.rokct/cache/\w+/tests/\w+\.mjs$")
+                self.assertEqual(name, "")
+            else:
+                self.assertTrue(os.path.isfile(os.path.join(folder, name + ".mjs")), asked)
         with open(os.path.join(folder, "known.json"), encoding="utf-8") as f:
             known = json.load(f)
-        self.assertEqual(set(known) - {"_"} - {visits for _, visits, _ in sites.SITES.values()}, set())
+        self.assertEqual(set(known) - {"_"} - {visits for _, visits, _ in sites.SITES.values() if visits}, set())
         for checks in (v for k, v in known.items() if k != "_"):
             for name, where in checks.items():
                 self.assertRegex(where, "queue", name)
+
+    def test_a_site_whose_sdk_has_no_visits_yet_is_not_built(self):
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(sites.run, "quiet") as build, mock.patch.object(sites.run, "say") as say:
+            os.makedirs(os.path.join(tmp, "hosting"))
+            with mock.patch.dict(os.environ, {"REFS": "{}"}):
+                self.assertEqual(sites.test(tmp, "hosting", "phone"), 0)
+            build.assert_not_called()
+            say.assert_called_once_with("RESULT hosting-phone: the site has no test of its own yet")
 
     def test_only_the_named_sdks_are_replaced(self):
         with tempfile.TemporaryDirectory() as tmp:
