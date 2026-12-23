@@ -1,0 +1,123 @@
+# Copyright 2026 ROKCT INTELLIGENCE (PTY) LTD
+
+# Uses our websites in a real browser as a visitor does, against a made-up
+# platform: tools/site_tests. Start it with tools/sdk_tests/ask.py --site.
+# A website's own checks call it for every change, and it runs every night.
+#
+# With SDK branches in refs it builds code that isn't public: then only names
+# and counts are printed and the rest goes out sealed. Never add an upload, a
+# cache of the work folder or a pull_request trigger to this file.
+
+name: Site Tests
+run-name: Site Tests ${{ inputs.tag }}
+
+permissions:
+  contents: read
+
+on:
+  workflow_dispatch:
+    inputs:
+      sites:
+        description: 'Websites to use, by repo, e.g. "sticks-web", or "all"'
+        required: true
+        type: string
+      refs:
+        description: 'Branches or commits of the website and of SDK repos to use, as JSON, e.g. {"agent": "my-branch"}'
+        type: string
+        default: '{}'
+      pictures:
+        description: '1 also sends back pictures of the pages, sealed'
+        type: string
+        default: ''
+      cert:
+        description: 'Certificate (base64) the details are sealed for. ask.py makes it'
+        type: string
+        default: ''
+      tag:
+        description: 'A word to find this run by'
+        type: string
+        default: ''
+  workflow_call:
+    inputs:
+      sites:
+        required: true
+        type: string
+      refs:
+        type: string
+        default: '{}'
+      strict:
+        description: '1 when known.json has to be up to date too'
+        type: string
+        default: ''
+      pictures:
+        type: string
+        default: ''
+      cert:
+        type: string
+        default: ''
+      tag:
+        type: string
+        default: ''
+    secrets:
+      MONOREPO_PAT:
+        description: 'Only for SDK branches in refs'
+        required: false
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      runs: ${{ steps.plan.outputs.runs }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          repository: RokctAI/The-Rokct-Protocol
+          ref: ${{ github.workflow_sha && github.repository == 'RokctAI/The-Rokct-Protocol' && github.workflow_sha || 'main' }}
+          persist-credentials: false
+      - id: plan
+        env:
+          SITES: ${{ inputs.sites }}
+        run: |
+          LIST="$(python3 tools/site_tests/sites.py plan "$SITES")"
+          echo "runs=$LIST" >> "$GITHUB_OUTPUT"
+
+  visit:
+    needs: plan
+    name: ${{ matrix.run.site }}-${{ matrix.run.size }}
+    # Playwright 1.56 knows this one; the newest Ubuntu it doesn't.
+    runs-on: ubuntu-22.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        run: ${{ fromJSON(needs.plan.outputs.runs) }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          repository: RokctAI/The-Rokct-Protocol
+          ref: ${{ github.workflow_sha && github.repository == 'RokctAI/The-Rokct-Protocol' && github.workflow_sha || 'main' }}
+          persist-credentials: false
+      # What the websites are built with on their server (sticks-web Dockerfile).
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '24'
+      # The token is in this step only, so nothing the site's code does ever sees it.
+      - name: Fetch the website
+        env:
+          GH_TOKEN: ${{ secrets.MONOREPO_PAT || github.token }}
+          REFS: ${{ inputs.refs }}
+          SITE: ${{ matrix.run.site }}
+        run: python3 tools/site_tests/sites.py fetch "$RUNNER_TEMP/work" "$SITE"
+      - name: A browser
+        run: |
+          mkdir "$RUNNER_TEMP/tools" && cd "$RUNNER_TEMP/tools" && echo '{"private":true}' > package.json
+          npm install --no-audit --no-fund playwright@1.56.1 && npx playwright install --with-deps chromium
+      - name: Use the website
+        env:
+          REFS: ${{ inputs.refs }}
+          SITE: ${{ matrix.run.site }}
+          SIZE: ${{ matrix.run.size }}
+          STRICT: ${{ inputs.strict }}
+          PICTURES: ${{ inputs.pictures }}
+          SEAL_CERT: ${{ inputs.cert }}
+        run: TOOLS="$RUNNER_TEMP/tools" python3 tools/site_tests/sites.py test "$RUNNER_TEMP/work" "$SITE" "$SIZE"
