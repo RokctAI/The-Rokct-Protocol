@@ -56,7 +56,6 @@ function signUp(p) {
   if (p.password.length < 8) throw new No(417, "Password must be at least 8 characters long.");
   if (!/^\S+@\S+\.\S+$/.test(email)) throw new No(417, "You must provide a valid email address.");
   if (S.people.has(email)) throw new No(417, "A user with this email address already exists.");
-  if (!slug(p.company_name)) throw new No(417, `'${p.company_name}' does not give a usable site name. Please choose a different company name.`);
   const pl = S.plans.find((x) => x.plan_name === p.plan);
   if (!pl) throw new No(417, `Subscription Plan '${p.plan}' not found.`);
   const yes = String(p.agreed ?? "").split(",");
