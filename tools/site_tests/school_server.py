@@ -18,11 +18,13 @@ Not a test itself, and never for a real site.
 
 The school is the one of the lessons' own tests (agent lms/pulsar/cmds_tests/school_calls.py): two pupils of Grade 10 with a
 parent each, a teacher, a stranger, and Mathematics with three lessons. Everybody's password is PW there. Whatever address
-a call was meant for, it goes to this school. /__mails answers with the mails that would have gone out."""
+a call was meant for, it goes to this school. /__mails answers with the mails that would have gone out. /__pays?parent=&pupil=
+puts money in that parent's wallet and pays a month for the pupil, as the app does. The owner is OWNER."""
 
 import json
 import os
 import sys
+from urllib.parse import parse_qs
 from wsgiref.simple_server import WSGIRequestHandler, make_server
 
 ROOT = os.environ["PULSAR_SDK_ROOT"]
@@ -48,11 +50,22 @@ class Quiet(WSGIRequestHandler):
 def main(port):
     school = School()
     school.setUp()
+    school.role(school.account("owner@acme.io", "The Owner"), "Business Admin")
+
+    def pays(parent, pupil):
+        school.sign_in(parent)
+        school.wallet(parent, 1000)
+        return school.lms("sponsor_checkout", parent, students=[pupil], plan="standard-monthly")
 
     def wsgi(env, start):
         if env["PATH_INFO"] == "/__mails":
             start("200 OK", [("Content-Type", "application/json")])
             return [json.dumps([{"to": m.get("recipients"), "subject": m.get("subject"), "message": m.get("message")} for m in school.mail]).encode()]
+        if env["PATH_INFO"] == "/__pays":
+            who = parse_qs(env["QUERY_STRING"])
+            paid = pays(who["parent"][0], who["pupil"][0])
+            start("200 OK", [("Content-Type", "application/json")])
+            return [json.dumps(paid, default=str).encode()]
         env["HTTP_HOST"] = "acme." + BASE
         request_guards._counter = request_guards.Counter()  # many visits a minute, from one place
         return school.app(env, start)

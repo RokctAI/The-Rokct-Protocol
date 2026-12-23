@@ -142,9 +142,30 @@ if (OPEN) {
     await kid.open(LESSONS + "/me/profile"); check((await k.inputValue("#first_name")) === "Lindiwe", "My Profile shows the pupil"); await k.fill("#location", "Musina"); await kid.press("Save changes"); await kid.sees("Saved", "and saves a change");
     await kid.open(LESSONS + "/me/profile"); check((await k.inputValue("#location")) === "Musina", "which is still there afterwards");
   });
+  // Ray 2026-12-23, "Yes, like Netflix": cancel any time, the paid days stay, no money back but for our own fault.
+  await part("a plan and cancelling it", mum, async () => {
+    await kid.open(LESSONS); await k.getByRole("link", { name: /Your plan/ }).first().click(); await kid.lands(LESSONS + "/plan", "a pupil finds Your plan on the home"); await kid.sees("No plan yet.", "and has none yet");
+    await mum.logIn(MUM); await mum.lands(LESSONS + "/children", "a parent logs in"); const paid = await fetch(`${HUB}/__pays?parent=${MUM}&pupil=${KID}`); check(paid.ok, "a month is paid", await paid.text());
+    await m.getByRole("link", { name: "Your plan" }).click(); await mum.lands(LESSONS + "/plan", "a parent finds Your plan on their page"); await mum.sees("The next month starts on", "it says when the next month starts");
+    await mum.sees("A month already paid isn't refunded", "and the money rule"); await mum.looks("plan-parent");
+    await mum.press("Cancel this plan"); await mum.sees("and the Library stays open for good.", "cancelling says what happens"); await mum.looks("plan-cancel-question");
+    await mum.press("Keep the plan"); await mum.sees("The next month starts on", "keeping it changes nothing"); await mum.press("Cancel this plan"); await mum.press("Yes, cancel it");
+    await mum.sees("Cancelled. Nothing more is taken", "a cancel is done at once"); await mum.looks("plan-cancelled"); await mum.press("Carry on with this plan"); await mum.sees("The next month starts on", "and can be taken back");
+    await kid.open(LESSONS + "/plan"); await kid.sees("Grace pays for your plan", "the pupil reads who pays"); check((await k.getByRole("button", { name: /cancel/i }).count()) === 0, "and has nothing to cancel"); await kid.looks("plan-pupil");
+    await kid.open(LESSONS + "/payments"); await kid.sees("The payments can't be shown.", "the payments are closed to a pupil"); await mum.open(LESSONS + "/payments"); await mum.sees("The payments can't be shown.", "and to a parent");
+  });
+  await part("the owner gives a payment back", guest, async () => {
+    await guest.logIn("owner@acme.io", "a-long-secret-1"); await guest.lands(LESSONS, "the owner logs in"); await guest.page.getByRole("link", { name: /Payments/ }).first().click();
+    await guest.lands(LESSONS + "/payments", "and finds Payments"); await guest.page.fill("#payment-search", MUM); await guest.press("Find"); await guest.sees("Grace Mokoena", "the parent is found"); await guest.looks("payments");
+    await guest.press("Give this back"); check(await guest.page.getByRole("button", { name: /^Give back R/ }).isDisabled(), "nothing goes back without a reason"); await guest.page.getByLabel("We charged twice").check(); await guest.looks("payments-question");
+    await guest.page.getByRole("button", { name: /^Give back R/ }).click(); await guest.sees("went back on", "the payment is given back"); check((await guest.page.getByRole("button", { name: "Give this back" }).count()) === 0, "and only once"); await guest.looks("payments-given-back");
+    await guest.menu(); await guest.press("Log out"); await guest.lands("/login", "the owner logs out");
+    await mum.open(LESSONS + "/plan"); check(!/The next month starts on/.test(await mum.text()), "and nothing more is taken from the parent", await mum.text());
+  });
   await part("the parent's page", mum, async () => {
-    await mum.logIn(MUM); await mum.lands(LESSONS + "/children", "a parent lands on their children"); await mum.sees("Lindiwe", "and sees the pupil"); await mum.sees(/sessions this week/, "and their week"); await mum.looks("parents-page");
+    await mum.open(LESSONS + "/children"); await mum.sees("Lindiwe", "and sees the pupil"); await mum.sees(/sessions this week/, "and their week"); await mum.looks("parents-page");
     await mum.press("Take back my yes"); await m.getByText("Lindiwe Mokoena").waitFor({ state: "detached" }); await kid.open(LESSONS); await kid.sees("Ask a parent or guardian", "taking the yes back closes the lessons");
+    await kid.sees("Nothing is lost", "and the pupil reads why, and that nothing is lost"); await kid.looks("closed-after-unlink");
   });
   await part("no other way in", guest, async () => {
     await guest.register({ first: "Some", email: KID, age: 15 }); await guest.sees(/already exists/i, "a used email is said to be used");
@@ -160,7 +181,7 @@ if (OPEN) {
     const e = "sipho@example.invalid"; await guest.ctx.clearCookies(); await guest.register({ first: "Sipho", email: e, age: 19 }); await guest.sees(/We emailed six numbers to/, "gets the code too"); await guest.code(await codeFor(e));
     await guest.lands(LESSONS, "and is in"); await guest.sees(/Hey,/, "with nobody to ask");
     // Ray 2026-12-23: from every screen everybody finds the way out.
-    for (const path of ["", "/courses", "/courses/MATHS10", "/me/profile", "/me/batches", "/jobs", "/children"]) { await guest.open(LESSONS + path); await guest.menu(); check((await guest.page.getByRole("button", { name: "Log out" }).filter({ visible: true }).count()) === 1, `Log out is on ${path || "the home"}`); }
+    for (const path of ["", "/courses", "/courses/MATHS10", "/me/profile", "/me/batches", "/jobs", "/children", "/plan"]) { await guest.open(LESSONS + path); await guest.menu(); check((await guest.page.getByRole("button", { name: "Log out" }).filter({ visible: true }).count()) === 1, `Log out is on ${path || "the home"}`); }
     await guest.press("Log out"); await guest.lands("/login", "logging out leads to the log-in"); await guest.open(LESSONS); check(/\/login/.test(guest.page.url()), "and the lessons are closed again", guest.page.url());
   });
 }
