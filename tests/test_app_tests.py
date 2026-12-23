@@ -108,6 +108,9 @@ class AppTests(unittest.TestCase):
     def test_an_app_that_hangs(self):
         self.logs["windows"] = "Window{1 u0 Application Not Responding: com.app.demo}"
         self.assertIn("hangs", open_app.as_installed(FakePhone())[0])
+        # The phone's own home screen hangs on a slow emulator: its message goes, and the app is not blamed.
+        self.logs["windows"] = "Window{1 u0 Application Not Responding: com.google.android.apps.nexuslauncher}"
+        self.assertEqual(open_app.as_installed(FakePhone()), [])
 
     def test_steps(self):
         say = "12-23 06:00:00.000  1  1 I APPTEST : "

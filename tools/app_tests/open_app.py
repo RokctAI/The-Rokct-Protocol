@@ -176,8 +176,11 @@ class Phone:
             return "it closed itself"
         if now != pid:
             return "it closed itself and started again"
-        if f"Application Not Responding: {self.package}" in adb("shell", "dumpsys", "window", "windows"):
-            return "it hangs"
+        for hangs in set(re.findall(r"Application Not Responding: ([\w.]+)", adb("shell", "dumpsys", "window", "windows"))):
+            if hangs == self.package:
+                return "it hangs"
+            # Another app of a slow emulator, mostly its home screen: its message would cover the page.
+            adb("shell", "am", "force-stop", hangs)
         return ""
 
     def keep_log(self, name):
