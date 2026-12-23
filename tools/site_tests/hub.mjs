@@ -33,7 +33,7 @@ const fresh = () => ({
   ]),
   coupons: { FREE30: { days: 30 }, CARD60: { days: 60, card: true }, PROONLY: { days: 14, plans: ["Pro (Monthly)"] }, OLD: { no: "That coupon has expired." }, USED: { no: "That coupon has been used up." } },
   signups: new Map(), codes: new Map(), cards: new Map([["good-card", { state: "open" }], ["ended-card", { state: "open", ended: true }], ["saved-card", { state: "saved" }], ["closed-card", { state: "ended" }]]),
-  fails: new Map(), calls: [], down: false, slow: 0, n: 0,
+  resets: new Map(), fails: new Map(), calls: [], down: false, slow: 0, n: 0,
 });
 let S = fresh();
 
@@ -93,6 +93,11 @@ const answers = {
     return who.code ? say("Two-factor code required", 200, { two_factor_required: true, tmp_id: "made-up-challenge" }) : say("Logged In", 200, tokens(who)); },
   "api.user.verify_login_otp": (p) => p.otp === "123456" ? say("Logged In", 200, tokens(S.people.get("boss@made.example"))) : say("Incorrect verification code", 401),
   "api.user.logout": () => say("Logged Out"),
+  // The same answer for everybody, with an account or not; the code works once, and only the newest one.
+  "api.user.forgot_password": (p) => { const usr = String(p.user).trim().toLowerCase(), r = S.resets.get(usr) ?? { asked: 0, tries: 0 }; if (++r.asked > 5) return say("Too many requests, try again later", 429);
+    S.resets.set(usr, { ...r, code: String(100000 + ((++S.n * 7919) % 899999)) }); return say("If a user with this email/phone exists, a password reset code has been sent."); },
+  "api.user.forgot_password_confirm": (p) => { const usr = String(p.email).trim().toLowerCase(), r = S.resets.get(usr), who = S.people.get(usr); if (r && ++r.tries > 10) return say("Too many requests, try again later", 429);
+    if (!r?.code || r.code !== p.verify_code || !who) return say("Invalid or expired verification code", 400); r.code = null; who.pw = p.password; return say("Password updated successfully"); },
   "tenant.api.get_subscription_details": () => ({ plan: "Pro (Monthly)", status: "Active", is_free_plan: 0, is_ai: 1, modules: ["rokct"] }),
   "api.system.my_sdks": () => ({ sdks: ["agent", "crm", "wallet"] }),
 };
@@ -100,6 +105,7 @@ const steer = {
   "/__reset": () => { S = fresh(); return "ok"; }, "/__calls": () => S.calls, "/__set": (b) => Object.assign(S, b) && "ok",
   "/__price": (b) => { S.plans.find((x) => x.plan_name === b.plan).cost = b.cost; return "ok"; },
   "/__code": (b) => [...S.codes.values()].filter((c) => c.email === b.email).at(-1)?.code ?? null,
+  "/__reset_code": (b) => S.resets.get(b.email)?.code ?? null,
   "/__later": (b) => { [...S.codes.values()].filter((c) => c.email === b.email).at(-1).sent = 0; return "ok"; }, // a minute after the code was sent
   "/__expire": (b) => { [...S.codes.values()].filter((c) => c.email === b.email).at(-1).old = true; return "ok"; },
   // What PayFast tells the server: paid, cancelled, or that the account could not be made yet.
