@@ -1,0 +1,178 @@
+# Copyright 2026 ROKCT INTELLIGENCE (PTY) LTD
+
+# Opens our phone apps on an emulator before people do: tools/app_tests.
+# Start it with `python3 tools/sdk_tests/ask.py --app paas_driver`. It runs
+# every night on main, and an app's release calls it.
+#
+# The apps are built from private SDKs and this log is public: only names and
+# counts are printed, the rest goes out sealed. Never add an upload, a cache
+# of the work folder or a pull_request trigger to this file.
+
+name: Phone App Tests
+run-name: Phone App Tests ${{ inputs.tag }}
+
+permissions:
+  contents: read
+
+on:
+  workflow_dispatch:
+    inputs:
+      apps:
+        description: 'Apps to open, by repo, e.g. "paas_driver radio", or "all"'
+        required: true
+        type: string
+      refs:
+        description: 'Branches or commits to use in place of main, as JSON, e.g. {"zones": "my-branch"}'
+        type: string
+        default: '{}'
+      how:
+        description: '"steps" walks the first screens with made-up data, "installed" opens it as people get it'
+        type: string
+        default: 'steps installed'
+      pictures:
+        description: '1 also sends back pictures of the pages, sealed'
+        type: string
+        default: ''
+      cert:
+        description: 'Certificate (base64) the details are sealed for. ask.py makes it'
+        type: string
+        default: ''
+      tag:
+        description: 'A word to find this run by'
+        type: string
+        default: ''
+  workflow_call:
+    inputs:
+      apps:
+        required: true
+        type: string
+      refs:
+        type: string
+        default: '{}'
+      how:
+        type: string
+        default: 'steps installed'
+      strict:
+        description: '1 when known.json has to be up to date too'
+        type: string
+        default: ''
+      pictures:
+        type: string
+        default: ''
+      cert:
+        type: string
+        default: ''
+      tag:
+        type: string
+        default: ''
+    secrets:
+      MONOREPO_PAT:
+        required: true
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      apps: ${{ steps.plan.outputs.apps }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          repository: RokctAI/The-Rokct-Protocol
+          ref: ${{ github.workflow_sha && github.repository == 'RokctAI/The-Rokct-Protocol' && github.workflow_sha || 'main' }}
+          persist-credentials: false
+      - id: plan
+        env:
+          APPS: ${{ inputs.apps }}
+        run: |
+          LIST="$(python3 tools/app_tests/apps.py plan "$APPS")"
+          echo "apps=$LIST" >> "$GITHUB_OUTPUT"
+
+  open:
+    needs: plan
+    name: ${{ matrix.app }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    defaults:
+      run:
+        shell: bash
+    strategy:
+      fail-fast: false
+      max-parallel: 5
+      matrix:
+        app: ${{ fromJSON(needs.plan.outputs.apps) }}
+    env:
+      APP: ${{ matrix.app }}
+      SEAL_CERT: ${{ inputs.cert }}
+      PICTURES: ${{ inputs.pictures }}
+      STRICT: ${{ inputs.strict }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          repository: RokctAI/The-Rokct-Protocol
+          ref: ${{ github.workflow_sha && github.repository == 'RokctAI/The-Rokct-Protocol' && github.workflow_sha || 'main' }}
+          persist-credentials: false
+      # The token is in this step only, so nothing the app's code does ever sees it.
+      - name: Fetch the app and its parts
+        id: fetch
+        env:
+          GH_TOKEN: ${{ secrets.MONOREPO_PAT }}
+          REFS: ${{ inputs.refs }}
+        run: |
+          python3 tools/app_tests/apps.py fetch "$RUNNER_TEMP/work" "$APP" | tee "$RUNNER_TEMP/fetched"
+          grep '^flutter=' "$RUNNER_TEMP/fetched" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
+        with:
+          distribution: 'zulu'
+          java-version: '17'
+      # The version this app's own release is built with.
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
+        with:
+          channel: stable
+          flutter-version: ${{ steps.fetch.outputs.flutter }}
+          cache: true
+          pub-cache: false
+      - name: Build it
+        env:
+          HOW: ${{ inputs.how }}
+        run: |
+          python3 -m pip install --quiet pyyaml
+          python3 tools/app_tests/apps.py build "$RUNNER_TEMP/work" "$APP" "$HOW"
+      - name: Let the emulator use the processor
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Open it
+        id: open
+        continue-on-error: true
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          disable-animations: true
+          script: python3 tools/app_tests/apps.py open "$RUNNER_TEMP/work" "$APP"
+      # An emulator sometimes breaks by itself. Without an answer about the app it gets one new emulator.
+      - name: Is there an answer?
+        id: answer
+        if: steps.open.outcome != 'success'
+        run: |
+          [ ! -f "$RUNNER_TEMP/work/answered" ] || { echo "The app was opened, see the step before."; exit 1; }
+          adb emu kill || true
+          pkill -f qemu-system || true
+          adb kill-server || true
+          sleep 10
+      - name: Open it on a new emulator
+        if: steps.open.outcome != 'success' && steps.answer.outcome == 'success'
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          force-avd-creation: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          disable-animations: true
+          script: python3 tools/app_tests/apps.py open "$RUNNER_TEMP/work" "$APP"
