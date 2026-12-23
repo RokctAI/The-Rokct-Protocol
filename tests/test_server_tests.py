@@ -130,6 +130,42 @@ class ServerTests(unittest.TestCase):
         self.assertEqual(self.run_repo("pay", "wallet")[0], 1)
         self.assertEqual(self.run_repo("pay", "no-such-word")[0], 1)
 
+    def calls(self, tool):
+        folder = os.path.join(self.tmp.name, "agent", ".rokct", "tools")
+        os.makedirs(folder)
+        if tool:
+            with open(os.path.join(folder, "missing_calls.py"), "w", encoding="utf-8") as f:
+                f.write(textwrap.dedent(tool))
+            with open(os.path.join(folder, "missing_calls_known.txt"), "w", encoding="utf-8"):
+                pass
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            return server.calls(self.tmp.name), out.getvalue()
+
+    def test_a_call_without_an_answer_fails_and_its_name_stays_private(self):
+        code, said = self.calls("""
+            import sys
+            print("9 calls named, 1 not on the server, 1 of them new")
+            print("  api.private.name  private/file.dart")
+            sys.exit(1 if "--check" in sys.argv else 5)
+        """)
+        self.assertEqual(code, 1)
+        self.assertIn("RESULT calls: failed, 9 calls named, 1 not on the server, 1 of them new", said)
+        self.assertNotIn("private", said)
+
+    def test_calls_that_all_have_an_answer_pass(self):
+        code, said = self.calls("""print("9 calls named, 0 not on the server, 0 of them new")""")
+        self.assertEqual(code, 0)
+        self.assertIn("RESULT calls: passed", said)
+
+    def test_a_tool_that_breaks_is_not_a_pass(self):
+        code, said = self.calls("raise SystemExit('a private word')")
+        self.assertEqual(code, 1)
+        self.assertNotIn("private", said)
+
+    def test_an_agent_branch_from_before_the_check_says_so(self):
+        self.assertIn("not looked at", self.calls("")[1])
+
     def test_tests_see_neither_the_key_nor_the_token(self):
         self.write("pay/wallet/pulsar/cmds_tests/__init__.py")
         self.write("pay/wallet/pulsar/cmds_tests/test_a.py", """

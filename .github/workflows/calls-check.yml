@@ -1,0 +1,70 @@
+# Copyright 2026 ROKCT INTELLIGENCE (PTY) LTD
+
+# Does the server know every call that an app or website names? A button
+# whose call the server doesn't have does nothing, or its page stays empty.
+# Every run of the app and server tests asks it too, and so does
+# RokctAI/shared-workflows verify_pr.sh before a pull request is merged.
+# Start it alone with `python3 tools/sdk_tests/ask.py --calls`.
+#
+# This log is public and the code is not: only counts are printed here, and
+# the names go out sealed for whoever asked. Never add an upload or a
+# pull_request trigger to this file.
+
+name: Calls Check
+run-name: Calls Check ${{ inputs.tag }}
+
+permissions:
+  contents: read
+
+on:
+  workflow_dispatch:
+    inputs:
+      refs:
+        description: 'Branches or commits to look at in place of main, as JSON, e.g. {"pay": "my-branch"}'
+        type: string
+        default: '{}'
+      cert:
+        description: 'Certificate (base64) the names are sealed for. ask.py makes it'
+        type: string
+        default: ''
+      tag:
+        description: 'A word to find this run by'
+        type: string
+        default: ''
+  workflow_call:
+    inputs:
+      refs:
+        type: string
+        default: '{}'
+      cert:
+        type: string
+        default: ''
+      tag:
+        type: string
+        default: ''
+
+jobs:
+  calls:
+    name: calls
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      # The version the live server runs, as in server-tests.yml.
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: '3.13'
+      # The token is in this step only.
+      - name: Fetch the repos
+        env:
+          GH_TOKEN: ${{ secrets.MONOREPO_PAT }}
+          REFS: ${{ inputs.refs }}
+        run: python3 tools/sdk_tests/server.py fetch "$RUNNER_TEMP/work"
+      - name: Install what the server code asks for
+        run: python3 tools/sdk_tests/server.py needs "$RUNNER_TEMP/work"
+      - name: Compare
+        env:
+          SEAL_CERT: ${{ inputs.cert }}
+        run: python3 tools/sdk_tests/server.py calls "$RUNNER_TEMP/work"

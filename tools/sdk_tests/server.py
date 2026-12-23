@@ -21,6 +21,7 @@ printed, like run.py next to it. Failure details go out sealed.
   server.py fetch WORK             -> clones the repos (GH_TOKEN, REFS)
   server.py needs WORK             -> installs what the server code asks for
   server.py test  REPO WORK [WORD] -> runs the tests, or only the files whose path holds WORD
+  server.py calls WORK             -> does the server know every call that an app or website names?
 
 A set is a folder of tests: every `<sdk>/pulsar/*tests`, every
 `<sdk>/nextjs/tests`, and the folders in EXTRA (with pytest). The old `frappe/` trees are
@@ -207,11 +208,31 @@ def test(repo, work, word=""):
     return 1 if failures else 0
 
 
+def calls(work):
+    """Runs the agent repo's own tool, which holds the list of what is let through. Only its counts are said in the open."""
+    tools = os.path.join(work, "agent", ".rokct", "tools")
+    if not os.path.isfile(os.path.join(tools, "missing_calls_known.txt")):
+        run.say("RESULT calls: not looked at, this agent branch is from before the check. Merge main in and ask again")
+        return 0
+    env = {k: v for k, v in os.environ.items() if k not in ("SEAL_CERT", "GH_TOKEN")}
+    done = subprocess.run([sys.executable, os.path.join(tools, "missing_calls.py"), work, "--check"], cwd=work,
+                          env=dict(env, PYTHONDONTWRITEBYTECODE="1", PYTHONWARNINGS="ignore"),
+                          stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    said = done.stdout.decode("utf-8", "replace")
+    counts = re.search(r"^\d+ calls named, \d+ not on the server, \d+ of them new$", said, re.M)
+    run.say(f"RESULT calls: {'passed' if done.returncode == 0 else 'failed'}, {counts.group(0) if counts else 'no counts'}")
+    if done.returncode:
+        run.seal("FAILED calls\n" + said)
+    return int(done.returncode != 0)
+
+
 def main():
     what, *rest = sys.argv[1:]
     if what == "plan":
         plan(rest[0])
         return 0
+    if what == "calls":
+        return calls(os.path.abspath(rest[0]))
     if what in ("fetch", "needs"):
         {"fetch": fetch, "needs": needs}[what](os.path.abspath(rest[0]))
         return 0
