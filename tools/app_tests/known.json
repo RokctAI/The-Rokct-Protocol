@@ -4,5 +4,8 @@
   },
   "BetAssist": {
     "steps, demo_sign_in:": "agent queue item 720"
+  },
+  "paas_driver": {
+    "steps, driver_parcel_history:": "now and then, agent queue item 721"
   }
 }

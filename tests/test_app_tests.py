@@ -135,7 +135,8 @@ class AppTests(unittest.TestCase):
 
     def test_known_faults_wait_and_mended_ones_are_named(self):
         lines = ["steps: 9 pages walked", "WRONG steps, home: it is empty", "WRONG installed, start: it hangs"]
-        self.assertEqual(apps.judge(lines, {"steps, home:": "queue item 1", "steps, chat:": "queue item 2"}),
+        self.assertEqual(apps.judge(lines, {"steps, home:": "queue item 1", "steps, chat:": "queue item 2",
+                                             "steps, list:": "now and then, queue item 3"}),
                          (["installed, start: it hangs"], ["steps, home: it is empty"], ["steps, chat:"]))
 
     def test_no_setting_is_real_and_none_is_missing(self):

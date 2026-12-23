@@ -232,7 +232,8 @@ def judge(lines, waits):
     """New faults, faults that wait on the queue, and lines of known.json that are out of date."""
     wrong = [line[6:] for line in lines if line.startswith("WRONG ")]
     new = [w for w in wrong if not any(w.startswith(k) for k in waits)]
-    return new, [w for w in wrong if w not in new], [k for k in waits if not any(w.startswith(k) for w in wrong)]
+    return new, [w for w in wrong if w not in new], [k for k, why in waits.items()
+                                                            if not why.startswith("now and then") and not any(w.startswith(k) for w in wrong)]
 
 
 def open_all(work, app):
@@ -248,7 +249,8 @@ def open_all(work, app):
             lines.append(line)
             run.say(f"{app} {line}")
         said.append(done.stderr)
-    new, waiting, gone = judge(lines, known(app))
+    # A release waits for a known fault too: people would meet it.
+    new, waiting, gone = judge(lines, {} if os.environ.get("STRICT") == "release" else known(app))
     if new or not broke:
         write("", work, "answered")  # the workflow gives an app without an answer a second emulator
     # The pictures and logs are private like the code they come from.

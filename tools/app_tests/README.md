@@ -29,4 +29,6 @@ What is in it:
 - `open_test.dart`: goes into the app for "steps" and looks at each page from the inside. The steps themselves are the tour's
   (`tour/app.tour.yaml` in the app, `templates/tour/` in the SDKs), so a new page in the tour is tested too.
 - `known.json`: what is wrong today, by the start of its line, with the queue item that mends it. The nightly run fails when one
-  is mended: take the line out then. Never put a new fault in it without an item on the agent queue.
+  is mended: take the line out then. A fault that
+  doesn't show every time says "now and then" before its item. Never put a new fault in it without an item on the agent queue. A release
+  doesn't look at it: a known fault stops a release as well.
