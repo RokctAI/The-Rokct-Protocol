@@ -40,7 +40,13 @@ import with_sdks  # noqa: E402
 
 # What can be asked for: the website's repo, its test here, and whether it talks to the real server (of core, with two
 # made-up businesses) instead of the made-up platform. That one needs every SDK repo, so a website's own checks leave it out.
-SITES = {"sticks-web": ("sticks-web", "usesticks", False), "sticks-web-business": ("sticks-web", "business", True)}
+SITES = {"sticks-web": ("sticks-web", "usesticks", False), "sticks-web-business": ("sticks-web", "business", True),
+         "supacharge-web": ("supacharge-web", "supacharge", True), "supacharge-web-open": ("supacharge-web", "supacharge", True)}
+# The real server beside a site, when it isn't core's bakery and cafe; and the address the site knows it by.
+SERVERS = {"supacharge-web": "school_server.py", "supacharge-web-open": "school_server.py"}
+BASE_URLS = {name: "https://supacharge.usesticks.com" for name in SERVERS}
+# Until opening day the site says "Opening soon"; with -open its doors are opened first, to try what comes after that day.
+OPENED = {"supacharge-web-open": ("components/custom/landing/lms-opening-soon.ts", "OPENING_SOON: boolean = true", "OPENING_SOON: boolean = false")}
 # A website whose test stands with its SDK: the file in the site's copy of it. It starts the site itself, with what it needs.
 OWN = {"hosting": ".rokct/cache/hosting/tests/site_visits.mjs"}
 SITES.update({name: (name, "", False) for name in OWN})
@@ -54,7 +60,8 @@ def refs():
 
 
 def plan(wanted):
-    names = list(SITES) if wanted.strip() == "all" else wanted.replace(",", " ").split()
+    # What comes after a site's opening day is asked for by name.
+    names = [n for n in SITES if n not in OPENED] if wanted.strip() == "all" else wanted.replace(",", " ").split()
     if not names or set(names) - set(SITES):
         sys.exit("Unknown website. Known: " + " ".join(SITES))
     return [{"site": n, "size": s} for n in names for s in SIZES]
@@ -81,12 +88,26 @@ def wait_for(url, seconds):
     return None
 
 
-def server_parts(work, env, log):
+def open_doors(asked, folder):
+    """Turns the page's own switch, in the throw-away build; a site without one is open already."""
+    path, shut, opened = OPENED[asked]
+    path = os.path.join(folder, path)
+    if os.path.exists(path):
+        with open(path, encoding="utf-8") as f:
+            said = f.read()
+        if shut in said:
+            with open(path, "w", encoding="utf-8") as f:
+                f.write(said.replace(shut, opened))
+
+
+def server_parts(work, asked, env, log):
     """The real server with two made-up businesses, on the port the made-up platform would have."""
     if run.quiet([sys.executable, os.path.join(HERE, os.pardir, "sdk_tests", "server.py"), "needs", work], work):
         raise SystemExit("the server's own packages didn't install")
     env = dict(env, PULSAR_SDK_ROOT=work, PULSAR_PLUGINS_ROOT=os.path.join(work, "plugins"))
-    return subprocess.Popen([sys.executable, os.path.join(work, "core", "pulsar", "tests", "site_server.py"), env["HUB_PORT"]],
+    own = SERVERS.get(asked)
+    script = os.path.join(HERE, own) if own else os.path.join(work, "core", "pulsar", "tests", "site_server.py")
+    return subprocess.Popen([sys.executable, script, env["HUB_PORT"]],
                             env=env, stdout=log, stderr=log)
 
 
@@ -106,17 +127,19 @@ def test(work, asked, size):
             log = "".join(run.LOG)[-60000:]
             run.seal(log) if sdks or real else run.say(log[-6000:])
             return 1
-    env = dict(os.environ, SITE=SITE, HUB=HUB, HUB_PORT=HUB.rsplit(":", 1)[-1], OUT=out, SIZE=size)
+        if cmd[0] == "bash" and asked in OPENED:
+            open_doors(asked, folder)
+    env = dict(os.environ, SITE=SITE, HUB=HUB, HUB_PORT=HUB.rsplit(":", 1)[-1], OUT=out, SIZE=size, DOORS="open" if asked in OPENED else "")
     env.pop("SEAL_CERT", None)
     if asked in OWN:
         open(os.path.join(out, "site.log"), "a", encoding="utf-8").close()
         done = subprocess.run(["node", os.path.join(folder, OWN[asked])], env=dict(env, FOLDER=folder), capture_output=True, text=True, timeout=900)
         return answer(asked, size, done, out, bool(sdks))
     server = dict(env, AUTH_SECRET=secrets.token_hex(32), AUTH_TRUST_HOST="true", AUTH_URL=SITE, TEST_HUB=HUB,
-                  ROKCT_ADMIN_API_KEY="k", ROKCT_ADMIN_API_SECRET="s", ROKCT_BASE_URL="https://platform.usesticks.com",
+                  ROKCT_ADMIN_API_KEY="k", ROKCT_ADMIN_API_SECRET="s", ROKCT_BASE_URL=BASE_URLS.get(asked, "https://platform.usesticks.com"),
                   NODE_OPTIONS="--import " + os.path.join(HERE, "to_hub.mjs"))
     with open(os.path.join(out, "site.log"), "w", encoding="utf-8") as log:
-        up = [server_parts(work, env, log) if real else subprocess.Popen(["node", os.path.join(HERE, "hub.mjs")], env=env, stdout=log, stderr=log),
+        up = [server_parts(work, asked, env, log) if real else subprocess.Popen(["node", os.path.join(HERE, "hub.mjs")], env=env, stdout=log, stderr=log),
               subprocess.Popen(["node", "node_modules/next/dist/bin/next", "start", "-p", "3000"], cwd=folder, env=server, stdout=log, stderr=log)]
         try:
             if not wait_for(SITE + "/robots.txt", 60) or (real and not wait_for(HUB + "/__mails", 120)):
