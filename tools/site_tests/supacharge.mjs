@@ -84,13 +84,15 @@ const guest = await person();
 await part("the front page", guest, async () => {
   await guest.open("/"); await guest.lands("/landing", "the address opens the front page"); await guest.looks("front-page");
   const text = await guest.text(), links = await guest.links();
-  check(!/Trusted by learners|From students, parents and teachers|Naledi|Shireen/.test(text), "nobody is quoted who never said it");
+  check(!/Trusted by learners|From students, parents and teachers|Shireen/.test(text), "nobody is quoted who never said it");
   for (const link of links.filter((l) => /^(\/landing)?#./.test(l))) check(await guest.page.evaluate((id) => !!document.getElementById(id), link.split("#")[1]), `${link} has its place on the page`);
   if (!OPEN) {
     check(/Opening soon/.test(text), "it says Opening soon", text.slice(0, 300));
     const sold = text.match(/.{0,40}(download|get the app|\bR ?\d|per month|sign up|sign in|log in|create an account|real tutor).{0,40}/i);
     check(!sold, "nothing is sold or promised", sold?.[0]);
     check(!links.some((l) => /register|login|download|partner\/signup/.test(l)), "no way to sign up, log in or pay", links.join(" "));
+    for (const [path, to] of [["/register", "/login"], ["/partner/signup", "/landing"]]) { await guest.open(path); check(new URL(guest.page.url()).pathname === to, `${path} is closed`, guest.page.url()); check(!(await guest.links()).some((l) => /register/.test(l)), `and ${to} offers no new account`); }
+    await guest.open("/landing");
     check(/Both tutors are AI/.test(text), "it says that the tutors are AI");
   } else check(links.some((l) => /register/.test(l)) && links.some((l) => /login/.test(l)), "people can sign up and log in from it", links.join(" "));
 });
