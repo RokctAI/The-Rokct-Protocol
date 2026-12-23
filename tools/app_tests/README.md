@@ -3,7 +3,7 @@
 Each app here is put together as its release build does it, installed on an Android emulator and opened, two ways:
 
 - **steps**: with made-up data. It walks the app's guided tour: the welcome, signing in, home and the pages after it. Then it
-  opens the app a second time, signed in.
+  opens the app a second time, signed in, and puts the app's home screen widgets on the phone to see whether they draw.
 - **installed**: the release build, with nothing behind it, as on a phone without a connection.
 
 It fails when the app closes itself, starts again by itself, hangs, gets stuck, or shows a page that is empty, broken or has

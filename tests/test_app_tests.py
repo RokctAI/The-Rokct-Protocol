@@ -126,6 +126,16 @@ class AppTests(unittest.TestCase):
             self.assertEqual(open_app.with_steps(FakePhone(), False)[0], ["after first-page: it got stuck"])
         self.assertIn("after first-page: it closed itself", open_app.with_steps(FakePhone(pids=("1", "1", "")), False)[0][0])
 
+    def test_widgets(self):
+        said = ("Providers:\n  [0] provider ProviderId{user:0, app:10190, cmp:ComponentInfo{app.radio.fm/app.radio.fm.RadioWidgetProvider}}\n"
+                "  [1] provider ProviderId{user:0, app:10190, cmp:ComponentInfo{app.radio.fm/.Second}}\n"
+                "  [2] provider ProviderId{user:0, app:10101, cmp:ComponentInfo{com.other/com.other.Clock}}\nWidgets:\n")
+        self.assertEqual(open_app.widgets_of("app.radio.fm", said), ["app.radio.fm.RadioWidgetProvider", "app.radio.fm.Second"])
+        self.assertEqual(open_app.middle_of('<node bounds="[100,200][300,260]">'), ("200", "230"))
+        for words in ("Can't load widget", "Can\u2019t show content", "Problem loading widget"):
+            self.assertTrue(open_app.CANNOT_DRAW.search(words), words)
+        self.assertFalse(open_app.CANNOT_DRAW.search("LIVE Musina FM Next favourite"))
+
     def test_what_is_on_the_page(self):
         self.assertEqual(open_app.words_on('<node text="" content-desc="Sign in&#10;now"/><node text=" "/>'), ["Sign in now"])
         self.assertEqual(open_app.ink(screen()), 0)
