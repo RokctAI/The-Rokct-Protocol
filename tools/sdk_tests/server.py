@@ -54,6 +54,7 @@ EXTRA = {
 SKIP_FOLDERS = {".git", "frappe", "node_modules", "__pycache__", ".rokct"}
 FILES_A_PROCESS = 40
 MINUTES = 25  # for one process
+WHOLE = "core/pulsar/tests/who_may_change"  # checks every SDK's calls at once, so it runs with each repo's tests too
 CHILD = os.path.join(os.path.dirname(os.path.abspath(__file__)), "server_child.py")
 
 
@@ -172,12 +173,13 @@ def run_pytest(job):
 
 def test(repo, work, word=""):
     env = dict(os.environ, PULSAR_SDK_ROOT=work, PULSAR_CORE=os.path.join(work, "core", "pulsar"),
-               PULSAR_PLUGINS_ROOT=os.path.join(work, "plugins", "plugins"), PYTHONDONTWRITEBYTECODE="1",
+               PULSAR_PLUGINS_ROOT=os.path.join(work, "plugins"), PYTHONDONTWRITEBYTECODE="1",
                PYTHONWARNINGS="ignore")
     env.pop("SEAL_CERT", None)
     env.pop("GH_TOKEN", None)
     jobs, node = [], [n for n in node_sets(work, repo) if word in n[0]]
-    for name, top, modules in sets(work, repo):
+    whole = [s for s in sets(work, "core") if s[0] == WHOLE] if repo != "core" and not word else []
+    for name, top, modules in sets(work, repo) + whole:
         if word not in name:
             modules = [m for m in modules if word in m]
         size = 1 if name.startswith("core/pulsar/") else FILES_A_PROCESS
