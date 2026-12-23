@@ -196,13 +196,13 @@ for (const size of [SIZE]) {
     // The balance: what Anthropic charged up to `upto`, then what the Sticks used from that very moment on.
     const typed_at = new Date(Date.now() - 5 * 864e5).toISOString(), upto = new Date(Date.now() - 864e5).toISOString(), old = new Date(Date.now() - 4 * 864e5).toISOString();
     const shows = async (real, words, what, usd = 420) => { await hub("/__set", { balance: { usd, typed_at, ...(real && { real }) }, spentSince: { [typed_at]: 80, [upto]: 1.5, [old]: 30 } }); await v.open("/handson"); for (const w of [words].flat()) await v.sees(w, `platform home: ${what}`); };
-    await shows({ state: "ok", usd: 100.25, upto }, ["$318.25 left", "Anthropic's own count up to"], "Anthropic's count, then the Sticks'"); await v.looks("home of the platform balance");
-    await shows({ state: "refused", usd: 100.25, upto }, ["$318.25 left", "Anthropic refused the key."], "a refused key");
-    await shows({ state: "no_answer", usd: 90, upto: old }, ["$300.00 left", "Anthropic didn't answer."], "no answer for days");
-    await shows({ state: "no_access", usd: null, upto: null }, ["$340.00 left", "The key can't read what Anthropic charged.", "Only what your Sticks used, nothing else"], "an account that isn't an organization");
-    await shows({ state: "none", usd: null, upto: null }, ["$340.00 left", "Only what your Sticks used, nothing else"], "no key"); await shows({ state: "wait", usd: null, upto: null }, ["$340.00 left", "until Anthropic's own count comes in"], "just typed in");
-    await shows({ state: "ok", usd: 100.25, upto }, ["$0.00 left", "More was used than you typed in."], "more used than typed in", 50); await shows(null, "$340.00 left", "an older hub"); check(!/own count|Only what your Sticks/.test(await v.text()), `${size}: platform home: and an older hub says nothing of it`);
-    await hub("/__set", { engineDown: true }); await shows({ state: "ok", usd: 100.25, upto }, "$319.75 left", "Anthropic's count alone when the Sticks can't be reached"); await hub("/__set", { engineDown: false, balance: null });
+    await shows({ state: "ok", usd: 100.25, upto }, ["$318 left", "Anthropic's own count up to"], "Anthropic's count, then the Sticks'"); await v.looks("home of the platform balance");
+    await shows({ state: "refused", usd: 100.25, upto }, ["$318 left", "Anthropic refused the key."], "a refused key");
+    await shows({ state: "no_answer", usd: 90, upto: old }, ["$300 left", "Anthropic didn't answer."], "no answer for days");
+    await shows({ state: "no_access", usd: null, upto: null }, ["$340 left", "The key can't read what Anthropic charged.", "Only what your Sticks used, nothing else"], "an account that isn't an organization");
+    await shows({ state: "none", usd: null, upto: null }, ["$340 left", "Only what your Sticks used, nothing else"], "no key"); await shows({ state: "wait", usd: null, upto: null }, ["$340 left", "until Anthropic's own count comes in"], "just typed in");
+    await shows({ state: "ok", usd: 100.25, upto }, ["$0 left", "More was used than you typed in."], "more used than typed in", 50); await shows(null, "$340 left", "an older hub"); check(!/own count|Only what your Sticks/.test(await v.text()), `${size}: platform home: and an older hub says nothing of it`);
+    await hub("/__set", { engineDown: true }); await shows({ state: "ok", usd: 100.25, upto }, "$320 left", "Anthropic's count alone when the Sticks can't be reached"); await hub("/__set", { engineDown: false, balance: null });
   });
   await part(size, "an ended sign-in", async (v) => {
     await v.open("/handson/control/fleet"); await v.lands("/login", "signed out: asks to sign in"); await v.signIn("boss@made.example", "right-password"); await v.sees(/code/i, "the platform's people are asked for a code"); await v.looks("two factor code");
