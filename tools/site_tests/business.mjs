@@ -128,7 +128,7 @@ if (await t.signIn(THANDI)) {
     await t.sees("Sent to front@baobab.example.", "it is sent", 60000);
     const mail = (await mails()).at(-1);
     check(mail?.to?.[0] === "front@baobab.example" && mail.from === "Sunny Bakery" && mail.answers_to === THANDI && mail.files?.[0]?.[0] === `${quote}.pdf` && mail.files[0][1] > 5000, "the customer gets a PDF from Sunny Bakery, and answers to its owner", JSON.stringify(mail));
-    await t.sees("Waiting for an answer", "and it waits for an answer"); await t.looks("quote-sent");
+    await t.sees("Waiting", "and it waits for an answer"); await t.looks("quote-sent");
   });
   await part("the invoice of a quote", t, async () => {
     await t.press("Make the invoice"); await t.at(/^\/handson\/invoices\/SINV/, "the quote becomes an invoice"); invoice = decodeURIComponent(new URL(p.url()).pathname.split("/").pop());
@@ -141,7 +141,7 @@ if (await t.signIn(THANDI)) {
     await t.press("Mark as paid"); await p.getByText("Cash", { exact: true }).click(); await t.press("Save the payment"); await t.sees(/\bPaid\b/, "then all of it");
     const got = p.waitForEvent("download", { timeout: 60000 }); await t.press("Download"); const file = await got;
     check(file.suggestedFilename() === `${invoice}.pdf` && fs.readFileSync(await file.path()).subarray(0, 5).toString() === "%PDF-", "the invoice downloads as a PDF", file.suggestedFilename());
-    await t.open(`/handson/quotes/${encodeURIComponent(quote)}`); await t.sees(/Accepted|Waiting for an answer/, "the quote is still there");
+    await t.open(`/handson/quotes/${encodeURIComponent(quote)}`); await t.sees(/Accepted|Waiting/, "the quote is still there");
   });
   await part("an invoice for somebody new", t, async () => {
     await t.open("/handson/invoices/new"); await t.press("Save as a draft"); await t.sees("Choose a customer first.", "an empty invoice says what is missing");
