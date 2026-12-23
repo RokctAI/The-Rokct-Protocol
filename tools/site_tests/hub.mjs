@@ -18,7 +18,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import http from "node:http";
 
-const RATE = 18; // rand for a dollar
+const RATE = 18; // rand for a dollar, unless a test sets S.rate
 const day = (n) => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
 const plan = (name, cost, more = {}) => ({ name, plan_name: name, item: name, cost, currency: "USD", billing_cycle: /Yearly/.test(name) ? "Yearly" : "Monthly",
   billing_interval: "Monthly", trial_period_days: 7, is_free_plan: 0, is_ai: 1, plan_type: "Tenant", plan_category: "rokct", category: "rokct",
@@ -42,12 +42,13 @@ const fresh = () => ({
   balance: null, engineDown: false,
   // The business's credits as the Sticks server tells them (null: nothing counts them, as today), and the packs on sale.
   credits: null, packs: [], packOwner: true, orders: new Map(),
+  says: {}, // whole answers a test puts in place of ours, by call
   resets: new Map(), fails: new Map(), calls: [], down: false, slow: 0, n: 0,
 });
 let S = fresh();
 
 class No extends Error { constructor(status, said) { super(said); this.status = status; } }
-const rand = (p) => (p.cost * RATE).toFixed(2);
+const rand = (p) => (p.cost * (S.rate ?? RATE)).toFixed(2);
 const say = (message, status_code = 200, data) => ({ message, status_code, ...(data ? { data } : {}) });
 const checkout = (o) => ({ url: "https://sandbox.payfast.co.za/eng/process", fields: { merchant_id: "10000100", merchant_key: "made-up", frequency: "3", ...o, subscription_type: "1", cycles: "0", signature: "made-up" } });
 const slug = (s) => s.toLowerCase().replace(/[^a-z0-9]+/g, "").slice(0, 40);
@@ -83,8 +84,8 @@ const answers = {
   "control:get_subscription_plans": (p) => S.plans.filter((x) => !p?.category || x.category === p.category),
   "control:get_pricing_metadata": (p) => { const za = /^(ZA|South Africa)$/.test(p?.country_code ?? p?.country ?? ""); const gb = p?.country_code === "GB";
     return za ? { currency: "ZAR", currency_symbol: "R", base_currency: "ZAR", exchange_rate: 1, country_name: "South Africa", country_code: "ZA" }
-      : gb ? { currency: "GBP", currency_symbol: "£", base_currency: "ZAR", exchange_rate: 0.8 / RATE, country_name: "United Kingdom", country_code: "GB" }
-        : { currency: "USD", currency_symbol: "$", base_currency: "ZAR", exchange_rate: 1 / RATE, country_name: "United States", country_code: "US" }; },
+      : gb ? { currency: "GBP", currency_symbol: "£", base_currency: "ZAR", exchange_rate: 0.8 / (S.rate ?? RATE), country_name: "United Kingdom", country_code: "GB" }
+        : { currency: "USD", currency_symbol: "$", base_currency: "ZAR", exchange_rate: 1 / (S.rate ?? RATE), country_name: "United States", country_code: "US" }; },
   "control:provision_new_tenant": (p, h) => { if (h.authorization !== "token k:s") throw new No(403, "not permitted"); return signUp(p); },
   "control:payfast_signup_status": (p) => { const r = [...S.signups.values()].find((x) => x.claim === p.claim); if (!r) return { state: "unknown" };
     const out = { state: r.state, site_name: r.token ? `${r.site}.usesticks.com` : null, email: r.email, nothing_today: r.days > 0, ...(r.message ? { message: r.message } : {}) };
@@ -167,7 +168,7 @@ http.createServer((req, res) => {
     const engine = /^\/sticks-engine(\/[^?]*)/.exec(req.url)?.[1];
     if (engine) { S.calls.push({ cmd: engine, payload: b }); try { return send(200, sticks(engine, req.headers.authorization ?? "", b)); } catch (e) { return send(e.status ?? 500, { error: e.message }); } }
     const call = { cmd: b.cmd ?? null, host: req.headers["x-test-host"] ?? null, payload: b.payload ?? null }; S.calls.push(call);
-    try { if (!answers[b.cmd]) throw new No(404, "not found"); const message = answers[b.cmd](b.payload ?? {}, req.headers); call.status = 200; send(200, { message }); }
+    try { if (S.says?.[b.cmd]) { call.status = 200; return send(200, { message: S.says[b.cmd] }); } if (!answers[b.cmd]) throw new No(404, "not found"); const message = answers[b.cmd](b.payload ?? {}, req.headers); call.status = 200; send(200, { message }); }
     catch (e) { call.status = e.status ?? 500; send(call.status, { error: e.message }); }
   });
 }).listen(Number(process.env.HUB_PORT ?? 8899), "127.0.0.1");
