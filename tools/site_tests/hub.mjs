@@ -39,6 +39,7 @@ const fresh = () => ({
   asks: { Boss: [ask("m-1", "Should I restart the server tonight?", [["a", "Restart at 22:00"], ["deny", "Not tonight"]])],
     Ann: [ask("m-2", "Should I send the quote for 120 rolls?", [["yes", "Send the email"], ["deny", "Don't send"]]), ask("m-3", "Which photo goes on Saturday's post?", [])] },
   balance: null, engineDown: false,
+  invites: new Map([["sunny.made-up-secret", { business: "Sunny", email: "lerato@made.example" }]]),
   resets: new Map(), fails: new Map(), calls: [], down: false, slow: 0, n: 0,
 });
 let S = fresh();
@@ -104,6 +105,10 @@ const answers = {
     S.resets.set(usr, { ...r, code: String(100000 + ((++S.n * 7919) % 899999)) }); return say("If a user with this email/phone exists, a password reset code has been sent."); },
   "api.user.forgot_password_confirm": (p) => { const usr = String(p.email).trim().toLowerCase(), r = S.resets.get(usr), who = S.people.get(usr); if (r && ++r.tries > 10) return say("Too many requests, try again later", 429);
     if (!r?.code || r.code !== p.verify_code || !who) return say("Invalid or expired verification code", 400); r.code = null; who.pw = p.password; return say("Password updated successfully"); },
+  // The link of somebody an owner adds (core pulsar/business_people.py): it works once.
+  "api.user.invite": (p) => { const i = S.invites.get(p.key); if (!i) throw new No(410, "This link no longer works."); return i; },
+  "api.user.accept_invite": (p) => { const i = S.invites.get(p.key); if (!i) throw new No(410, "This link no longer works."); if (!String(p.name).trim()) throw new No(400, "Type your name."); if (p.password.length < 8) throw new No(422, "Your password needs at least 8 characters.");
+    S.invites.delete(p.key); S.people.set(i.email, { email: i.email, first: p.name.trim().split(" ")[0], pw: p.password, site: "sunny" }); return i; },
   "tenant.api.get_subscription_details": () => ({ plan: "Pro (Monthly)", status: "Active", is_free_plan: 0, is_ai: 1, modules: ["rokct"] }),
   // The signed-in home: figures, and the way to the Sticks server.
   "api.platform.spaces": () => ({ spaces: [{ space: "sticks-platforms", name: "Sticks Platforms", current: true }] }),

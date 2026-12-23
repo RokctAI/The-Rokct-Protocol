@@ -218,6 +218,18 @@ for (const size of [SIZE]) {
     await v.page.locator("a.sx-reset-done").click(); await v.lands("/login", "forgotten password: on to the sign-in, not signed in by itself"); await v.signIn("ann@made.example", "right-password"); await v.sees("That email and password don't match.", "forgotten password: the old one no longer works");
     await v.signIn("ann@made.example", "New-pass-22"); await v.lands("/handson", "forgotten password: the new one signs in");
   });
+  await part(size, "a new person's link", async (v) => {
+    const link = "/join?key=sunny.made-up-secret", box = (n) => v.page.locator(`input[name=${n}]`), save = () => v.page.getByRole("button", { name: "Save and sign in" }).click(), sent = async () => (await asked("api.user.accept_invite")).length;
+    await v.open(link); await v.sees("Choose your password", "new person: the link opens"); await v.sees("You sign in to Sunny with lerato@made.example and this password.", "new person: it names the business and the email");
+    check(await v.page.locator("meta[name=referrer]").getAttribute("content") === "no-referrer", `${size}: new person: the link is told to no other site`);
+    await box("name").fill("Lerato Moloi"); await box("password").fill("short"); await save(); await v.page.waitForTimeout(300); check(await sent() === 0, `${size}: new person: a short password isn't sent`);
+    await box("password").fill("Lerato-pass-1"); await v.looks("a new person chooses a password"); await hub("/__set", { slow: 500 }); await v.page.getByRole("button", { name: "Save and sign in" }).dblclick(); await v.lands("/handson", "new person: signed in at once");
+    await hub("/__set", { slow: 0 }); check(await sent() === 1, `${size}: new person: pressed twice, let in once`);
+    await v.ctx.clearCookies(); await v.open(link); await v.sees("This link opens nothing", "new person: the same link a second time opens nothing"); await v.looks("a used link");
+    await v.page.locator("a.sx-reset-done").click(); await v.lands("/login", "new person: and it leads to the sign-in"); await v.signIn("lerato@made.example", "Lerato-pass-1"); await v.lands("/handson", "new person: signs in with the chosen password");
+    await v.ctx.clearCookies(); await v.open("/join?key=sunny.guessed"); await v.sees("This link opens nothing", "new person: a guessed link opens nothing"); await v.open("/join"); await v.sees("This link opens nothing", "new person: no key opens nothing");
+    await hub("/__set", { down: true }); await v.open(link); await v.sees("Something went wrong on our side", "new person: platform away says so");
+  });
   await part(size, "a forgotten password, the platform's own people", async (v) => {
     await v.open("/forgot-password"); if (!(await v.page.locator("input[name=email]").count())) return;
     await v.page.fill("input[name=email]", "nobody@made.example"); await v.page.getByRole("button", { name: "Send me a code" }).click(); await v.sees("If that email has an account", "forgotten password: an email nobody has gets the same answer");
@@ -241,7 +253,7 @@ for (const size of [SIZE]) {
   await part(size, "from another country", async (v) => { await v.open("/"); await v.sees(/Pro\s+£\s?20/, "a visitor in Britain sees pounds"); await v.open("/register"); await v.fill({ kind: "Personal", plan: "Pro" }); const t = await v.text(); check(/rand|\bZAR\b|R 450/.test(t), `${size}: from another country: says that it is charged in rand`, t); }, "GB");
 }
 if (SIZE === "computer") await part(SIZE, "every link", async (v) => {
-  const seen = new Map(["/", "/login", "/register", "/card", "/card/done", "/register/paid", "/funding", "/blog", "/link-workspace", "/forgot-password"].map((p) => [p, "typed"])), todo = [...seen.keys()], bad = [];
+  const seen = new Map(["/", "/login", "/register", "/card", "/card/done", "/register/paid", "/funding", "/blog", "/link-workspace", "/forgot-password", "/join"].map((p) => [p, "typed"])), todo = [...seen.keys()], bad = [];
   while (todo.length) { const path = todo.shift(); const r = await v.ctx.request.get(SITE + path, { maxRedirects: 0 }); if (r.status() >= 400) { bad.push(`${path} from ${seen.get(path)}: ${r.status()}`); continue; } if (r.status() >= 300 || !(r.headers()["content-type"] ?? "").includes("html")) continue;
     const html = await r.text(), ids = new Set([...html.matchAll(/ id="([^"]+)"/g)].map((m) => m[1])); for (const m of html.replace(/<script[\s\S]*?<\/script>/g, "").matchAll(/<a [^>]*href="([^"]*)"/g)) { const h = m[1].replace(/&amp;/g, "&"); if (/^(https?|mailto|tel):/.test(h)) continue; if (h === "" || h === "#") bad.push(`an empty link on ${path}`); else if (h[0] === "#") ids.has(h.slice(1)) || bad.push(`${h} on ${path}`); else { const u = h.split("#")[0] || "/"; if (!seen.has(u) && seen.size < 150) { seen.set(u, path); todo.push(u); } } } }
   check(!bad.length, `${SIZE}: every link leads somewhere (${seen.size} addresses)`, bad.join("; "));
