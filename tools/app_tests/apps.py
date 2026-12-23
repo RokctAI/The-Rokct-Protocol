@@ -70,6 +70,7 @@ def fetch(work, app):
     refs = json.loads(os.environ.get("REFS") or "{}")
     run.REPOS = [app, TOOLS, *run.REPOS]
     os.environ["REFS"] = json.dumps({r: ref for r, ref in refs.items() if r not in APPS or r == app})
+    os.environ.pop("PICTURES", None)  # the drawn pictures' faces are not needed here
     run.fetch(work)
     for config in glob.glob(os.path.join(work, "*", ".git", "config")):
         if "AUTHORIZATION" in read(config) or "x-access-token" in read(config):

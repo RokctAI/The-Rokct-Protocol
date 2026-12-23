@@ -64,7 +64,8 @@ Future<void> _walk(WidgetTester tester) async {
       await _say('BAD', step.key, 'the step does not work (${e.runtimeType})');
     }
     await _wait(step.settleMs);
-    if (step.screenshot) {
+    // The page people land on after signing in counts too, tour picture or not.
+    if (step.screenshot || step.key == 'demo_sign_in') {
       await _judge(tester, step.key);
       pages++;
     } else {
