@@ -710,6 +710,10 @@ def update_integrations():
     the placeholder — the naive per-package version of this stacked LIFO:
     the SDK installed second ended up placed *above* the one installed
     first, silently reversing nav order across separate install runs.
+
+    Entries with different markers in one file each stay at their own marker
+    (an import at the top, its use further down): the anchor is kept per
+    marker, never per file.
     """
     state = load_state()
     by_target = {}
@@ -741,20 +745,20 @@ def update_integrations():
 
         # Anchor starts at each entry's own placeholder; once an entry is
         # applied (this run or a previous one), later entries for the same
-        # target insert after *it* instead, preserving declaration order.
-        anchor = None
+        # marker insert after *it* instead, preserving declaration order.
+        anchors = {}
         for pkg_name, placeholder, replacement in entries:
             if replacement in content:
-                anchor = replacement
+                anchors[placeholder] = replacement
                 continue
-            insert_after = anchor or placeholder
+            insert_after = anchors.get(placeholder, placeholder)
             if insert_after not in content:
                 print(
                     f"  [!] WARNING: placeholder not found in {target_rel}, skipping integration for {pkg_name}"
                 )
                 continue
             content = content.replace(insert_after, f"{insert_after}\n{replacement}", 1)
-            anchor = replacement
+            anchors[placeholder] = replacement
 
         if content != original:
             with open(target_abs, "w", encoding="utf-8") as f:
