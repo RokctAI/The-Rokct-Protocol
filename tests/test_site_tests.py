@@ -16,6 +16,7 @@ import os
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 sys.path[:0] = [os.path.join(ROOT, "tools", "site_tests")]
@@ -32,11 +33,11 @@ class SiteTests(unittest.TestCase):
 
     def test_every_site_has_its_visits_and_known_checks_name_a_site(self):
         folder = os.path.dirname(sites.__file__)
-        for name in sites.SITES.values():
+        for _, name, _ in sites.SITES.values():
             self.assertTrue(os.path.isfile(os.path.join(folder, name + ".mjs")))
         with open(os.path.join(folder, "known.json"), encoding="utf-8") as f:
             known = json.load(f)
-        self.assertEqual(set(known) - {"_"} - set(sites.SITES.values()), set())
+        self.assertEqual(set(known) - {"_"} - {visits for _, visits, _ in sites.SITES.values()}, set())
         for checks in (v for k, v in known.items() if k != "_"):
             for name, where in checks.items():
                 self.assertRegex(where, "queue", name)
@@ -58,13 +59,40 @@ class SiteTests(unittest.TestCase):
                 sdks.append({"name": f"{sdk}_sdk", "git": f"https://github.com/RokctAI/{repo}", "path": f"../{repo}/{sdk}/nextjs",
                              "cache": f".rokct/cache/{sdk}", "version": "site", "content_sha256": "old", "install_py_sha256": "old"})
             put("site/.rokct/lock.json", json.dumps({"sdks": sdks}))
+            put("site/.rokct/cache/install_state.json", json.dumps({"packages": {"auth_sdk": {"integrations": ["old"]}, "agent_sdk": {}}}))
             self.assertEqual(with_sdks.put(os.path.join(tmp, "site"), os.path.join(tmp, "work"), ["Users"]), ["auth_sdk"])
             with open(os.path.join(tmp, "site/.rokct/lock.json"), encoding="utf-8") as f:
                 auth, agent = json.load(f)["sdks"]
+            with open(os.path.join(tmp, "site/.rokct/cache/install_state.json"), encoding="utf-8") as f:
+                self.assertEqual(json.load(f), {"packages": {"auth_sdk": {}, "agent_sdk": {}}})  # nothing the old copy put in comes back
             cache = os.path.join(tmp, "site/.rokct/cache/auth")
             self.assertEqual(sorted(os.listdir(cache)), ["install.py", "manifest.json"])
             self.assertEqual((auth["version"], auth["content_sha256"]), ("work", with_sdks.content(cache)))
             self.assertEqual((agent["version"], agent["content_sha256"]), ("site", "old"))
+
+    def test_an_sdk_on_the_list_joins_once_it_has_pages_for_the_site(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            def put(path, text=""):
+                path = os.path.join(tmp, path)
+                os.makedirs(os.path.dirname(path), exist_ok=True)
+                with open(path, "w", encoding="utf-8") as f:
+                    f.write(text)
+
+            block = {"sticks": {"common": False, "installs": [{"from": "templates/sticks", "to": "app"}]}}
+            for sdk, manifest in (("erp", {"version": "2", "app_type": block}), ("hrms", {"version": "2"})):
+                put(f"work/pay/{sdk}/nextjs/install.py")
+                put(f"work/pay/{sdk}/nextjs/manifest.json", json.dumps(manifest))
+            put("work/pay/erp/nextjs/templates/sticks/page.tsx")
+            put("work/pay/erp/nextjs/templates/app/old.tsx")
+            put("site/.rokct/lock.json", json.dumps({"app_type": "sticks", "sdks": []}))
+            entries = [{"name": f"{n}_sdk", "own_block_only": True, "git": "https://github.com/RokctAI/pay", "path": f"../pay/{n}/nextjs", "ref": "main"} for n in ("erp", "hrms")]
+            with mock.patch.object(with_sdks, "template", lambda app_type: entries):
+                self.assertEqual(with_sdks.put(os.path.join(tmp, "site"), os.path.join(tmp, "work"), ["pay"]), ["erp_sdk"])
+            with open(os.path.join(tmp, "site/.rokct/lock.json"), encoding="utf-8") as f:
+                self.assertEqual([s["name"] for s in json.load(f)["sdks"]], ["erp_sdk"])
+            cache = os.path.join(tmp, "site/.rokct/cache/erp")
+            self.assertEqual(sorted(os.listdir(cache)), ["install.py", "manifest.json", "templates"])
+            self.assertEqual(os.listdir(os.path.join(cache, "templates")), ["sticks"])
 
 
 if __name__ == "__main__":
