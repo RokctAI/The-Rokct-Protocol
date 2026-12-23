@@ -14,9 +14,10 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 // usesticks.com as a business uses it to do its own work by hand: customers, quotes, invoices, products and tasks, on a
-// phone and on a computer, against the real server with two made-up businesses (core pulsar/tests/site_server.py). Every
+// phone and on a computer, against the real server with three made-up businesses (core pulsar/tests/site_server.py). Every
 // check has a name that says what should be true.
 import fs from "node:fs";
+import { execFileSync } from "node:child_process";
 import { createRequire } from "node:module";
 
 const { chromium } = createRequire(process.env.TOOLS + "/package.json")("playwright");
@@ -204,6 +205,50 @@ await b.ctx.close();
 const n = await person();
 await part("nobody", n, async () => { for (const path of ["customers", "quotes/new", "tasks", "business", `invoices/${encodeURIComponent(invoice)}`]) { await n.open(`/handson/${path}`); check(new URL(n.page.url()).pathname === "/login", `signed out, /handson/${path.split("/")[0]} asks to sign in`, n.page.url()); } });
 await n.ctx.close();
+// A business whose plan isn't paid: it reads everything, makes two quotes and no invoice, and an export is the way to leave.
+const u = await person(), q = u.page;
+if (await u.signIn("sam@cornerdeli.example")) {
+  await part("an unpaid business", u, async () => {
+    await u.sees("Your plan isn't paid", "a card says that the plan isn't paid"); check(/^\/card\?t=/.test(new URL(await q.getByRole("link", { name: "Pay again" }).first().getAttribute("href"), SITE).pathname + new URL(await q.getByRole("link", { name: "Pay again" }).first().getAttribute("href"), SITE).search), "and leads to the page where it is paid again");
+    await u.sees("2 left", "the home offers two quotes"); await u.sees("Pay again first", "and no invoice"); await u.looks("unpaid-home");
+    await u.open("/handson/invoices"); await u.sees("Hillside Hotel", "its invoices are there to read"); check(!(await q.getByRole("link", { name: "New invoice" }).count()), "with no way to make one"); await u.looks("unpaid-invoices");
+    await q.getByRole("link", { name: /Hillside Hotel/ }).click(); await u.at(/^\/handson\/invoices\/SINV/, "an invoice opens"); await u.sees("Pay again to send, download or change this invoice.", "and says what paying gives"); check(!(await q.getByRole("button", { name: /Download|Send|Mark as paid|Cancel it/ }).count()), "with no Download and no other step"); await u.looks("unpaid-invoice");
+    await u.open("/handson/invoices/new"); await u.sees("Pay again to make invoices.", "a new invoice asks to pay first"); check(!(await q.locator("form.work-form").count()), "and there is no form"); await u.looks("unpaid-new-invoice");
+    await u.open("/handson/customers/new"); await u.sees("Pay again to add a customer.", "a new customer too");
+    await u.open("/handson/tasks"); await u.sees("Pay again to add tasks or tick them off.", "and tasks");
+  });
+  await part("its two quotes", u, async () => {
+    await u.open("/handson/quotes"); await u.sees("You can make 2 quotes until you pay.", "the quotes say how many can still be made"); await u.looks("unpaid-quotes");
+    for (const n of [1, 2]) {
+      await u.open("/handson/quotes/new"); await q.getByRole("combobox", { name: "Customer" }).fill(`Guest ${n}`); await q.getByRole("option", { name: /new customer/ }).click();
+      await q.getByRole("combobox", { name: "What for" }).fill("Sandwich platters"); await q.fill("#qty-0", String(n * 2)); await q.fill("#price-0", "420"); await q.keyboard.press("Tab"); await u.press("Save as a draft");
+      await u.at(/^\/handson\/quotes\/SAL-QTN/, `quote ${n} is saved, for a new customer`);
+      await u.press("Send"); await q.fill("#send-to", `guest${n}@made.example`); await u.press("Send it now"); await u.sees(`Sent to guest${n}@made.example.`, `quote ${n} is sent`, 60000);
+      check(!(await q.getByRole("button", { name: "Make the invoice" }).count()), "it can't become an invoice"); await u.sees("Pay again to turn this quote into an invoice.", "and says so");
+      if (n === 1) { await u.looks("unpaid-quote"); await u.open("/handson/quotes"); await u.sees("You can make 1 more quote until you pay.", "one more is left"); }
+    }
+    await u.open("/handson/quotes"); await u.sees("You've made your 2 quotes. Pay again to make more.", "after two it is over"); check(!(await q.getByRole("link", { name: "New quote" }).count()), "with no New quote any more"); await u.looks("unpaid-quotes-used");
+    await u.open("/handson/quotes/new"); await u.sees("You've made your 2 quotes. Pay again to make more.", "nor at its own address");
+  });
+  await part("the export that closes the account", u, async () => {
+    await u.open("/handson"); await q.getByRole("link", { name: "Export your data" }).click(); await u.at("/handson/export", "Export your data opens from the card"); await u.sees("your Sticks and their chats too", "it warns what goes"); await u.looks("unpaid-export");
+    const go = q.getByRole("button", { name: "Export and close my account" }); check(await go.isDisabled(), "nothing can be pressed before the name is typed"); await q.fill("#business", "Corner"); check(await go.isDisabled(), "nor with half of it");
+    await q.fill("#business", "Corner Deli"); await u.picture("unpaid-export-typed"); await go.click(); await u.sees("Your export is on its way", "with the whole name it is asked for"); await u.sees("sam@cornerdeli.example", "and goes to its owner"); check(/closes on \d+ \w+/.test(await q.evaluate(() => document.body.innerText)), "the card above has the last day at once"); await u.looks("unpaid-export-asked");
+    await u.open("/handson"); await u.sees(/Your account closes on \d+ \w+/, "the card has the last day"); check(await q.getByRole("link", { name: "Pay again" }).first().isVisible(), "and paying is still possible"); check(!/Nothing is waiting for your answer|no Stick is busy/.test(await u.text()), "and it says that the Sticks have stopped"); await u.looks("unpaid-home-closing"); await u.open("/handson/answer"); await u.at("/handson", "a stopped Stick takes no answer");
+  });
+}
+await u.ctx.close();
+// The emails of that business, as the server's own code words them (control's draw_unpaid_mails.py), in a phone's mail app.
+const words = process.env.OUT + "/../control/fleet/pulsar/cmds_tests/draw_unpaid_mails.py";
+if (size === "phone" && fs.existsSync(words)) {
+  const m = await person({ deviceScaleFactor: 2 });
+  await part("the emails of an unpaid business", m, async () => {
+    const all = JSON.parse(execFileSync("python3", [words], { encoding: "utf8", env: { ...process.env, PULSAR_SDK_ROOT: process.env.OUT + "/.." }, stdio: ["ignore", "pipe", "ignore"] }));
+    for (const [i, [, subject, html]] of all.entries()) { await m.page.setContent(html); check((await m.text()).includes(subject), `${subject}: the email says so itself`); await m.picture(`unpaid-email-${i + 1}`); }
+  });
+  await m.ctx.close();
+}
+{ const o = await person(); await part("a paid business", o, async () => { if (!(await o.signIn(ANNA))) return; check(!/isn't paid|Export your data/.test(await o.text()), "has none of it"); await o.open("/handson/export"); await o.at("/handson", "and no export page"); }); await o.ctx.close(); }
 await browser.close();
 const bad = results.filter((ok) => !ok).length;
 console.log(`RESULT ${results.length - bad} pass, ${bad} fail`);
