@@ -62,7 +62,9 @@ async function person() {
   // Nothing wider than the screen, no spinner; and a picture.
   v.looks = async (name) => {
     await page.evaluate(async () => { for (let y = 0; y < document.body.scrollHeight; y += 600) { scrollTo(0, y); await new Promise((r) => setTimeout(r, 40)); } scrollTo({ top: 0, behavior: "instant" }); await document.fonts.ready; });
-    await page.waitForTimeout(1200); await page.screenshot({ path: `${OUT}/${name}-${size}.png`, fullPage: true, caret: "hide" });
+    await page.waitForTimeout(1200);
+    check(await page.evaluate(() => [...document.querySelectorAll("[data-back-to-top=hidden]")].every((b) => getComputedStyle(b).opacity === "0")), `${name}: no arrow up at the top of the page`);
+    await page.screenshot({ path: `${OUT}/${name}-${size}.png`, fullPage: true, caret: "hide" });
     for (const width of size === "phone" ? [320, 390, 430] : [768, 1024, 1440]) {
       await page.setViewportSize({ ...SCREEN, width }); await page.waitForTimeout(150);
       const l = await page.evaluate(() => ({ wide: document.documentElement.scrollWidth - innerWidth, spin: document.querySelectorAll(".animate-spin").length }));
