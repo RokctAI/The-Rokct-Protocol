@@ -52,6 +52,15 @@ python3 tools/sdk_tests/ask.py --calls --ref pay=my-branch
 The tool is `.rokct/tools/missing_calls.py` in the agent repo. Beside it stands the list of old misses, each under its queue
 item. That list only gets shorter. When it fails: merge the server part first, or take the button out.
 
+## A website in a real browser
+
+```bash
+python3 tools/sdk_tests/ask.py --site sticks-web --ref agent=my-branch --pictures
+```
+
+Signs up, pays, signs in and out and follows every link, on a phone and on a computer, against a made-up platform. When: before
+a change to a page of usesticks.com, its sign-in or its sign-up is merged. More: `tools/site_tests/README.md`.
+
 ## Every night
 
 `nightly-tests.yml` runs all of it on main. Read what the last night said with `python3 tools/sdk_tests/ask.py --nightly`: one
@@ -65,7 +74,8 @@ raise GitHub's minutes or billing with him.
 
 This repo's logs are public. So:
 
-- `run.py` and `server.py` are the only things that print, and they print step names, commit ids and counts.
+- `run.py`, `server.py` and `../site_tests/sites.py` are the only things that print, and they print step names, commit ids and
+  counts. `sites.py` also prints what a page showed, but only when it was built from the website's public repo alone.
 - Failure details can quote code, and pictures show screens not released yet, so both are sealed (OpenSSL CMS, AES-256) for a key that `ask.py`
   makes for that one run and keeps on the computer that asked.
 - The code is fetched into the runner's temporary folder. Nothing is uploaded, cached or committed.

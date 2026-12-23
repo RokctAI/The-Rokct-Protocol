@@ -1,0 +1,28 @@
+# Use a website the way a visitor does
+
+Each website here is built from its repo as its server builds it, opened in a real browser at phone size and at computer
+size, and used: signing up on every plan, paying and stopping halfway, the emailed code, signing in and out, wrong answers,
+pressing twice, somebody else's pages, every link. PayFast is a page that the test draws, and the platform is made up, so
+no live site, account, mail or payment is touched.
+
+```bash
+python3 tools/sdk_tests/ask.py --site sticks-web --ref sticks-web=my-branch
+python3 tools/sdk_tests/ask.py --site sticks-web --ref agent=my-branch --ref Users=my-branch --pictures
+```
+
+- The second form builds the site with the SDKs of those branches, to try a change before it is merged. `--pictures` brings
+  every page back to `~/.sdk_tests/`.
+- It runs every night on main (`ask.py --nightly`). A website's own pull requests run it too, once its repo calls
+  `site-tests.yml`.
+
+What is in it:
+
+- `usesticks.mjs`: the visits, for sticks-web. Each check has a name that says what should be true.
+- `known.json`: checks that fail today, by the start of their name, with where the mending waits. The nightly run fails when
+  one of them passes: take the line out then. Never put a new failure in it without an item on the agent queue.
+- `hub.mjs`: the made-up platform. Its answers are shaped as the real server gives them. When a call a website makes changes on
+  the server, change it here too, or this test checks yesterday's server.
+- `to_hub.mjs`: loaded into the website's server, sends its calls to `hub.mjs` and lets nothing else out.
+- `sites.py`, `with_sdks.py`: build, start, run, and print.
+
+A new website: add its repo to `SITES` in `sites.py` and write its visits next to `usesticks.mjs`.
