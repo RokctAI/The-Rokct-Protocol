@@ -38,6 +38,7 @@ import run  # noqa: E402
 import with_sdks  # noqa: E402
 
 SITES = {"sticks-web": "usesticks"}  # a website's repo -> its test here
+run.REPOS = sorted({*run.REPOS, "control"})  # the app tests don't use it; a website's platform pages come from it
 SIZES = ("phone", "computer")
 SITE, HUB = "http://localhost:3000", "http://127.0.0.1:8899"
 
