@@ -217,7 +217,7 @@ if (await u.signIn("sam@cornerdeli.example")) {
     await u.open("/handson"); await q.getByRole("link", { name: "Export your data" }).click(); await u.at("/handson/export", "Export your data opens from the card"); await u.sees("your Sticks and their chats too", "it warns what goes"); await u.looks("unpaid-export");
     const go = q.getByRole("button", { name: "Export and close my account" }); check(await go.isDisabled(), "nothing can be pressed before the name is typed"); await q.fill("#business", "Corner"); check(await go.isDisabled(), "nor with half of it");
     await q.fill("#business", "Corner Deli"); await u.picture("unpaid-export-typed"); await go.click(); await u.sees("Your export is on its way", "with the whole name it is asked for"); await u.sees("sam@cornerdeli.example", "and goes to its owner"); check(/closes on \d+ \w+/.test(await q.evaluate(() => document.body.innerText)), "the card above has the last day at once"); await u.looks("unpaid-export-asked");
-    await u.open("/handson"); await u.sees(/Your account closes on \d+ \w+/, "the card has the last day"); check(await q.getByRole("link", { name: "Pay again" }).first().isVisible(), "and paying is still possible"); await u.looks("unpaid-home-closing");
+    await u.open("/handson"); await u.sees(/Your account closes on \d+ \w+/, "the card has the last day"); check(await q.getByRole("link", { name: "Pay again" }).first().isVisible(), "and paying is still possible"); check(!/Nothing is waiting for your answer|no Stick is busy/.test(await u.text()), "and it says that the Sticks have stopped"); await u.looks("unpaid-home-closing"); await u.open("/handson/answer"); await u.at("/handson", "a stopped Stick takes no answer");
   });
 }
 await u.ctx.close();
