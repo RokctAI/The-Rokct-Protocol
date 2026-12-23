@@ -133,6 +133,8 @@ if (OPEN) {
     await kid.open(LESSONS + "/courses"); await kid.sees("Mathematics 10", "the subject is there"); await kid.looks("subjects");
     await kid.open(LESSONS + "/courses/MATHS10"); await kid.sees("Mathematics 10", "and opens"); await kid.looks("subject");
     for (const path of ["/me/profile", "/me/batches", "/jobs"]) { const status = await kid.open(LESSONS + path); check(status === 200 && !/could not|went wrong|Unauthorized/i.test(await kid.text()), `${path} opens`, (await kid.text()).slice(0, 300)); await kid.looks("pupil" + path.replaceAll("/", "-")); }
+    await kid.open(LESSONS + "/me/profile"); check((await k.inputValue("#first_name")) === "Lindiwe", "My Profile shows the pupil"); await k.fill("#location", "Musina"); await kid.press("Save changes"); await kid.sees("Saved", "and saves a change");
+    await kid.open(LESSONS + "/me/profile"); check((await k.inputValue("#location")) === "Musina", "which is still there afterwards");
   });
   await part("the parent's page", mum, async () => {
     await mum.logIn(MUM); await mum.lands(LESSONS + "/children", "a parent lands on their children"); await mum.sees("Lindiwe", "and sees the pupil"); await mum.sees(/sessions this week/, "and their week"); await mum.looks("parents-page");
