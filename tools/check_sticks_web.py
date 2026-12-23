@@ -29,14 +29,28 @@ import json
 import os
 import sys
 
-TEMPLATE = os.path.join(os.path.dirname(os.path.abspath(__file__)), os.pardir, "core", "utils", "nextjs", "composer", "sticks_web.json")
-OLD_SHOP = ("templates/app/admin/", "templates/app/manager/")  # the kernel's, which the site takes out again (its compose.sh)
+TEMPLATE = os.path.join(
+    os.path.dirname(os.path.abspath(__file__)),
+    os.pardir,
+    "core",
+    "utils",
+    "nextjs",
+    "composer",
+    "sticks_web.json",
+)
+OLD_SHOP = (
+    "templates/app/admin/",
+    "templates/app/manager/",
+)  # the kernel's, which the site takes out again (its compose.sh)
 
 
 def halves(work):
     """{name: its folder} of every Next.js half in WORK/<repo>/nextjs and WORK/<repo>/<sdk>/nextjs."""
     out, seen = {}, set()
-    for path in sorted(glob.glob(os.path.join(work, "*", "nextjs", "manifest.json")) + glob.glob(os.path.join(work, "*", "*", "nextjs", "manifest.json"))):
+    for path in sorted(
+        glob.glob(os.path.join(work, "*", "nextjs", "manifest.json"))
+        + glob.glob(os.path.join(work, "*", "*", "nextjs", "manifest.json"))
+    ):
         if os.path.realpath(path) in seen or "/.rokct/" in path:
             continue
         seen.add(os.path.realpath(path))
@@ -49,10 +63,19 @@ def not_shown(folder, own_block_only):
     """The pages of one SDK that don't reach the site."""
     with open(os.path.join(folder, "manifest.json"), encoding="utf-8") as f:
         block = (json.load(f).get("app_type") or {}).get("sticks") or {}
-    pages = [os.path.relpath(p, folder).replace(os.sep, "/") for p in glob.glob(os.path.join(folder, "templates", "**", "page.tsx"), recursive=True)]
+    pages = [
+        os.path.relpath(p, folder).replace(os.sep, "/")
+        for p in glob.glob(
+            os.path.join(folder, "templates", "**", "page.tsx"), recursive=True
+        )
+    ]
     if not own_block_only:
         return [p for p in pages if p.startswith(OLD_SHOP)]
-    shown = [os.path.normpath(i["from"]).replace(os.sep, "/") for i in block.get("installs") or [] if isinstance(i, dict) and i.get("from")]
+    shown = [
+        os.path.normpath(i["from"]).replace(os.sep, "/")
+        for i in block.get("installs") or []
+        if isinstance(i, dict) and i.get("from")
+    ]
     return [p for p in pages if not any(p == s or p.startswith(s + "/") for s in shown)]
 
 
@@ -61,19 +84,29 @@ def problems(work, template):
     listed = {s["name"]: s for s in template["sdks"]}
     waiting, left_out = template["waiting"], template["not_on_the_site"]
     for name in sorted(set(found) - set(listed) - set(left_out)):
-        out.append(f"{name} has web pages and is not on usesticks.com's list: add it to sdks in sticks_web.json")
+        out.append(
+            f"{name} has web pages and is not on usesticks.com's list: add it to sdks in sticks_web.json"
+        )
     for name in sorted((set(listed) | set(waiting)) - set(found)):
-        out.append(f"{name} is in sticks_web.json and has no Next.js half any more: take it out")
+        out.append(
+            f"{name} is in sticks_web.json and has no Next.js half any more: take it out"
+        )
     for name in sorted(set(listed) & set(found)):
         left = len(not_shown(found[name], listed[name].get("own_block_only")))
         said = (waiting.get(name) or {}).get("pages", 0)
         if left > said:
-            out.append(f"{name}: {left - said} page(s) are not on usesticks.com and nobody said so. Put them in its app_type.sticks "
-                       "block, or count them under waiting in sticks_web.json with their queue item")
+            out.append(
+                f"{name}: {left - said} page(s) are not on usesticks.com and nobody said so. Put them in its app_type.sticks "
+                "block, or count them under waiting in sticks_web.json with their queue item"
+            )
         elif left < said:
-            out.append(f"{name}: only {left} page(s) still wait, and waiting in sticks_web.json says {said}")
+            out.append(
+                f"{name}: only {left} page(s) still wait, and waiting in sticks_web.json says {said}"
+            )
         elif said and not waiting[name].get("queue"):
-            out.append(f"{name}: waiting in sticks_web.json has no queue item for its {said} page(s)")
+            out.append(
+                f"{name}: waiting in sticks_web.json has no queue item for its {said} page(s)"
+            )
     return out
 
 
@@ -85,7 +118,9 @@ def main(work):
         found = [f"no SDK with a Next.js half in {work}"]
     for line in found:
         print(line)
-    print(f"RESULT usesticks.com's list: {'complete' if not found else f'{len(found)} to put right'}")
+    print(
+        f"RESULT usesticks.com's list: {'complete' if not found else f'{len(found)} to put right'}"
+    )
     return 1 if found else 0
 
 
