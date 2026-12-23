@@ -32,7 +32,7 @@ const check = (ok, name, extra = "") => {
   return !!ok;
 };
 const mails = async () => (await fetch(HUB + "/__mails")).json();
-const browser = await chromium.launch();
+const browser = await chromium.launch({ args: ["--lang=en-ZA"], env: { ...process.env, LANGUAGE: "en_ZA", LANG: "en_ZA.UTF-8" } });
 
 async function person(opts = {}) {
   const ctx = await browser.newContext({ viewport: SCREEN, deviceScaleFactor: size === "phone" ? 3 : 2, locale: "en-ZA", timezoneId: "Africa/Johannesburg", colorScheme: "dark", acceptDownloads: true, ...opts });
@@ -51,7 +51,7 @@ async function person(opts = {}) {
   v.at = async (path, name) => { try { await page.waitForURL((u) => (path instanceof RegExp ? path.test(decodeURIComponent(u.pathname)) : u.pathname === path), { timeout: 25000 }); return check(true, name); } catch { return check(false, name, `at ${page.url()}: ${await v.text()}`); } };
   v.press = (name) => page.getByRole("button", { name, exact: true }).click();
   v.picture = async (name, whole = true) => {
-    await page.evaluate(() => document.fonts.ready); await page.waitForTimeout(350);
+    await page.mouse.move(0, 0); await page.evaluate(() => { scrollTo(0, 0); return document.fonts.ready; }); await page.waitForTimeout(350);
     await page.screenshot({ path: `${OUT}/${name}-${size}.png`, fullPage: whole, caret: "hide" });
   };
   // Nothing wider than the screen, nothing cut, no spinner, and nothing too small to press on a phone.
@@ -61,7 +61,7 @@ async function person(opts = {}) {
       await page.setViewportSize({ ...SCREEN, width }); await page.waitForTimeout(150);
       const l = await page.evaluate(() => ({
         wide: document.documentElement.scrollWidth - innerWidth,
-        cut: [...document.querySelectorAll("main :is(h1,h2,p,a,button,dt,dd,label,output,strong)")].filter((e) => { const s = getComputedStyle(e); return s.display !== "inline" && s.textOverflow !== "ellipsis" && e.scrollWidth > e.clientWidth + 1 && !e.closest(".work-tabs"); }).map((e) => e.textContent.slice(0, 40)),
+        cut: [...document.querySelectorAll("main :is(h1,h2,p,a,button,dt,dd,label,output,strong)")].filter((e) => { const s = getComputedStyle(e); return e.textContent.trim() && s.display !== "inline" && s.textOverflow !== "ellipsis" && e.scrollWidth > e.clientWidth + 1 && !e.closest(".work-tabs"); }).map((e) => e.textContent.slice(0, 40)),
         spin: document.querySelectorAll(".animate-spin").length,
       }));
       check(l.wide <= 0 && !l.cut.length && !l.spin, `${name} fits at ${width}`, JSON.stringify(l));
@@ -91,6 +91,7 @@ if (await t.signIn(THANDI)) {
     for (const label of ["Customers", "Quotes", "Invoices", "Products", "Tasks"]) check(await p.locator("#panel-menu").getByRole("link", { name: label, exact: true }).isVisible(), `the menu has ${label}`);
     await t.picture("menu", false);
     if (size === "phone") await p.getByRole("button", { name: "Close menu" }).click();
+    await t.sees("Do it yourself", "the home starts work done by hand"); await t.sees("Owed to you", "and shows what customers owe");
     await t.looks("home");
   });
   await part("lists", t, async () => {
@@ -119,7 +120,7 @@ if (await t.signIn(THANDI)) {
     const what = () => p.getByRole("combobox", { name: "What for" });
     await what().first().fill("bread"); await p.getByRole("option", { name: /Bread rolls/ }).click();
     check((await p.locator("#price-0").inputValue()) === "9", "a product brings its price", await p.locator("#price-0").inputValue());
-    await p.fill("#qty-0", "120"); await t.press("Add a line"); await what().nth(1).fill("Delivery"); await p.fill("#price-1", "1 50,50"); await p.keyboard.press("Tab");
+    await p.fill("#qty-0", "120"); await t.press("Add a line"); await what().nth(1).fill("Delivery"); await p.fill("#price-1", "150,50"); await p.keyboard.press("Tab");
     await t.sees("R1,230.50", "it adds up while typing"); await p.fill("#note", "Baked the same morning."); await t.looks("new-quote"); await t.press("Save as a draft");
     await t.at(/^\/handson\/quotes\/SAL-QTN/, "the quote is saved and opens"); quote = decodeURIComponent(new URL(p.url()).pathname.split("/").pop());
     await t.sees("Draft", "as a draft"); await t.sees("R1,230.50", "with the same total from the server"); await t.looks("quote-draft");
