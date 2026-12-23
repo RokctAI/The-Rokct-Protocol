@@ -97,6 +97,9 @@ def test(work, asked, size):
     sdks = [r for r in refs() if r in run.REPOS or r in server_tests.REPOS]
     if sdks:
         run.say("From the branches: " + ", ".join(with_sdks.put(folder, work, sdks)))
+    if asked in OWN and not os.path.exists(os.path.join(folder, OWN[asked])):
+        run.say(f"RESULT {asked}-{size}: the site has no test of its own yet")
+        return 0
     for cmd in (["npm", "ci", "--no-audit", "--no-fund"], ["bash", "scripts/compose.sh"], ["npm", "run", "build"]):
         if run.quiet(cmd, folder):
             run.say(f"RESULT {asked}-{size}: the site doesn't build ({' '.join(cmd[:3])})")
@@ -106,12 +109,8 @@ def test(work, asked, size):
     env = dict(os.environ, SITE=SITE, HUB=HUB, HUB_PORT=HUB.rsplit(":", 1)[-1], OUT=out, SIZE=size)
     env.pop("SEAL_CERT", None)
     if asked in OWN:
-        visits = os.path.join(folder, OWN[asked])
-        if not os.path.exists(visits):
-            run.say(f"RESULT {asked}-{size}: the site has no test of its own yet")
-            return 0
         open(os.path.join(out, "site.log"), "a", encoding="utf-8").close()
-        done = subprocess.run(["node", visits], env=dict(env, FOLDER=folder), capture_output=True, text=True, timeout=900)
+        done = subprocess.run(["node", os.path.join(folder, OWN[asked])], env=dict(env, FOLDER=folder), capture_output=True, text=True, timeout=900)
         return answer(asked, size, done, out, bool(sdks))
     server = dict(env, AUTH_SECRET=secrets.token_hex(32), AUTH_TRUST_HOST="true", AUTH_URL=SITE, TEST_HUB=HUB,
                   ROKCT_ADMIN_API_KEY="k", ROKCT_ADMIN_API_SECRET="s", ROKCT_BASE_URL="https://platform.usesticks.com",
