@@ -89,10 +89,18 @@ for (const size of [SIZE]) {
   await part(size, "prices", async (v) => {
     await v.open("/"); const home = await v.text();
     for (const [plan, price] of Object.entries({ Basic: "R 180", Pro: "R 450", Team: "R 720", Ultra: "R 1 800" })) check(new RegExp(`${plan}\\s+${price.replace(/ /g, "\\s")}\\s*/pm`).test(home), `${size}: the front page shows ${plan} at ${price} a month`, home.slice(home.indexOf("Pricing"), home.indexOf("Pricing") + 900));
-    check(!/Lending|Yearly/.test(home), `${size}: no other plan on the front page`);
+    check(!/Lending/.test(home), `${size}: no other plan on the front page`);
+    const plans = v.page.locator("#pricing"), shot = async (name) => { await plans.scrollIntoViewIfNeeded(); await v.page.waitForTimeout(400); await plans.screenshot({ path: `${OUT}/${name}-${size}.png` }); };
+    check(!/\/year/.test(home), `${size}: the front page opens on prices by the month`); await shot("prices-by-the-month");
+    await plans.getByRole("button", { name: "Yearly" }).click(); const year = await v.text();
+    for (const [plan, price, months] of [["Basic", "R 1 800", 10], ["Pro", "R 4 050", 9], ["Team", "R 6 480", 9], ["Ultra", "R 14 400", 8]]) check(new RegExp(`${plan}\\s+${price.replace(/ /g, "\\s")}\\s*/year\\s+12 months for the price of ${months}\\s`).test(year), `${size}: by the year the front page shows ${plan} at ${price}`, year.slice(year.indexOf("Pricing."), year.indexOf("Pricing.") + 900));
+    check(!/\d\s*\/pm\s+7-day/.test(year), `${size}: by the year no price by the month is left on a card`);
+    const rows = await v.page.locator(".plan-price:visible").evaluateAll((all) => all.map((p) => { const r = document.createRange(); r.selectNodeContents(p); return Math.round(r.getBoundingClientRect().height - p.querySelector("b").getBoundingClientRect().height) < 12 && p.scrollWidth <= p.clientWidth; }));
+    check(rows.length === 4 && rows.every(Boolean), `${size}: every yearly price is on one row, inside its card`, JSON.stringify(rows)); await v.looks("front page by the year"); await shot("prices-by-the-year");
+    await plans.getByRole("link", { name: "Start free trial" }).locator("visible=true").nth(1).click(); await v.lands("/register", "a yearly card opens the sign-up"); check(await v.page.inputValue("select[name=plan]") === "Pro (Yearly)", `${size}: with that plan by the year picked`, v.at());
     await v.open("/register"); await v.looks("sign up business"); await v.page.getByRole("radio", { name: "Personal" }).click(); await v.looks("sign up personal");
     const options = (await v.page.locator("select[name=plan] option").allInnerTexts()).map((t) => t.replace(/\s/g, " "));
-    check(JSON.stringify(options) === JSON.stringify(["Basic · R 180/pm", "Pro · R 450/pm", "Team · R 720/pm", "Ultra · R 1 800/pm"]), `${size}: the sign-up shows the same prices`, options);
+    check(JSON.stringify(options) === JSON.stringify(["Basic · R 180/pm", "Pro · R 450/pm", "Team · R 720/pm", "Ultra · R 1 800/pm", "Basic · R 1 800/year", "Pro · R 4 050/year", "Team · R 6 480/year", "Ultra · R 14 400/year"]), `${size}: the sign-up shows the same prices`, options);
     await v.open("/register?plan=Team&coupon=free30"); check(await v.page.inputValue("select[name=plan]") === "Team" && await v.page.inputValue("input[name=voucher_code]") === "FREE30", `${size}: a link picks the plan and fills the coupon`);
   });
   for (const kind of ["Business", "Personal"]) for (const [plan, amount] of [["Basic", "180.00"], ["Pro", "450.00"], ["Team", "720.00"], ["Ultra", "1800.00"]]) {
@@ -104,6 +112,12 @@ for (const size of [SIZE]) {
       const [sent] = await asked("control:provision_new_tenant"); check(sent.payload.profile_type === (kind === "Business" ? "business" : "life"), `${size}: ${kind} ${plan}: the right kind of account`);
     });
   }
+  for (const [kind, plan, amount] of [["Business", "Basic", "1800.00"], ["Personal", "Pro", "4050.00"]]) await part(size, `sign up ${kind} ${plan} by the year`, async (v) => {
+    await v.open("/register"); await v.fill({ kind, plan: `${plan} (Yearly)` }); await v.looks(`sign up ${kind} by the year`); await v.create();
+    const f = await v.toPayfast(`${kind} ${plan} by the year: goes to PayFast`); if (!f) return;
+    check(f.amount === "0.00" && f.recurring_amount === amount && f.frequency === "6" && f.item_name.endsWith(` - ${plan} (Yearly)`), `${size}: ${kind} ${plan} by the year: nothing today, then R${amount} a year`, JSON.stringify(f));
+    await v.open("/register"); check(await v.page.inputValue("select[name=plan]") === `${plan} (Yearly)`, `${size}: ${kind} ${plan} by the year: back without paying, the year is still picked`);
+  });
   await part(size, "paying and the code", async (v) => {
     await v.open("/register"); await v.fill(); await v.create(); const f = await v.toPayfast("to PayFast"); if (!f) return;
     await v.open("/register/paid"); await v.sees("Waiting for PayFast", "back before PayFast has told us: it says so"); await v.looks("waiting for payfast");
