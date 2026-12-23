@@ -190,6 +190,16 @@ for (const size of [SIZE]) {
     for (const [t, words] of [["ended-card", "Bring your Sticks back"], ["saved-card", "Your card is already saved"], ["closed-card", "This account is closed"], ["nobody", "This link no longer works"], ["", "This link no longer works"]]) { await v.open(`/card?t=${t}`); await v.sees(words, `card ${t || "with no link"}: ${words}`); }
   });
   await part(size, "a forgotten password", async (v) => { await v.open("/login"); await v.page.getByRole("link", { name: "Forgot password?" }).click(); await v.lands("/forgot-password", "forgotten password opens"); await v.page.waitForTimeout(500); check(await v.page.locator("input[type=email], input[name=email]").count() > 0 && !/placeholder/i.test(await v.text()), `${size}: forgotten password: can be set again`, await v.text()); });
+  // A button for the Chrome extension only when it opens the extension's own page in the Chrome store, never our code (Ray 2026-12-23).
+  await part(size, "get the app", async (v) => {
+    const to = (await v.ctx.request.get(SITE + "/download/chrome", { maxRedirects: 0 })).headers().location ?? "", out = to.startsWith("https://chromewebstore.google.com/detail/");
+    check(out || to === "/", `${size}: the Chrome link opens the Chrome store, or the front page while it isn't there`, to);
+    for (const path of ["/", "/login", "/register", "/funding"]) {
+      await v.open(path); await v.page.locator(".getapp > button").click(); await v.page.locator(".getapp-menu [data-download=windows]").waitFor();
+      check(await v.page.locator(".getapp-menu [data-download=android]").count() === 1 && (await v.page.locator("[data-download=chrome]").count() > 0) === out, `${size}: Get the app on ${path}: Android, Windows, and Chrome only once it is in the store`, await v.page.locator(".getapp-menu").innerText());
+      if (path === "/" || path === "/login") await v.looks(path === "/" ? "get the app front page" : "get the app sign in");
+    }
+  });
   await part(size, "from another country", async (v) => { await v.open("/"); await v.sees(/Pro\s+£\s?20/, "a visitor in Britain sees pounds"); await v.open("/register"); await v.fill({ kind: "Personal", plan: "Pro" }); const t = await v.text(); check(/rand|\bZAR\b|R 450/.test(t), `${size}: from another country: says that it is charged in rand`, t); }, "GB");
 }
 if (SIZE === "computer") await part(SIZE, "every link", async (v) => {
