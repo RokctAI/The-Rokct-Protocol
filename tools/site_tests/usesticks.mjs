@@ -39,6 +39,7 @@ const asked = async (cmd) => (await hub("/__calls")).filter((c) => c.cmd === cmd
 const browser = await chromium.launch();
 async function visitor(size, country = "ZA", dots = 1) {
   const ctx = await browser.newContext({ viewport: SIZES[size], deviceScaleFactor: dots, locale: "en-ZA", timezoneId: country === "GB" ? "Europe/London" : "Africa/Johannesburg", colorScheme: "light", reducedMotion: "reduce", extraHTTPHeaders: { "x-vercel-ip-country": country } });
+  if (dots > 1) await ctx.addInitScript(() => localStorage.setItem("theme", "light"));
   const page = await ctx.newPage(); page.setDefaultTimeout(10000);
   const v = { ctx, page, size, errors: [], payments: [] };
   page.on("pageerror", (e) => v.errors.push(e.message));
@@ -121,9 +122,9 @@ for (const size of [SIZE]) {
   await part(size, "drawings", async (v) => {
     const shot = async (name) => { await v.page.evaluate(() => document.activeElement?.blur()); await v.page.waitForTimeout(400); await v.page.screenshot({ path: `${OUT}/draw-${name}-${size}.png`, caret: "hide" }); };
     const press = (name) => v.page.getByRole("button", { name }).click();
-    await v.page.clock.install(); await v.open("/register"); await v.fill({ company: "Sunny Bakery", email: "thandi@sunny.example", coupon: "free30" }); await v.create();
+    await v.page.clock.install(); await v.open("/register"); await v.fill({ company: "Sunny Bakery", email: "thandi@sunny.example" }); await v.create();
     await v.sees("There's already a business called Sunny Bakery", "a name in use: asks"); await v.page.clock.runFor(1000); await shot("name-in-use");
-    await press("Go on with this name"); await v.sees("6-digit code to thandi@sunny.example", "a name in use: goes on"); await shot("code");
+    await v.fill({ company: "Sunny Bakery", email: "thandi@sunny.example", coupon: "free30" }); await v.create(); await v.sees("There's already a business called Sunny Bakery", "a name in use: asks again after a change"); await press("Go on with this name"); await v.sees("6-digit code to thandi@sunny.example", "a name in use: goes on"); await shot("code");
     await v.page.fill("input[name=code]", "482915"); await shot("code-typed");
     await v.page.fill("input[name=code]", "111111"); await press("Verify email"); await v.sees("2 tries left", "wrong code"); await shot("code-wrong");
     await v.page.reload({ waitUntil: "networkidle" }).catch(() => {});
@@ -139,7 +140,7 @@ for (const size of [SIZE]) {
   }, undefined, 2);
   await part(size, "drawings back", async (v) => {
     const shot = async (name) => { await v.page.evaluate(() => document.activeElement?.blur()); await v.page.waitForTimeout(400); await v.page.screenshot({ path: `${OUT}/draw-${name}-${size}.png`, caret: "hide" }); };
-    await v.open("/register"); await v.fill({ company: "Sunny Catering", email: "back@made.example" }); await v.create(); await v.sees("Welcome back", "somebody who comes back: says what they pay"); await shot("welcome-back");
+    await v.open("/register"); await v.fill({ company: "Sunny Catering", email: "thandi@old-sunny.example" }); await v.create(); await v.sees("Welcome back", "somebody who comes back: says what they pay"); await shot("welcome-back");
     await v.page.getByRole("button", { name: "Go to payment" }).click(); const f = await v.toPayfast("comes back: to PayFast"); check(f?.amount !== "0.00", `${size}: comes back: pays today`, JSON.stringify(f));
   }, undefined, 2);
   await part(size, "paying and the code", async (v) => {
@@ -151,7 +152,7 @@ for (const size of [SIZE]) {
     await v.type(wrongFor(code)); await v.sees("That code isn't right. 2 tries left.", "a wrong code says so and how many tries are left");
     await v.type(wrongFor(code)); await v.type(wrongFor(code)); await v.sees("Too many wrong codes. Send a new one.", "three wrong codes: says what to do");
     await v.page.getByRole("button", { name: "Send a new code" }).click(); await v.sees("Please wait 60 seconds before asking for a new code.", "asked too soon: says how long to wait");
-    await hub("/__later", { email: "thandi@made.example" }); await v.page.getByRole("button", { name: "Send a new code" }).click(); await v.sees("New code sent", "a new code can be sent"); await v.sees(/Send again in \d:\d\d/, "and says when the next one can");
+    await hub("/__later", { email: "thandi@made.example" }); await v.page.getByRole("button", { name: "Send a new code" }).click(); await v.sees("sent a new code", "a new code can be sent"); await v.sees(/Send again in \d:\d\d/, "and says when the next one can");
     const next = await hub("/__code", { email: "thandi@made.example" }); await v.type(next); await v.page.waitForTimeout(1500);
     check((await asked("control:onboarding_verify_pin")).at(-1).status === 200, `${size}: the new code is right`);
     await v.page.waitForTimeout(1000); await v.looks("after the code"); await v.sees("Your account is ready", "after the code: says the account is ready");
