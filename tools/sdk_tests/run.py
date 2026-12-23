@@ -86,6 +86,21 @@ def plan(wanted):
     say(json.dumps(list(dict.fromkeys(names))))
 
 
+def git(folder, env, *steps):
+    return all(quiet(["git", *step], folder, env) == 0 for step in steps)
+
+
+def fetch_merged(folder, url, ref, env):
+    """Today's main with a pull request merged in. GitHub keeps such a merge itself, but often one onto an older main."""
+    head = ref[: -len("merge")] + "head"
+    # The whole history without its files, so that git knows where the two parted. The files come when they are needed.
+    return git(folder, env, ["init", "-q"], ["remote", "add", "origin", url],
+               ["fetch", "-q", "--filter=blob:none", "origin", "+refs/heads/main:refs/remotes/origin/main",
+                f"+{head}:refs/remotes/origin/pr"],
+               ["checkout", "-q", "--detach", "origin/main"],
+               ["-c", "user.name=tests", "-c", "user.email=tests@localhost", "merge", "-q", "--no-edit", "origin/pr"])
+
+
 def fetch(work):
     refs = json.loads(os.environ.get("REFS") or "{}")
     token = os.environ["GH_TOKEN"]
@@ -101,14 +116,15 @@ def fetch(work):
     for repo in REPOS:
         folder = os.path.join(work, repo)
         os.makedirs(folder)
-        ok = (quiet(["git", "init", "-q"], folder) == 0
-              and quiet(["git", "fetch", "-q", "--depth", "1", f"https://github.com/RokctAI/{repo}",
-                         refs.get(repo, "main")], folder, env) == 0
-              and quiet(["git", "checkout", "-q", "FETCH_HEAD"], folder) == 0)
-        if not ok:
-            sys.exit(f"Could not fetch {repo} at {refs.get(repo, 'main')}")
+        url = f"https://github.com/RokctAI/{repo}"
+        ref = refs.get(repo, "main")
+        if re.fullmatch(r"refs/pull/\d+/merge", ref):
+            if not fetch_merged(folder, url, ref, env):
+                sys.exit(f"Could not fetch {repo} at {ref}, or it clashes with main")
+        elif not git(folder, env, ["init", "-q"], ["fetch", "-q", "--depth", "1", url, ref], ["checkout", "-q", "FETCH_HEAD"]):
+            sys.exit(f"Could not fetch {repo} at {ref}")
         head = subprocess.run(["git", "rev-parse", "HEAD"], cwd=folder, capture_output=True, text=True).stdout.strip()
-        say(f"{repo}: {refs.get(repo, 'main')} at {head[:12]}")
+        say(f"{repo}: {ref} at {head[:12]}")
     if os.environ.get("PICTURES") == "1":
         folder = os.path.join(work, FACES[0])
         if quiet(["git", "clone", "-q", "--depth", "1", f"https://github.com/RokctAI/{FACES[0]}", folder], work, env):

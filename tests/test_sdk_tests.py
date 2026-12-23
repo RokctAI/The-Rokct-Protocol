@@ -20,6 +20,7 @@ import contextlib
 import io
 import json
 import os
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -42,6 +43,35 @@ EVENTS = [
 
 
 class SdkTests(unittest.TestCase):
+    def test_a_pull_request_is_tried_on_todays_main(self):
+        with tempfile.TemporaryDirectory() as d:
+            hub = os.path.join(d, "hub")
+
+            def git(*args):
+                subprocess.run(["git", "-C", hub, "-c", "user.name=t", "-c", "user.email=t@t", *args], check=True, capture_output=True)
+
+            def put(name, text):
+                with open(os.path.join(hub, name), "w", encoding="utf-8") as f:
+                    f.write(text)
+                git("add", "-A")
+                git("commit", "-qm", name)
+
+            subprocess.run(["git", "init", "-q", "-b", "main", hub], check=True)
+            git("config", "uploadpack.allowFilter", "true")
+            put("old", "x")
+            for number, name in ((1, "from_the_pr"), (2, "both")):
+                git("checkout", "-q", "-b", f"pr{number}", "main")
+                put(name, "the pull request's")
+                git("update-ref", f"refs/pull/{number}/head", "HEAD")
+                git("checkout", "-q", "main")
+            put("both", "main's, later")
+            good, clash = os.path.join(d, "good"), os.path.join(d, "clash")
+            os.makedirs(good)
+            os.makedirs(clash)
+            self.assertTrue(run.fetch_merged(good, "file://" + hub, "refs/pull/1/merge", None))
+            self.assertEqual({"old", "both", "from_the_pr"}, set(os.listdir(good)) - {".git"})
+            self.assertFalse(run.fetch_merged(clash, "file://" + hub, "refs/pull/2/merge", None))
+
     def test_counts_and_failures(self):
         with tempfile.TemporaryDirectory() as d:
             path = os.path.join(d, "r.json")
