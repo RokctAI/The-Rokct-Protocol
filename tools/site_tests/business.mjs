@@ -137,7 +137,7 @@ if (await t.signIn(THANDI)) {
     await t.press("Confirm without sending"); await t.press("Confirm"); await t.sees("Unpaid", "confirmed, it waits for its money");
     check(!(await p.getByRole("link", { name: "Change", exact: true }).count()), "and can't be changed any more");
     await t.press("Mark as paid"); await p.fill("#paid-amount", "5000"); await t.press("Save the payment"); await t.sees("more than what is still owed", "more than is owed is refused");
-    await p.fill("#paid-amount", "500"); await t.picture("invoice-paid-form"); await t.press("Save the payment"); await t.sees("Part paid", "a part can be paid"); await t.sees("R550.50", "and the rest is still owed"); await t.looks("invoice-part-paid");
+    await p.fill("#paid-amount", "500"); check(!/more than what is still owed/.test(await t.text()), "and the warning goes when another amount is typed"); await t.picture("invoice-paid-form"); await t.press("Save the payment"); await t.sees("Part paid", "a part can be paid"); await t.sees("R550.50", "and the rest is still owed"); await t.looks("invoice-part-paid");
     await t.press("Mark as paid"); await p.getByText("Cash", { exact: true }).click(); await t.press("Save the payment"); await t.sees(/\bPaid\b/, "then all of it");
     const got = p.waitForEvent("download", { timeout: 60000 }); await t.press("Download"); const file = await got;
     check(file.suggestedFilename() === `${invoice}.pdf` && fs.readFileSync(await file.path()).subarray(0, 5).toString() === "%PDF-", "the invoice downloads as a PDF", file.suggestedFilename());
