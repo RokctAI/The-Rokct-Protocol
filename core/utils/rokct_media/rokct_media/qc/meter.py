@@ -30,6 +30,7 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
+from ..text.norm import numbers_match
 from ..text.pronounce import word_errors_wild
 
 SR = 24_000
@@ -201,6 +202,7 @@ class Meter:
             "dur": round(len(w) / 16000, 3),
             "res": round(res, 4),
             "err": word_errors_wild(text, tx, wild),
+            "numbers_ok": numbers_match(text, tx),
             "f0": round(float(np.median(fv)), 2) if len(fv) else 0.0,
             "swings": int(swings),
             "transcript": tx,
