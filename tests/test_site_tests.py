@@ -33,8 +33,10 @@ class SiteTests(unittest.TestCase):
 
     def test_every_site_has_its_visits_and_known_checks_name_a_site(self):
         folder = os.path.dirname(sites.__file__)
-        for _, name, _ in sites.SITES.values():
-            self.assertTrue(os.path.isfile(os.path.join(folder, name + ".mjs")))
+        for site, (_, name, _) in sites.SITES.items():
+            # A site of OWN brings its test along in its SDK (#776), so only the others have theirs here.
+            here = os.path.isfile(os.path.join(folder, name + ".mjs"))
+            self.assertTrue(sites.OWN[site].endswith(".mjs") if site in sites.OWN else here, site)
         with open(os.path.join(folder, "known.json"), encoding="utf-8") as f:
             known = json.load(f)
         self.assertEqual(set(known) - {"_"} - {visits for _, visits, _ in sites.SITES.values()}, set())
