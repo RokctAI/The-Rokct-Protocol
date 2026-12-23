@@ -23,6 +23,7 @@ import sys
 import tempfile
 import textwrap
 import unittest
+from unittest import mock
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "tools", "sdk_tests"))
 import ask  # noqa: E402
@@ -139,7 +140,7 @@ class ServerTests(unittest.TestCase):
             with open(os.path.join(folder, "missing_calls_known.txt"), "w", encoding="utf-8"):
                 pass
         out = io.StringIO()
-        with contextlib.redirect_stdout(out):
+        with contextlib.redirect_stdout(out), mock.patch.object(server, "web_pages", lambda work: 0):
             return server.calls(self.tmp.name), out.getvalue()
 
     def test_a_call_without_an_answer_fails_and_its_name_stays_private(self):
@@ -152,6 +153,14 @@ class ServerTests(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn("RESULT calls: failed, 9 calls named, 1 not on the server, 1 of them new", said)
         self.assertNotIn("private", said)
+
+    def test_a_web_page_missing_from_usesticks_fails_and_its_name_stays_private(self):
+        self.write("pay/secret/nextjs/manifest.json", '{"name": "secret_sdk", "version": "1.0.0"}')
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.assertEqual(server.web_pages(self.work), 1)
+        self.assertIn("RESULT usesticks.com's pages: failed", out.getvalue())
+        self.assertNotIn("secret", out.getvalue())
 
     def test_calls_that_all_have_an_answer_pass(self):
         code, said = self.calls("""print("9 calls named, 0 not on the server, 0 of them new")""")

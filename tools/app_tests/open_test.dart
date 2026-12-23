@@ -26,6 +26,7 @@ import 'dart:io';
 import 'package:auto_route/auto_route.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 
@@ -73,11 +74,35 @@ Future<void> _walk(WidgetTester tester) async {
     }
   }
   await _say('DONE', '$pages');
+  if (again) await _widgets();
   // The last picture may still have to be taken. open_app.py doesn't wait for this.
   await _wait(20000);
 }
 
 /// Says what is wrong with the page, then holds it still for the picture.
+/// Asks the phone to put the app's home screen widgets on it, as a button in
+/// the app would. open_app.py names them one by one, presses Add and looks.
+Future<void> _widgets() async {
+  String last = '';
+  final DateTime end = DateTime.now().add(const Duration(minutes: 5));
+  while (DateTime.now().isBefore(end)) {
+    final String name = (await Process.run('getprop', <String>['debug.apptest.widget'])).stdout.toString().trim();
+    if (name == 'none') return;
+    if (!name.contains('.')) last = ''; // it may be asked for once more
+    if (name.contains('.') && name != last) {
+      last = name;
+      try {
+        await const MethodChannel('home_widget')
+            .invokeMethod<void>('requestPinWidget', <String, String>{'qualifiedAndroidName': name});
+        await _say('WIDGET', name, 'asked');
+      } catch (_) {
+        await _say('WIDGET', name, 'no');
+      }
+    }
+    await _wait(1000);
+  }
+}
+
 Future<void> _judge(WidgetTester tester, String key) async {
   // A page may still be loading: it gets a while longer before it counts.
   await _until(() => _look(tester).problem == null, 20);

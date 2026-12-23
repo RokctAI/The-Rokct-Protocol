@@ -221,7 +221,30 @@ for (const size of [SIZE]) {
     await v.open("/card/done"); await v.sees("Thanks, that's done", "card: thanks"); await v.looks("card done");
     for (const [t, words] of [["ended-card", "Bring your Sticks back"], ["saved-card", "Your card is already saved"], ["closed-card", "This account is closed"], ["nobody", "This link no longer works"], ["", "This link no longer works"]]) { await v.open(`/card?t=${t}`); await v.sees(words, `card ${t || "with no link"}: ${words}`); }
   });
-  await part(size, "a forgotten password", async (v) => { await v.open("/login"); await v.page.getByRole("link", { name: "Forgot password?" }).click(); await v.lands("/forgot-password", "forgotten password opens"); await v.page.waitForTimeout(500); check(await v.page.locator("input[type=email], input[name=email]").count() > 0 && !/placeholder/i.test(await v.text()), `${size}: forgotten password: can be set again`, await v.text()); });
+  await part(size, "a forgotten password", async (v) => {
+    const box = (name) => v.page.locator(`input[name=${name}]`).locator("visible=true"), press = (name) => v.page.getByRole("button", { name }).click();
+    const code = () => hub("/__reset_code", { email: "ann@made.example" });
+    await v.open("/login"); await v.page.getByRole("link", { name: "Forgot password?" }).click(); await v.lands("/forgot-password", "forgotten password opens"); await v.page.waitForTimeout(500);
+    const there = await v.page.locator("input[type=email], input[name=email]").count() > 0 && !/placeholder/i.test(await v.text());
+    check(there, `${size}: forgotten password: can be set again`, await v.text()); if (!there) return;
+    await v.looks("forgotten password"); await box("email").fill("ann@made.example"); await press("Send me a code"); await v.sees("Check your email", "forgotten password: goes on to the code"); await v.looks("forgotten password code");
+    const first = await code(); await box("code").fill(wrongFor(first)); await box("password").fill("New-pass-22"); await press("Save new password"); await v.sees("That code didn't work", "forgotten password: a wrong code says so");
+    await press("Send a new code"); await v.sees("Only the newest one works", "forgotten password: a new code can be sent"); await box("code").fill(first); await press("Save new password"); await v.sees("That code didn't work", "forgotten password: the older code no longer works");
+    const next = await code(), sent = (await asked("api.user.forgot_password_confirm")).length; await box("password").fill("short"); await box("code").fill(next); await press("Save new password"); await v.page.waitForTimeout(300); check((await asked("api.user.forgot_password_confirm")).length === sent, `${size}: forgotten password: a short new one isn't sent`);
+    await box("password").fill("New-pass-22"); await box("code").fill(`${next.slice(0, 3)} ${next.slice(3)}`); await press("Save new password"); await v.sees("Your new password is saved", "forgotten password: a code typed with a space is right"); await v.looks("forgotten password saved");
+    await v.page.locator("a.sx-reset-done").click(); await v.lands("/login", "forgotten password: on to the sign-in, not signed in by itself"); await v.signIn("ann@made.example", "right-password"); await v.sees("That email and password don't match.", "forgotten password: the old one no longer works");
+    await v.signIn("ann@made.example", "New-pass-22"); await v.lands("/handson", "forgotten password: the new one signs in");
+  });
+  await part(size, "a forgotten password, the platform's own people", async (v) => {
+    await v.open("/forgot-password"); if (!(await v.page.locator("input[name=email]").count())) return;
+    await v.page.fill("input[name=email]", "nobody@made.example"); await v.page.getByRole("button", { name: "Send me a code" }).click(); await v.sees("If that email has an account", "forgotten password: an email nobody has gets the same answer");
+    await v.open("/forgot-password"); await v.page.fill("input[name=email]", "boss@made.example"); await v.page.getByRole("button", { name: "Send me a code" }).click(); await v.page.locator("input[name=code]").waitFor();
+    await v.page.fill("input[name=code]", await hub("/__reset_code", { email: "boss@made.example" })); await v.page.fill("input[name=password]", "New-pass-22"); await v.page.getByRole("button", { name: "Save new password" }).click(); await v.sees("Your new password is saved", "forgotten password: the platform's people can too");
+    await v.open("/login"); await v.signIn("boss@made.example", "New-pass-22"); await v.page.locator("#two_factor_code").waitFor(); check(true, `${size}: forgotten password: and are still asked for their second code`);
+    await v.open("/forgot-password"); await v.page.fill("input[name=email]", "ann@made.example"); for (let i = 0; i < 5; i++) await hub("/", { cmd: "api.user.forgot_password", payload: { user: "ann@made.example" } });
+    await v.page.getByRole("button", { name: "Send me a code" }).click(); await v.sees("Too many tries. Wait a few minutes", "forgotten password: asked too often says to wait");
+    await hub("/__set", { down: true }); await v.page.getByRole("button", { name: "Send me a code" }).click(); await v.sees("Something went wrong on our side", "forgotten password: platform away says so");
+  });
   // A button for the Chrome extension only when it opens the extension's own page in the Chrome store, never our code (Ray 2026-12-23).
   await part(size, "get the app", async (v) => {
     const to = (await v.ctx.request.get(SITE + "/download/chrome", { maxRedirects: 0 })).headers().location ?? "", out = to.startsWith("https://chromewebstore.google.com/detail/");

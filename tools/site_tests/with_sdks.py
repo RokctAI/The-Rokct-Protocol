@@ -13,13 +13,17 @@
 # You should have received a copy of the GNU Affero General Public License
 # along with this program. If not, see <https://www.gnu.org/licenses/>.
 """with_sdks.py SITE WORK REPO...: puts the SDKs of the checked-out repos WORK/REPO into a website's committed SDK
-cache, as its own refresh would, so that a change can be tried on the site before it is merged. The other SDKs stay as
-the site has them. The site's folder is a throw-away checkout; nothing is committed."""
+cache, as its own refresh would, so that a change can be tried on the site before it is merged. An SDK that the site's
+template lists and the site doesn't have yet joins it once it has pages for it. The other SDKs stay as the site has them. The site's folder is a throw-away checkout; nothing is committed."""
 import hashlib
 import json
 import os
 import shutil
 import sys
+
+NEXTJS = os.path.join(os.path.dirname(os.path.abspath(__file__)), os.pardir, os.pardir, "core", "utils", "nextjs")
+sys.path.insert(0, NEXTJS)
+import sdk_composer  # noqa: E402
 
 SKIP = {".git", "node_modules", "__pycache__", ".next", "build"}  # compose.sh HASH_EXCLUDED_DIRS
 
@@ -41,25 +45,48 @@ def content(folder):
     return h.hexdigest()
 
 
+def template(app_type):
+    path = os.path.join(NEXTJS, "composer", f"{app_type}_web.json")
+    if not os.path.exists(path):
+        return []
+    with open(path, encoding="utf-8") as f:
+        return json.load(f)["sdks"]
+
+
 def put(site, work, repos):
     lock_path = os.path.join(site, ".rokct", "lock.json")
     with open(lock_path, encoding="utf-8") as f:
         lock = json.load(f)
     done, repos = [], {r.lower() for r in repos}
-    for sdk in lock["sdks"]:
+    own = {e["name"] for e in template(lock.get("app_type")) if e.get("own_block_only")}
+    have = {sdk["name"] for sdk in lock["sdks"]}
+    for entry in template(lock.get("app_type")):
+        if entry["name"] not in have:
+            name = entry["name"].removesuffix("_sdk")
+            lock["sdks"].append({"name": entry["name"], "home_sdk": False, "cache": f".rokct/cache/{name}", "git": entry["git"],
+                                 "path": entry["path"], "ref": entry["ref"], "commit": None})
+    for sdk in list(lock["sdks"]):
         repo = sdk["git"].rstrip("/").removesuffix(".git").rsplit("/", 1)[-1].lower()
+        new = sdk["name"] not in have
         if repo not in repos:
+            if new:
+                lock["sdks"].remove(sdk)
+            continue
+        source = os.path.join(work, repo, *sdk["path"].split("/")[2:])
+        with open(os.path.join(source, "manifest.json"), encoding="utf-8") as f:
+            manifest = json.load(f)
+        block = (manifest.get("app_type") or {}).get(lock.get("app_type"))
+        if new and not block:
+            lock["sdks"].remove(sdk)
             continue
         cache = os.path.join(site, *sdk["cache"].split("/"))
-        shutil.rmtree(cache)
-        shutil.copytree(os.path.join(work, repo, *sdk["path"].split("/")[2:]), cache, ignore=shutil.ignore_patterns(*SKIP))
-        with open(os.path.join(cache, "manifest.json"), encoding="utf-8") as f:
-            sdk["version"] = json.load(f)["version"]
+        shutil.rmtree(cache, ignore_errors=new)
+        shutil.copytree(source, cache, ignore=shutil.ignore_patterns(*SKIP))
+        if sdk["name"] in own and block and block.get("common") is False:
+            sdk_composer.keep_only_named_files(cache, block)
+        sdk["version"] = manifest["version"]
         sdk.update(install_py_sha256=sha(os.path.join(cache, "install.py")), content_sha256=content(cache))
         done.append(sdk["name"])
-    state = os.path.join(site, ".rokct", "cache", "install_state.json")
-    if os.path.exists(state):
-        os.remove(state)  # what the old copies put where; a refresh drops it too, and with it menu lines would come twice
     with open(lock_path, "w", encoding="utf-8") as f:
         json.dump(lock, f, indent=2)
     # The installers write down the lines they put into shared files and put the old ones back too: a line an SDK has
