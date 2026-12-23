@@ -23,7 +23,8 @@ const plan = (name, cost, more = {}) => ({ name, plan_name: name, item: name, co
   billing_interval: "Monthly", trial_period_days: 7, is_free_plan: 0, is_ai: 1, plan_type: "Tenant", plan_category: "rokct", category: "rokct",
   allow_self_subscription: 1, storage_quota_gb: 10, features: ["Unlimited Sticks"], ...more });
 const fresh = () => ({
-  plans: [plan("Basic (Monthly)", 10), plan("Basic (Yearly)", 50), plan("Pro (Monthly)", 25), plan("Pro (Yearly)", 180), plan("Team (Monthly)", 40), plan("Ultra (Monthly)", 100),
+  plans: [plan("Basic (Monthly)", 10), plan("Basic (Yearly)", 100), plan("Pro (Monthly)", 25), plan("Pro (Yearly)", 225), plan("Team (Monthly)", 40), plan("Team (Yearly)", 360),
+    plan("Ultra (Monthly)", 100), plan("Ultra (Yearly)", 800),
     plan("Lending (Monthly)", 20, { plan_category: "lending", category: "lending" })],
   people: new Map([
     ["ann@made.example", { email: "ann@made.example", first: "Ann", pw: "right-password", site: "sunny" }],
@@ -38,7 +39,7 @@ let S = fresh();
 class No extends Error { constructor(status, said) { super(said); this.status = status; } }
 const rand = (p) => (p.cost * RATE).toFixed(2);
 const say = (message, status_code = 200, data) => ({ message, status_code, ...(data ? { data } : {}) });
-const checkout = (o) => ({ url: "https://sandbox.payfast.co.za/eng/process", fields: { merchant_id: "10000100", merchant_key: "made-up", ...o, subscription_type: "1", frequency: "3", cycles: "0", signature: "made-up" } });
+const checkout = (o) => ({ url: "https://sandbox.payfast.co.za/eng/process", fields: { merchant_id: "10000100", merchant_key: "made-up", frequency: "3", ...o, subscription_type: "1", cycles: "0", signature: "made-up" } });
 const slug = (s) => s.toLowerCase().replace(/[^a-z0-9]+/g, "").slice(0, 40);
 
 function signUp(p) {
@@ -58,7 +59,7 @@ function signUp(p) {
   row.claim = `claim-${row.id}`; S.signups.set(row.id, row);
   return { status: "payment_required", payment_claim: row.claim, message: "Please pay for your plan to continue.",
     payment: checkout({ return_url: `${process.env.SITE}/register/paid`, cancel_url: `${process.env.SITE}/register`, name_first: p.first_name, name_last: p.last_name, email_address: email,
-      m_payment_id: row.id, amount: row.days ? "0.00" : rand(pl), item_name: `${p.company_name} - ${p.plan}`, billing_date: day(row.days), recurring_amount: rand(pl) }) };
+      m_payment_id: row.id, amount: row.days ? "0.00" : rand(pl), item_name: `${p.company_name} - ${p.plan}`, billing_date: day(row.days), recurring_amount: rand(pl), frequency: pl.billing_cycle === "Yearly" ? "6" : "3" }) };
 }
 function make(row) {
   S.people.set(row.email, { email: row.email, first: row.first, pw: row.pw, site: row.site });
