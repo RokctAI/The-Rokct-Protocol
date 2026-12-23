@@ -264,12 +264,43 @@ for (const size of [SIZE]) {
       if (path === "/" || path === "/login") await v.looks(path === "/" ? "get the app front page" : "get the app sign in");
     }
   });
+  // Ray 2026-12-23: "Can email be protected?" Programs that collect addresses for spam read the pages and the scripts we send.
+  // So the address is in neither, and isn't written out here either: only the visitor's browser puts it together.
+  await part(size, "the help address", async (v) => {
+    const mail = ["help", "usesticks.com"].join("@"), whole = /help(@|%40|&#0*64;|&#x0*40;|&commat;|\\u0040|\\x40)usesticks/i, sent = new Set(), bad = [];
+    v.page.on("response", (r) => r.url().startsWith(SITE) && /script/.test(r.headers()["content-type"] ?? "") && sent.add(r.url()));
+    const shown = async (where, link) => { const l = v.page.locator(link); await l.waitFor().catch(() => {}); check(await l.count() === 1 && await l.innerText() === mail && await l.getAttribute("href") === `mailto:${mail}` && await l.isVisible(), `${size}: ${where}: the help address, and a tap opens a mail`, await v.text()); };
+    await v.open("/"); await shown("the foot of the front page", ".foot a[href^=mailto]"); await v.page.locator(".foot").scrollIntoViewIfNeeded(); await v.page.waitForTimeout(400); await v.page.locator(".foot").screenshot({ path: `${OUT}/help-address-front-page-${size}.png` });
+    await v.open("/register"); await v.fill({ email: "ann@made.example" }); await v.create(); await shown("a refused sign-up", ".sx-refused a[href^=mailto]"); await v.looks("help address refused");
+    await v.open("/register/paid"); await shown("the page after PayFast", ".sx-help a[href^=mailto]"); await v.looks("help address after payfast");
+    for (const path of ["/", "/register", "/register/paid", "/login", "/funding"]) { const html = await (await v.ctx.request.get(SITE + path)).text(); if (whole.test(html)) bad.push(path); for (const m of html.matchAll(/\/_next\/static\/[^"'\\ ]+\.js/g)) sent.add(SITE + m[0]); }
+    for (const url of sent) if (whole.test(await (await v.ctx.request.get(url)).text())) bad.push(url);
+    check(!bad.length && sent.size > 5, `${size}: the help address isn't in one piece in the pages or the ${sent.size > 5 ? "" : "few "}scripts we send`, bad.join(" ") || String(sent.size));
+    const plain = await browser.newContext({ viewport: SIZES[size], javaScriptEnabled: false }), page = await plain.newPage(); await page.goto(SITE + "/"); const foot = await page.locator(".foot").innerText(); await page.locator(".foot").screenshot({ path: `${OUT}/help-address-without-scripts-${size}.png` }); await plain.close();
+    check(foot.includes("help at usesticks.com"), `${size}: without scripts the foot says "help at usesticks.com"`, foot);
+  });
   await part(size, "from another country", async (v) => { await v.open("/"); await v.sees(/Pro\s+£\s?20/, "a visitor in Britain sees pounds"); await v.open("/register"); await v.fill({ kind: "Personal", plan: "Pro" }); const t = await v.text(); check(/rand|\bZAR\b|R 450/.test(t), `${size}: from another country: says that it is charged in rand`, t); }, "GB");
 }
+// Ray 2026-12-23: "Hide emails everywhere then so all sites have it hidden to bots". A program that collects addresses for
+// spam reads the pages and scripts as they are sent, and runs none of them. A person sees the address all the same.
+const ADDRESS = /[\w.+%'-]+(?:@|%40|&#0*64;|&#x0*40;|&commat;|\\u0040|\\x40)(?:[a-z\d-]+\.)+[a-z]{2,}(?![\w-])|["'`=]mailto:\w/gi;
+// The hint in an empty field, a picture's name, a package: nobody's address.
+const nobodys = (a) => /placeholder|(?:user@acme|colleague@company|name@company|(?:you|john|ann)@example)\.com?$|\.(?:png|webp|svg|js|css|pdf)$/i.test(a);
+const plain = (text) => [...text.matchAll(ADDRESS)].map((m) => m[0]).filter((a) => !nobodys(a));
+await part(SIZE, "a tender's contact", async (v) => {
+  const mail = ["bids", "made.example.co.za"].join("@");
+  await v.open("/funding/tenders/made-tender-1"); await v.sees(mail, "a tender's page shows who to write to"); await v.looks("a tender");
+  const said = await v.page.locator(".fund-facts").innerText(); check(said.split(mail).length === 5, `${SIZE}: the contact, the venue and how to submit all read as the tender has them`, said);
+  const sent = await (await v.ctx.request.get(SITE + "/funding/tenders/made-tender-1")).text(); check(!plain(sent).length, `${SIZE}: a tender's page sends no address in one piece`, plain(sent).join(" "));
+});
 if (SIZE === "computer") await part(SIZE, "every link", async (v) => {
+  const shown = [], scripts = new Set();
   const seen = new Map(["/", "/login", "/register", "/card", "/card/done", "/register/paid", "/funding", "/blog", "/link-workspace", "/forgot-password"].map((p) => [p, "typed"])), todo = [...seen.keys()], bad = [];
   while (todo.length) { const path = todo.shift(); const r = await v.ctx.request.get(SITE + path, { maxRedirects: 0 }); if (r.status() >= 400) { bad.push(`${path} from ${seen.get(path)}: ${r.status()}`); continue; } if (r.status() >= 300 || !(r.headers()["content-type"] ?? "").includes("html")) continue;
-    const html = await r.text(), ids = new Set([...html.matchAll(/ id="([^"]+)"/g)].map((m) => m[1])); for (const m of html.replace(/<script[\s\S]*?<\/script>/g, "").matchAll(/<a [^>]*href="([^"]*)"/g)) { const h = m[1].replace(/&amp;/g, "&"); if (/^(https?|mailto|tel):/.test(h)) continue; if (h === "" || h === "#") bad.push(`an empty link on ${path}`); else if (h[0] === "#") ids.has(h.slice(1)) || bad.push(`${h} on ${path}`); else { const u = h.split("#")[0] || "/"; if (!seen.has(u) && seen.size < 150) { seen.set(u, path); todo.push(u); } } } }
+    const html = await r.text(); for (const a of plain(html)) shown.push(`${path}: ${a}`); for (const m of html.matchAll(/\/_next\/static\/[^"'\\ ]+\.js/g)) scripts.add(m[0]);
+    const ids = new Set([...html.matchAll(/ id="([^"]+)"/g)].map((m) => m[1])); for (const m of html.replace(/<script[\s\S]*?<\/script>/g, "").matchAll(/<a [^>]*href="([^"]*)"/g)) { const h = m[1].replace(/&amp;/g, "&"); if (/^(https?|mailto|tel):/.test(h)) continue; if (h === "" || h === "#") bad.push(`an empty link on ${path}`); else if (h[0] === "#") ids.has(h.slice(1)) || bad.push(`${h} on ${path}`); else { const u = h.split("#")[0] || "/"; if (!seen.has(u) && seen.size < 150) { seen.set(u, path); todo.push(u); } } } }
+  for (const path of scripts) for (const a of plain(await (await v.ctx.request.get(SITE + path)).text())) shown.push(`${path}: ${a}`);
+  check(!shown.length && scripts.size > 5, `${SIZE}: no page and no script sends an email address in one piece`, shown.join("; "));
   check(!bad.length, `${SIZE}: every link leads somewhere (${seen.size} addresses)`, bad.join("; "));
 });
 // Last, because the site keeps the prices it has read for a while: an hour on the front page, a minute at the sign-up.

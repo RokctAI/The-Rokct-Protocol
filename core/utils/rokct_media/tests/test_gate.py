@@ -58,6 +58,13 @@ class Numbers(unittest.TestCase):
 
         self.assertEqual(SEED_ROUNDS, ([11, 22, 33], [44], [55]))
 
+    def test_a_near_miss_never_has_another_number(self):
+        c = {"err": 1, "f0": 102.0, "res": 0.9, "swings": 0, "tail_db": -50.0}
+        self.assertEqual(pick([dict(c, numbers_ok=True)], near_miss=2)[1], 3)
+        self.assertEqual(pick([dict(c, numbers_ok=False)], near_miss=2)[1], 0)
+        # Takes measured before this was recorded count as before.
+        self.assertEqual(pick([c], near_miss=2)[1], 3)
+
     def test_final_gate(self):
         m = {"f0": 106.87, "res": 0.8936, "err": 0, "tail_db": -44.59}
         self.assertEqual(

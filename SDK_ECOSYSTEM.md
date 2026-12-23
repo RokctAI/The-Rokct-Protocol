@@ -809,6 +809,15 @@ Supacharge (streak, homework), Pitch (recording cover), Manager (receipt).
     `shared-workflows/scripts/compliance`, run by
     `sdk_validator.py --compliance`; it is a warning while the remaining
     small in-button spinners are replaced.
+17. **No email address in one piece on a page that anybody can open**
+    (standing rule, Ray 2026-12-23: "Hide emails everywhere then so all sites
+    have it hidden to bots", "add it as rule in SDK ecosystem"). Not in the
+    HTML, the scripts, or the data for search engines, whoever's address it
+    is. Draw one with `base_sdk`'s `HiddenEmail`, words or HTML that may hold
+    some with `EmailText` or `EmailHtml` (core `base/nextjs/docs/hidden-email.md`):
+    people see and tap it, programs that collect addresses for spam don't.
+    Enforced by the house rule `no-plain-email` on every PR, and by the site
+    tests, which read each page the way such a program does.
 
 ## Gateway `cmd` co-location — an SDK calls only its own backend
 

@@ -83,7 +83,7 @@ packages = [
 [tool.setuptools.package-data]
 "rokct_media.manifest" = ["*.json"]
 "rokct_media.compose" = ["*.json"]
-"rokct_media.text" = ["*.json"]
+"rokct_media.text" = ["*.json", "*.txt"]
 
 [tool.setuptools.dynamic]
 version = { attr = "rokct_media.__version__" }
