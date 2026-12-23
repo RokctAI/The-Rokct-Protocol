@@ -15,6 +15,7 @@
  */
 // The platform, played for the site's tests: made-up people and plans, answers shaped as the real server gives them
 // (taken from it on 2026-12-23). Nothing is sent anywhere. The tests steer it at the addresses under /__.
+import { existsSync, readFileSync } from "node:fs";
 import http from "node:http";
 
 const RATE = 18; // rand for a dollar
@@ -35,10 +36,12 @@ const fresh = () => ({
     ["boss@made.example", { email: "boss@made.example", first: "Boss", pw: "right-password", site: null, code: "123456" }],
   ]),
   coupons: { FREE30: { days: 30 }, CARD60: { days: 60, card: true }, PROONLY: { days: 14, plans: ["Pro (Monthly)"] }, OLD: { no: "That coupon has expired." }, USED: { no: "That coupon has been used up." } },
-  signups: new Map(), codes: new Map(), cards: new Map([["good-card", { state: "open" }], ["ended-card", { state: "open", ended: true }], ["saved-card", { state: "saved" }], ["closed-card", { state: "ended" }]]),
+  signups: new Map(), codes: new Map(), cards: new Map([["good-card", { state: "open" }], ["ended-card", { state: "open", ended: true }], ["saved-card", { state: "saved" }], ["closed-card", { state: "ended" }], ["again-card", { state: "open", again: { cycle: "Monthly", credits: 100, credits_today: 80 } }], ["again-year", { state: "open", again: { cycle: "Yearly", credits: 100, credits_today: 100 } }], ["again-uncounted", { state: "open", again: { cycle: "Monthly" } }], ...(process.env.SHOW && existsSync(`${process.env.SHOW}/card.json`) ? [["shown", { state: "open", again: JSON.parse(readFileSync(`${process.env.SHOW}/card.json`, "utf8")) }]] : [])]),
   asks: { Boss: [ask("m-1", "Should I restart the server tonight?", [["a", "Restart at 22:00"], ["deny", "Not tonight"]])],
     Ann: [ask("m-2", "Should I send the quote for 120 rolls?", [["yes", "Send the email"], ["deny", "Don't send"]]), ask("m-3", "Which photo goes on Saturday's post?", [])] },
   balance: null, engineDown: false,
+  // The business's credits as the Sticks server tells them (null: nothing counts them, as today), and the packs on sale.
+  credits: null, packs: [], packOwner: true, orders: new Map(),
   resets: new Map(), fails: new Map(), calls: [], down: false, slow: 0, n: 0,
 });
 let S = fresh();
@@ -91,8 +94,9 @@ const answers = {
     if (p.pin !== c.code) { c.tries--; throw new No(417, c.tries ? `That code isn't right. ${c.tries} ${c.tries === 1 ? "try" : "tries"} left.` : "Too many wrong codes. Send a new one."); } c.done = true; return { verified: true }; },
   "control:onboarding_resend_pin": (p) => { const c = session(p.session_token); if (c.sent && Date.now() - c.sent < 6e4) throw new No(417, "Please wait 60 seconds before asking for a new code."); Object.assign(c, { code: String(100000 + ((++S.n * 7919) % 899999)), tries: 3, sent: Date.now(), old: false }); return { sent: true, resend_after: 60 }; },
   "control:coupon_card_page": (p) => { const c = S.cards.get(p.t); if (!c) return { ok: false, reason: "unknown" }; if (c.state !== "open") return { ok: false, reason: c.state };
+    if (c.again) return { ok: true, pay_again: true, business: "Sunny", plan: "Pro", price: rand(S.plans[2]), currency: "ZAR", closed: true, ...c.again };
     return { ok: true, business: "Sunny", plan: "Pro", price: rand(S.plans[2]), currency: "ZAR", cycle: "Monthly", free_until: c.ended ? day(-2) : day(3), first_charge_on: c.ended ? day(1) : day(4), ended: !!c.ended }; },
-  "control:coupon_card_checkout": (p) => { const info = answers["control:coupon_card_page"](p); return info.ok ? { ok: true, payment: checkout({ return_url: `${process.env.SITE}/card/done`, cancel_url: `${process.env.SITE}/card?t=${p.t}`, m_payment_id: `card-${p.t}`, amount: "0.00", item_name: "Sunny - Pro (Monthly)", billing_date: info.first_charge_on, recurring_amount: info.price }) } : info; },
+  "control:coupon_card_checkout": (p) => { const info = answers["control:coupon_card_page"](p); return info.ok ? { ok: true, payment: checkout({ return_url: `${process.env.SITE}/card/done`, cancel_url: `${process.env.SITE}/card?t=${p.t}`, m_payment_id: `card-${p.t}`, amount: info.pay_again ? info.price : "0.00", item_name: "Sunny - Pro (Monthly)", billing_date: info.first_charge_on ?? day(0), recurring_amount: info.price }) } : info; },
   "api.platform.sign_in_at": (p) => { const usr = String(p.usr).trim().toLowerCase(), who = S.people.get(usr); if ((S.fails.get(usr) ?? 0) >= 5) throw new No(429, "too many failed logins, try again later");
     if (!who || who.pw !== p.pwd) { S.fails.set(usr, (S.fails.get(usr) ?? 0) + 1); throw new No(401, "invalid login"); } return { site: `https://${who.site ?? "platform"}.usesticks.com` }; },
   "api.user.login": (p, h) => { const who = S.people.get(String(p.usr).trim().toLowerCase()); if (!who || who.pw !== p.pwd || h["x-test-host"] !== `${who.site ?? "platform"}.usesticks.com`) return say("Invalid credentials", 401);
@@ -127,6 +131,20 @@ function sticks(path, auth, b) {
   if (path === "/internal/home") return { waiting: { count: open.length, first: open[0] ?? null }, credits, tasks: { open: 5, doing: 2 }, ...(auth === "Bearer EBoss" ? { platform: { credits, claude_spent_usd: 80 } } : {}) };
   if (path === "/internal/waiting") return { items: open };
   if (path === "/internal/waiting/answer") { const i = open.findIndex((x) => x.message === b.message); if (i < 0) throw new No(409, "not_waiting"); open.splice(i, 1); return { answered: true }; }
+  // No credits counted: no balance in the answer and no pack on sale.
+  if (path === "/internal/credits") return { state: "ok", ...S.credits };
+  if (path === "/internal/credits/packs") return { packs: S.credits ? S.packs : [] };
+  if (path === "/internal/credits/checkout") {
+    if (!S.packOwner) throw new No(403, "owner_only");
+    const pack = S.packs.find((x) => x.product_id === b.product_id && x.web_price_zar); if (!pack) throw new No(402, "unknown_pack");
+    const order = `pf:order-${++S.n}`; S.orders.set(order, { ...pack, paid: false });
+    return { ok: true, order, checkout: { url: "https://sandbox.payfast.co.za/eng/process", fields: { merchant_id: "10000100", m_payment_id: order.slice(3), amount: pack.web_price_zar, item_name: `Sticks credits: ${pack.credits}`, signature: "made-up" } } };
+  }
+  if (path === "/internal/credits/top_up") {
+    const o = S.orders.get(b.purchase_token); if (!o?.paid || o.product_id !== b.product_id) throw new No(402, "purchase_not_valid");
+    if (!o.added) { o.added = true; S.credits = { ...S.credits, state: "ok", balance: S.credits.balance + o.credits, percent: 10 }; }
+    return { ok: true, added: o.credits, balance: S.credits.balance };
+  }
   throw new No(404, "not found");
 }
 const steer = {
@@ -137,7 +155,7 @@ const steer = {
   "/__later": (b) => { [...S.codes.values()].filter((c) => c.email === b.email).at(-1).sent = 0; return "ok"; }, // a minute after the code was sent
   "/__expire": (b) => { [...S.codes.values()].filter((c) => c.email === b.email).at(-1).old = true; return "ok"; },
   // What PayFast tells the server: paid, cancelled, or that the account could not be made yet.
-  "/__payfast": (b) => { if (b.id.startsWith("card-")) { S.cards.delete(b.id.slice(5)); return "ok"; } const r = S.signups.get(b.id); if (b.what === "paid") make(r); else if (b.what === "cancelled") r.state = "Cancelled"; else if (b.what === "late") r.state = "Paid"; else if (b.what === "failed") Object.assign(r, { state: "Setup Failed", message: "made up" }); return "ok"; },
+  "/__payfast": (b) => { if (S.orders.has(`pf:${b.id}`)) { S.orders.get(`pf:${b.id}`).paid = b.what === "paid"; return "ok"; } if (b.id.startsWith("card-")) { S.cards.delete(b.id.slice(5)); return "ok"; } const r = S.signups.get(b.id); if (b.what === "paid") make(r); else if (b.what === "cancelled") r.state = "Cancelled"; else if (b.what === "late") r.state = "Paid"; else if (b.what === "failed") Object.assign(r, { state: "Setup Failed", message: "made up" }); return "ok"; },
 };
 http.createServer((req, res) => {
   let raw = ""; req.on("data", (c) => (raw += c)); req.on("end", async () => {
