@@ -201,7 +201,8 @@ def document_text(data, name="", depth=0):
     # A plain .zip of bid documents: read each document inside, in name order.
     parts, kinds = [], []
     members = [
-        i for i in zf.infolist()
+        i
+        for i in zf.infolist()
         if not i.is_dir() and not i.filename.startswith("__MACOSX/")
     ]
     for info in sorted(members, key=lambda i: i.filename)[:MAX_ZIP_MEMBERS]:
@@ -439,7 +440,11 @@ def main():
         f"{len(ids)} tenders, {sum(1 for t in ids if not _has_content(t))} "
         f"without text, closing soonest first ({len(closed)} already closed, skipped). "
         f"{WORKERS} at a time, {PER_TENDER_TIMEOUT_SECONDS}s each"
-        + (f", stop starting new ones after {TIME_BUDGET_SECONDS}s" if TIME_BUDGET_SECONDS else ""),
+        + (
+            f", stop starting new ones after {TIME_BUDGET_SECONDS}s"
+            if TIME_BUDGET_SECONDS
+            else ""
+        ),
         flush=True,
     )
     stats = run_batch(ids)
@@ -541,7 +546,9 @@ def run_batch(ids):
                 print(f"[{done}/{len(ids)}] {tid}: {status}", flush=True)
 
     while pending or running:
-        over_budget = TIME_BUDGET_SECONDS and time.monotonic() - t0 > TIME_BUDGET_SECONDS
+        over_budget = (
+            TIME_BUDGET_SECONDS and time.monotonic() - t0 > TIME_BUDGET_SECONDS
+        )
         if over_budget and pending:
             print(
                 f"Time budget reached: {len(pending)} tenders left for the next run.",
