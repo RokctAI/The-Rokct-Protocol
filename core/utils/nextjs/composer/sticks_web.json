@@ -23,15 +23,15 @@
     },
     "corporate_sdk": {
       "pages": 5,
-      "queue": 711
+      "queue": 716
     },
     "users_sdk": {
       "pages": 3,
-      "queue": 711
+      "queue": 716
     },
     "comms_sdk": {
       "pages": 5,
-      "queue": 711
+      "queue": 716
     },
     "support_sdk": {
       "pages": 1,
@@ -75,7 +75,7 @@
     },
     "delivery_sdk": {
       "pages": 5,
-      "queue": 711
+      "queue": 716
     },
     "erp_sdk": {
       "pages": 132,
@@ -103,7 +103,7 @@
     },
     "fav_sdk": {
       "pages": 0,
-      "queue": 711
+      "queue": 716
     },
     "polaris_sdk": {
       "pages": 27,
@@ -115,11 +115,11 @@
     },
     "vehicle_sdk": {
       "pages": 0,
-      "queue": 711
+      "queue": 716
     },
     "studio_sdk": {
       "pages": 17,
-      "queue": 711
+      "queue": 716
     },
     "hosting_sdk": {
       "pages": 18,
