@@ -30,6 +30,7 @@ import struct
 import subprocess
 import sys
 import time
+import zipfile
 import zlib
 
 WATCH = 45  # seconds an app is watched after it starts
@@ -37,6 +38,16 @@ SILENCE = 150  # seconds without a word from open_test.dart before we call it st
 LIMIT = 1500  # seconds for all steps
 BLANK = 0.004  # a page with less ink than this is empty
 EDGE = 0.06  # part of the height at the top and the bottom that belongs to the phone, not to the app
+
+# Google Play Protect refuses to install a downloaded app (from a browser, a chat or the file manager) that declares one of
+# these, in South Africa and other countries. An emulator doesn't, so only the file can tell. Google's own list:
+# https://developers.google.com/android/play-protect/warning-dev-guidance ("App blocked to protect your device")
+GOOGLE_BLOCKS = {
+    "android.permission.RECEIVE_SMS": "receive text messages",
+    "android.permission.READ_SMS": "read text messages",
+    "android.permission.BIND_NOTIFICATION_LISTENER_SERVICE": "see notifications",
+    "android.permission.BIND_ACCESSIBILITY_SERVICE": "use the phone for somebody (accessibility)",
+}
 
 
 class EmulatorBroke(Exception):
@@ -60,6 +71,15 @@ def package_of(apk):
     if not tools:
         sys.exit("No aapt2 on this computer")
     return subprocess.run([tools[-1], "dump", "packagename", apk], capture_output=True, text=True, check=True).stdout.strip()
+
+
+def blocked_by_google(apk):
+    """Why people couldn't install this file on a phone with Play Protect on, or []."""
+    with zipfile.ZipFile(apk) as z:
+        manifest = z.read("AndroidManifest.xml")
+    # The packed manifest keeps its words whole, in one of these two encodings.
+    asks = [what for name, what in GOOGLE_BLOCKS.items() if any(name.encode(e) in manifest for e in ("utf-16-le", "utf-8"))]
+    return [f"download: Google blocks it on people's phones, because it can ask to {what}" for what in asks]
 
 
 # ---- what the phone says -------------------------------------------------------------------------------------------
@@ -333,6 +353,7 @@ def main():
     a = ap.parse_args()
     if a.out:
         os.makedirs(a.out, exist_ok=True)
+    blocked = blocked_by_google(a.apk)
     package = package_of(a.apk)
     phone = Phone(package, a.out)
     adb("wait-for-device", timeout=300)
@@ -344,7 +365,8 @@ def main():
         reason = re.search(r"INSTALL_\w+", said)
         if not reason:
             raise EmulatorBroke("install")
-        print(f"install: Android refuses it ({reason.group(0)})")
+        for line in [*blocked, f"install: Android refuses it ({reason.group(0)})"]:
+            print("WRONG " + line)
         return 1
     if a.steps:
         wrong, pages = with_steps(phone, False)
@@ -359,6 +381,7 @@ def main():
     else:
         wrong = as_installed(phone)
         print(f"{errors_in(phone.keep_log('as-installed'))} errors it caught itself")
+    wrong += blocked
     for line in wrong:
         print("WRONG " + line)
     return 1 if wrong else 0

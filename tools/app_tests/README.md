@@ -7,7 +7,8 @@ Each app here is put together as its release build does it, installed on an Andr
 - **installed**: the release build, with nothing behind it, as on a phone without a connection.
 
 It fails when the app closes itself, starts again by itself, hangs, gets stuck, or shows a page that is empty, broken or has
-nothing to read on it. The settings, the Google file and the signing key are made up: no live server or account is touched.
+nothing to read on it. It also fails when Google Play Protect would refuse the file on people's phones: that happens to a
+downloaded app that can see notifications, read text messages or use accessibility (Minilauncher 1.2.25). The settings, the Google file and the signing key are made up: no live server or account is touched.
 
 ```bash
 python3 tools/sdk_tests/ask.py --app paas_driver --ref zones=my-branch --pictures

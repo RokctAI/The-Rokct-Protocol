@@ -11,12 +11,14 @@
 #
 # You should have received a copy of the GNU Affero General Public License
 # along with this program. If not, see <https://www.gnu.org/licenses/>.
+import io
 import json
 import os
 import struct
 import sys
 import tempfile
 import unittest
+import zipfile
 from unittest import mock
 
 import yaml
@@ -71,6 +73,29 @@ class AppTests(unittest.TestCase):
                       mock.patch.object(open_app, "WATCH", 0.05), mock.patch("builtins.print")):
             patch.start()
             self.addCleanup(patch.stop)
+
+    def test_a_file_that_google_blocks_is_named(self):
+        def apk(*names, encoding):
+            made = io.BytesIO()
+            with zipfile.ZipFile(made, "w") as z:
+                z.writestr("AndroidManifest.xml", b"\x03\x00\x08\x00" + b"\0\0".join(n.encode(encoding) for n in names))
+            return made
+
+        fine = ("android.permission.READ_CALL_LOG", "android.permission.POST_NOTIFICATIONS", "android.permission.REQUEST_INSTALL_PACKAGES")
+        for encoding in ("utf-16-le", "utf-8"):
+            self.assertEqual(open_app.blocked_by_google(apk(*fine, encoding=encoding)), [])
+            for name, what in open_app.GOOGLE_BLOCKS.items():
+                self.assertEqual([what in line for line in open_app.blocked_by_google(apk(*fine, name, encoding=encoding))], [True])
+
+    def test_a_blocked_file_fails_even_when_the_app_opens(self):
+        for blocked, code in (([], 0), (["download: Google blocks it"], 1)):
+            with mock.patch.object(open_app, "blocked_by_google", return_value=blocked), \
+                    mock.patch.object(open_app, "package_of", return_value="com.app.demo"), \
+                    mock.patch.object(open_app, "Phone", lambda *_: FakePhone()), \
+                    mock.patch.object(open_app, "adb", return_value="Success"), \
+                    mock.patch.object(FakePhone, "closed", return_value=""), \
+                    mock.patch.object(sys, "argv", ["open_app.py", "app.apk"]):
+                self.assertEqual(open_app.main(), code)
 
     def test_plan(self):
         self.assertEqual(apps.plan("all"), list(apps.APPS))
