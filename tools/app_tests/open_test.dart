@@ -50,8 +50,8 @@ Future<void> _walk(WidgetTester tester) async {
   app.main();
   // The opening picture, the words of the language and the look whether
   // somebody is signed in come first. Words on a page end the wait.
-  if (!await _until(() => find.byType(Navigator).evaluate().isNotEmpty && _look(tester).words > 0, 60)) {
-    await _say('BAD', 'first-page', _look(tester).problem ?? 'nothing to read on it after a minute');
+  if (!await _until(() => _path(tester) != '/' && _look(tester).words > 0, 90)) {
+    await _say('BAD', 'first-page', 'it never got past its opening picture');
   }
   await _wait(4000);
   await _judge(tester, 'first-page');
@@ -84,13 +84,15 @@ Future<void> _judge(WidgetTester tester, String key) async {
   final _Page page = _look(tester);
   if (page.problem != null) await _say('BAD', key, page.problem!);
   // base_sdk opens this page when the app has no page of its own to open.
-  if (key == 'first-page' || key == 'demo_sign_in') {
-    final String path = AutoRouter.of(tester.element(find.byType(Navigator).first)).root.currentPath;
-    if (path == '/no-connection') await _say('BAD', key, 'it opens on "No internet connection", not on a page of its own');
+  if ((key == 'first-page' || key == 'demo_sign_in') && _path(tester) == '/no-connection') {
+    await _say('BAD', key, 'it opens on "No internet connection", not on a page of its own');
   }
   await _say('PAGE', key, '${page.words} words');
   await _wait(2500);
 }
+
+/// Where the app is now. '/' is base_sdk's opening picture. Throws while there is no page at all.
+String _path(WidgetTester tester) => AutoRouter.of(tester.element(find.byType(Navigator).first)).root.currentPath;
 
 class _Page {
   const _Page(this.words, this.problem);

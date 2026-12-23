@@ -103,7 +103,8 @@ class AppTests(unittest.TestCase):
 
     def test_an_empty_page(self):
         self.assertIn("empty", open_app.as_installed(FakePhone(raw=screen()))[0])
-        self.assertIn("no words", open_app.as_installed(FakePhone(words=()))[0])
+        for words in ((), ("from", "ROKCT")):
+            self.assertIn("opening picture", open_app.as_installed(FakePhone(words=words))[0])
 
     def test_an_app_that_hangs(self):
         self.logs["windows"] = "Window{1 u0 Application Not Responding: com.app.demo}"

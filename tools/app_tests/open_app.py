@@ -87,6 +87,11 @@ def words_on(dump):
     return [w for w in (re.sub(r"&#\d+;|&\w+;|\s+", " ", f).strip() for f in found) if w]
 
 
+def opening(words):
+    """Whether the app still shows its opening picture: nothing to read yet, or only the line at its foot."""
+    return words is not None and (not words or re.search(r"\bfrom rokct$", " ".join(words), re.I) is not None)
+
+
 def ink(raw):
     """How much of the page differs from its most common colour, 0 to 1. raw is what adb's screencap writes."""
     wide, high = struct.unpack("<II", raw[:8])
@@ -202,15 +207,19 @@ def as_installed(phone):
         if why:
             return [f"start: {why}"]
         time.sleep(3)
-    raw = phone.picture("first-page")
     words = phone.words()
+    end = time.time() + WATCH
+    while opening(words) and time.time() < end:
+        time.sleep(5)
+        words = phone.words()
+    raw = phone.picture("first-page")
     why = phone.closed(pid)
     if why:
         return [f"start: {why}"]
     if ink(raw) < BLANK:
         return ["first page: it is empty"]
-    if words is not None and not words:
-        return ["first page: no words on it, so it never got past its opening picture"]
+    if opening(words):
+        return ["first page: it never got past its opening picture"]
     print(f"first page: {len(words) if words is not None else 'some'} words and buttons")
     return []
 
