@@ -73,6 +73,8 @@ Future<void> _walk(WidgetTester tester) async {
     }
   }
   await _say('DONE', '$pages');
+  // The last picture may still have to be taken. open_app.py doesn't wait for this.
+  await _wait(20000);
 }
 
 /// Says what is wrong with the page, then holds it still for the picture.
