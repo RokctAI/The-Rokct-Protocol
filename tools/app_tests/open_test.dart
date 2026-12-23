@@ -26,6 +26,7 @@ import 'dart:io';
 import 'package:auto_route/auto_route.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 
@@ -50,8 +51,8 @@ Future<void> _walk(WidgetTester tester) async {
   app.main();
   // The opening picture, the words of the language and the look whether
   // somebody is signed in come first. Words on a page end the wait.
-  if (!await _until(() => find.byType(Navigator).evaluate().isNotEmpty && _look(tester).words > 0, 60)) {
-    await _say('BAD', 'first-page', _look(tester).problem ?? 'nothing to read on it after a minute');
+  if (!await _until(() => _path(tester) != '/' && _look(tester).words > 0, 90)) {
+    await _say('BAD', 'first-page', 'it never got past its opening picture');
   }
   await _wait(4000);
   await _judge(tester, 'first-page');
@@ -64,7 +65,8 @@ Future<void> _walk(WidgetTester tester) async {
       await _say('BAD', step.key, 'the step does not work (${e.runtimeType})');
     }
     await _wait(step.settleMs);
-    if (step.screenshot) {
+    // The page people land on after signing in counts too, tour picture or not.
+    if (step.screenshot || step.key == 'demo_sign_in') {
       await _judge(tester, step.key);
       pages++;
     } else {
@@ -72,17 +74,53 @@ Future<void> _walk(WidgetTester tester) async {
     }
   }
   await _say('DONE', '$pages');
+  if (again) await _widgets();
+  // The last picture may still have to be taken. open_app.py doesn't wait for this.
+  await _wait(20000);
 }
 
 /// Says what is wrong with the page, then holds it still for the picture.
+/// Asks the phone to put the app's home screen widgets on it, as a button in
+/// the app would. open_app.py names them one by one, presses Add and looks.
+Future<void> _widgets() async {
+  String last = '';
+  final DateTime end = DateTime.now().add(const Duration(minutes: 5));
+  while (DateTime.now().isBefore(end)) {
+    final String name = (await Process.run('getprop', <String>['debug.apptest.widget'])).stdout.toString().trim();
+    if (name == 'none') return;
+    if (!name.contains('.')) last = ''; // it may be asked for once more
+    if (name.contains('.') && name != last) {
+      last = name;
+      try {
+        await const MethodChannel('home_widget')
+            .invokeMethod<void>('requestPinWidget', <String, String>{'qualifiedAndroidName': name});
+        await _say('WIDGET', name, 'asked');
+      } catch (_) {
+        await _say('WIDGET', name, 'no');
+      }
+    }
+    await _wait(1000);
+  }
+}
+
 Future<void> _judge(WidgetTester tester, String key) async {
   // A page may still be loading: it gets a while longer before it counts.
   await _until(() => _look(tester).problem == null, 20);
   final _Page page = _look(tester);
   if (page.problem != null) await _say('BAD', key, page.problem!);
+  // base_sdk opens this page when the app has no page of its own to open.
+  if ((key == 'first-page' || key == 'demo_sign_in') && _path(tester) == '/no-connection') {
+    await _say('BAD', key, 'it opens on "No internet connection", not on a page of its own');
+  }
+  if (key == 'demo_sign_in' && !await _until(() => _path(tester) != '/login', 20)) {
+    await _say('BAD', key, 'signing in leads nowhere, it stays on the sign-in page');
+  }
   await _say('PAGE', key, '${page.words} words');
   await _wait(2500);
 }
+
+/// Where the app is now. '/' is base_sdk's opening picture. Throws while there is no page at all.
+String _path(WidgetTester tester) => AutoRouter.of(tester.element(find.byType(Navigator).first)).root.currentPath;
 
 class _Page {
   const _Page(this.words, this.problem);

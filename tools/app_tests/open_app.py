@@ -30,6 +30,7 @@ import struct
 import subprocess
 import sys
 import time
+import zipfile
 import zlib
 
 WATCH = 45  # seconds an app is watched after it starts
@@ -37,6 +38,16 @@ SILENCE = 150  # seconds without a word from open_test.dart before we call it st
 LIMIT = 1500  # seconds for all steps
 BLANK = 0.004  # a page with less ink than this is empty
 EDGE = 0.06  # part of the height at the top and the bottom that belongs to the phone, not to the app
+
+# Google Play Protect refuses to install a downloaded app (from a browser, a chat or the file manager) that declares one of
+# these, in South Africa and other countries. An emulator doesn't, so only the file can tell. Google's own list:
+# https://developers.google.com/android/play-protect/warning-dev-guidance ("App blocked to protect your device")
+GOOGLE_BLOCKS = {
+    "android.permission.RECEIVE_SMS": "receive text messages",
+    "android.permission.READ_SMS": "read text messages",
+    "android.permission.BIND_NOTIFICATION_LISTENER_SERVICE": "see notifications",
+    "android.permission.BIND_ACCESSIBILITY_SERVICE": "use the phone for somebody (accessibility)",
+}
 
 
 class EmulatorBroke(Exception):
@@ -62,6 +73,15 @@ def package_of(apk):
     return subprocess.run([tools[-1], "dump", "packagename", apk], capture_output=True, text=True, check=True).stdout.strip()
 
 
+def blocked_by_google(apk):
+    """Why people couldn't install this file on a phone with Play Protect on, or []."""
+    with zipfile.ZipFile(apk) as z:
+        manifest = z.read("AndroidManifest.xml")
+    # The packed manifest keeps its words whole, in one of these two encodings.
+    asks = [what for name, what in GOOGLE_BLOCKS.items() if any(name.encode(e) in manifest for e in ("utf-16-le", "utf-8"))]
+    return [f"download: Google blocks it on people's phones, because it can ask to {what}" for what in asks]
+
+
 # ---- what the phone says -------------------------------------------------------------------------------------------
 
 
@@ -85,6 +105,11 @@ def words_on(dump):
     """The words and named buttons on the page, from Android's own reading of it (what a screen reader hears)."""
     found = re.findall(r'(?:text|content-desc)="([^"]*)"', dump)
     return [w for w in (re.sub(r"&#\d+;|&\w+;|\s+", " ", f).strip() for f in found) if w]
+
+
+def opening(words):
+    """Whether the app still shows its opening picture: nothing to read yet, or only the line at its foot."""
+    return words is not None and (not words or re.search(r"\bfrom rokct$", " ".join(words), re.I) is not None)
 
 
 def ink(raw):
@@ -176,8 +201,11 @@ class Phone:
             return "it closed itself"
         if now != pid:
             return "it closed itself and started again"
-        if f"Application Not Responding: {self.package}" in adb("shell", "dumpsys", "window", "windows"):
-            return "it hangs"
+        for hangs in set(re.findall(r"Application Not Responding: ([\w.]+)", adb("shell", "dumpsys", "window", "windows"))):
+            if hangs == self.package:
+                return "it hangs"
+            # Another app of a slow emulator, mostly its home screen: its message would cover the page.
+            adb("shell", "am", "force-stop", hangs)
         return ""
 
     def keep_log(self, name):
@@ -186,6 +214,80 @@ class Phone:
             with open(os.path.join(self.out, f"{name}.log"), "w", encoding="utf-8") as f:
                 f.write(log[-3_000_000:] + "\n--- crash log ---\n" + adb("logcat", "-b", "crash", "-d"))
         return log
+
+
+CANNOT_DRAW = re.compile(r"can.t (load|show)|problem loading|couldn.t (load|add)", re.I)  # what a home screen writes in its place
+
+
+def widgets_of(package, dump):
+    """The app's home screen widgets, from what Android says of all of them."""
+    found = re.findall(rf"{re.escape(package)}/([\w.$]+)", dump.split("Widgets:")[0])
+    return list(dict.fromkeys(package + c if c.startswith(".") else c for c in found))
+
+
+def middle_of(node):
+    left, top, right, bottom = map(int, re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', node).groups())
+    return str((left + right) // 2), str((top + bottom) // 2)
+
+
+def read_page():
+    adb("shell", "rm", "-f", "/sdcard/page.xml")
+    adb("shell", "uiautomator", "dump", "/sdcard/page.xml", timeout=90)
+    return adb("shell", "cat", "/sdcard/page.xml")
+
+
+def add_widgets(phone):
+    """Puts each widget of the running app on the phone's home screen and looks whether it draws there."""
+    wrong, names = [], widgets_of(phone.package, adb("shell", "dumpsys", "appwidget"))
+    for name in names:
+        short = name.rsplit(".", 1)[-1]
+        button, page = None, ""
+        # The home screen of a slow test phone may let the first ask go by, so it is woken and asked up to three times.
+        for _ in range(3):
+            adb("shell", "setprop", "debug.apptest.widget", "wait")
+            adb("shell", "input", "keyevent", "KEYCODE_HOME")
+            time.sleep(6)
+            adb("shell", "monkey", "-p", phone.package, "-c", "android.intent.category.LAUNCHER", "1")
+            time.sleep(4)
+            adb("shell", "setprop", "debug.apptest.widget", name)
+            end = time.time() + 40
+            while time.time() < end and not button:
+                time.sleep(2)
+                page = read_page()
+                button = re.search(r'<node[^>]*text="Add (?:to|auto)[^"]*"[^>]*>', page)
+            if button:
+                break
+        said = re.search(rf"APPTEST ?: WIDGET {re.escape(name)} (\w+)", adb("logcat", "-d", "-s", "APPTEST:I"))
+        if not button:
+            phone.picture(f"widget-{short}-not-offered")
+            why = f"the app said {said.group(1)}" if said else "the app said nothing"
+            print(f"widget {short}: not tried, the phone did not offer to add it ({why})")
+            print(f"  on the page: {[w for w in re.findall(r'text="([^"]+)"', page)][:12] or 'it could not be read'}")
+            continue
+        adb("shell", "input", "tap", *middle_of(button.group(0)))
+        time.sleep(4)
+        adb("shell", "input", "keyevent", "KEYCODE_HOME")
+        for _ in range(4):
+            time.sleep(3)
+            page = read_page()
+            if f'resource-id="{phone.package}:id/' in page or CANNOT_DRAW.search(page):
+                break
+            # A slow test phone says so of its own home screen, on top of the widget.
+            wait = re.search(r'<node[^>]*text="Wait"[^>]*>', page)
+            if wait:
+                adb("shell", "input", "tap", *middle_of(wait.group(0)))
+                continue
+            adb("shell", "input", "swipe", "900", "1000", "100", "1000", "200")  # it may be on the next page
+        phone.picture(f"widget-{short}")
+        if f'resource-id="{phone.package}:id/' in page:
+            print(f"widget {short}: on the home screen")
+        elif CANNOT_DRAW.search(page):
+            wrong.append(f"widget {short}: the phone can't draw it")
+        else:
+            print(f"widget {short}: added, but not found on the home screen")
+    adb("shell", "setprop", "debug.apptest.widget", "none")
+    why = crash_in(adb("logcat", "-b", "crash", "-d"), phone.package) if names else ""
+    return [*wrong, f"widget: the app closed itself ({why})"] if why else wrong
 
 
 def as_installed(phone):
@@ -199,15 +301,19 @@ def as_installed(phone):
         if why:
             return [f"start: {why}"]
         time.sleep(3)
-    raw = phone.picture("first-page")
     words = phone.words()
+    end = time.time() + WATCH
+    while opening(words) and time.time() < end:
+        time.sleep(5)
+        words = phone.words()
+    raw = phone.picture("first-page")
     why = phone.closed(pid)
     if why:
         return [f"start: {why}"]
     if ink(raw) < BLANK:
         return ["first page: it is empty"]
-    if words is not None and not words:
-        return ["first page: no words on it, so it never got past its opening picture"]
+    if opening(words):
+        return ["first page: it never got past its opening picture"]
     print(f"first page: {len(words) if words is not None else 'some'} words and buttons")
     return []
 
@@ -247,6 +353,7 @@ def main():
     a = ap.parse_args()
     if a.out:
         os.makedirs(a.out, exist_ok=True)
+    blocked = blocked_by_google(a.apk)
     package = package_of(a.apk)
     phone = Phone(package, a.out)
     adb("wait-for-device", timeout=300)
@@ -258,19 +365,23 @@ def main():
         reason = re.search(r"INSTALL_\w+", said)
         if not reason:
             raise EmulatorBroke("install")
-        print(f"install: Android refuses it ({reason.group(0)})")
+        for line in [*blocked, f"install: Android refuses it ({reason.group(0)})"]:
+            print("WRONG " + line)
         return 1
     if a.steps:
         wrong, pages = with_steps(phone, False)
         errors = errors_in(phone.keep_log("walk"))
         print(f"{pages} pages walked, {errors} errors it caught itself")
         if not wrong:
+            adb("shell", "setprop", "debug.apptest.widget", "wait")
             second, _ = with_steps(phone, True)
-            phone.keep_log("second-start")
             wrong += [f"second start, {w}" for w in second]
+            wrong += [] if second else add_widgets(phone)
+            phone.keep_log("second-start")
     else:
         wrong = as_installed(phone)
         print(f"{errors_in(phone.keep_log('as-installed'))} errors it caught itself")
+    wrong += blocked
     for line in wrong:
         print("WRONG " + line)
     return 1 if wrong else 0

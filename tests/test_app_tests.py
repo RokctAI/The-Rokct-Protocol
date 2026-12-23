@@ -11,12 +11,14 @@
 #
 # You should have received a copy of the GNU Affero General Public License
 # along with this program. If not, see <https://www.gnu.org/licenses/>.
+import io
 import json
 import os
 import struct
 import sys
 import tempfile
 import unittest
+import zipfile
 from unittest import mock
 
 import yaml
@@ -72,6 +74,29 @@ class AppTests(unittest.TestCase):
             patch.start()
             self.addCleanup(patch.stop)
 
+    def test_a_file_that_google_blocks_is_named(self):
+        def apk(*names, encoding):
+            made = io.BytesIO()
+            with zipfile.ZipFile(made, "w") as z:
+                z.writestr("AndroidManifest.xml", b"\x03\x00\x08\x00" + b"\0\0".join(n.encode(encoding) for n in names))
+            return made
+
+        fine = ("android.permission.READ_CALL_LOG", "android.permission.POST_NOTIFICATIONS", "android.permission.REQUEST_INSTALL_PACKAGES")
+        for encoding in ("utf-16-le", "utf-8"):
+            self.assertEqual(open_app.blocked_by_google(apk(*fine, encoding=encoding)), [])
+            for name, what in open_app.GOOGLE_BLOCKS.items():
+                self.assertEqual([what in line for line in open_app.blocked_by_google(apk(*fine, name, encoding=encoding))], [True])
+
+    def test_a_blocked_file_fails_even_when_the_app_opens(self):
+        for blocked, code in (([], 0), (["download: Google blocks it"], 1)):
+            with mock.patch.object(open_app, "blocked_by_google", return_value=blocked), \
+                    mock.patch.object(open_app, "package_of", return_value="com.app.demo"), \
+                    mock.patch.object(open_app, "Phone", lambda *_: FakePhone()), \
+                    mock.patch.object(open_app, "adb", return_value="Success"), \
+                    mock.patch.object(FakePhone, "closed", return_value=""), \
+                    mock.patch.object(sys, "argv", ["open_app.py", "app.apk"]):
+                self.assertEqual(open_app.main(), code)
+
     def test_plan(self):
         self.assertEqual(apps.plan("all"), list(apps.APPS))
         self.assertEqual(apps.plan("betassist radio"), ["BetAssist", "radio"])
@@ -103,11 +128,15 @@ class AppTests(unittest.TestCase):
 
     def test_an_empty_page(self):
         self.assertIn("empty", open_app.as_installed(FakePhone(raw=screen()))[0])
-        self.assertIn("no words", open_app.as_installed(FakePhone(words=()))[0])
+        for words in ((), ("from", "ROKCT")):
+            self.assertIn("opening picture", open_app.as_installed(FakePhone(words=words))[0])
 
     def test_an_app_that_hangs(self):
         self.logs["windows"] = "Window{1 u0 Application Not Responding: com.app.demo}"
         self.assertIn("hangs", open_app.as_installed(FakePhone())[0])
+        # The phone's own home screen hangs on a slow emulator: its message goes, and the app is not blamed.
+        self.logs["windows"] = "Window{1 u0 Application Not Responding: com.google.android.apps.nexuslauncher}"
+        self.assertEqual(open_app.as_installed(FakePhone()), [])
 
     def test_steps(self):
         say = "12-23 06:00:00.000  1  1 I APPTEST : "
@@ -122,6 +151,16 @@ class AppTests(unittest.TestCase):
             self.assertEqual(open_app.with_steps(FakePhone(), False)[0], ["after first-page: it got stuck"])
         self.assertIn("after first-page: it closed itself", open_app.with_steps(FakePhone(pids=("1", "1", "")), False)[0][0])
 
+    def test_widgets(self):
+        said = ("Providers:\n  [0] provider ProviderId{user:0, app:10190, cmp:ComponentInfo{app.radio.fm/app.radio.fm.RadioWidgetProvider}}\n"
+                "  [1] provider ProviderId{user:0, app:10190, cmp:ComponentInfo{app.radio.fm/.Second}}\n"
+                "  [2] provider ProviderId{user:0, app:10101, cmp:ComponentInfo{com.other/com.other.Clock}}\nWidgets:\n")
+        self.assertEqual(open_app.widgets_of("app.radio.fm", said), ["app.radio.fm.RadioWidgetProvider", "app.radio.fm.Second"])
+        self.assertEqual(open_app.middle_of('<node bounds="[100,200][300,260]">'), ("200", "230"))
+        for words in ("Can't load widget", "Can\u2019t show content", "Problem loading widget"):
+            self.assertTrue(open_app.CANNOT_DRAW.search(words), words)
+        self.assertFalse(open_app.CANNOT_DRAW.search("LIVE Musina FM Next favourite"))
+
     def test_what_is_on_the_page(self):
         self.assertEqual(open_app.words_on('<node text="" content-desc="Sign in&#10;now"/><node text=" "/>'), ["Sign in now"])
         self.assertEqual(open_app.ink(screen()), 0)
@@ -131,7 +170,8 @@ class AppTests(unittest.TestCase):
 
     def test_known_faults_wait_and_mended_ones_are_named(self):
         lines = ["steps: 9 pages walked", "WRONG steps, home: it is empty", "WRONG installed, start: it hangs"]
-        self.assertEqual(apps.judge(lines, {"steps, home:": "queue item 1", "steps, chat:": "queue item 2"}),
+        self.assertEqual(apps.judge(lines, {"steps, home:": "queue item 1", "steps, chat:": "queue item 2",
+                                             "steps, list:": "now and then, queue item 3"}),
                          (["installed, start: it hangs"], ["steps, home: it is empty"], ["steps, chat:"]))
 
     def test_no_setting_is_real_and_none_is_missing(self):

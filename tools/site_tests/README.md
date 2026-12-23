@@ -10,6 +10,9 @@ python3 tools/sdk_tests/ask.py --site sticks-web --ref sticks-web=my-branch
 python3 tools/sdk_tests/ask.py --site sticks-web --ref agent=my-branch --ref Users=my-branch --pictures
 ```
 
+- `--site hosting` uses cortexagency.co's forms. Its test stands with its SDK (hardware `hosting/nextjs/tests/site_visits.mjs`),
+  brings a stand-in for the mail server and starts the site itself; `OWN` in `sites.py` names such websites. Until the site has
+  that SDK version, name it: `--ref hardware=my-branch`.
 - The second form builds the site with the SDKs of those branches, to try a change before it is merged. `--pictures` brings
   every page back to `~/.sdk_tests/`.
 - It runs every night on main (`ask.py --nightly`). A website's own pull requests run it too, once its repo calls

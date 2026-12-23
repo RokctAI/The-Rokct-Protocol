@@ -89,10 +89,18 @@ for (const size of [SIZE]) {
   await part(size, "prices", async (v) => {
     await v.open("/"); const home = await v.text();
     for (const [plan, price] of Object.entries({ Basic: "R 180", Pro: "R 450", Team: "R 720", Ultra: "R 1 800" })) check(new RegExp(`${plan}\\s+${price.replace(/ /g, "\\s")}\\s*/pm`).test(home), `${size}: the front page shows ${plan} at ${price} a month`, home.slice(home.indexOf("Pricing"), home.indexOf("Pricing") + 900));
-    check(!/Lending|Yearly/.test(home), `${size}: no other plan on the front page`);
+    check(!/Lending/.test(home), `${size}: no other plan on the front page`);
+    const plans = v.page.locator("#pricing"), shot = async (name) => { await plans.scrollIntoViewIfNeeded(); await v.page.waitForTimeout(400); await plans.screenshot({ path: `${OUT}/${name}-${size}.png` }); };
+    check(!/\/year/.test(home), `${size}: the front page opens on prices by the month`); await shot("prices-by-the-month");
+    await plans.getByRole("button", { name: "Yearly" }).click(); const year = await v.text();
+    for (const [plan, price, months] of [["Basic", "R 1 800", 10], ["Pro", "R 4 050", 9], ["Team", "R 6 480", 9], ["Ultra", "R 14 400", 8]]) check(new RegExp(`${plan}\\s+${price.replace(/ /g, "\\s")}\\s*/year\\s+12 months for the price of ${months}\\s`).test(year), `${size}: by the year the front page shows ${plan} at ${price}`, year.slice(year.indexOf("Pricing."), year.indexOf("Pricing.") + 900));
+    check(!/\d\s*\/pm\s+7-day/.test(year), `${size}: by the year no price by the month is left on a card`);
+    const rows = await v.page.locator(".plan-price:visible").evaluateAll((all) => all.map((p) => { const r = document.createRange(); r.selectNodeContents(p); return Math.round(r.getBoundingClientRect().height - p.querySelector("b").getBoundingClientRect().height) < 12 && p.scrollWidth <= p.clientWidth; }));
+    check(rows.length === 4 && rows.every(Boolean), `${size}: every yearly price is on one row, inside its card`, JSON.stringify(rows)); await v.looks("front page by the year"); await shot("prices-by-the-year");
+    await plans.getByRole("link", { name: "Start free trial" }).locator("visible=true").nth(1).click(); await v.lands("/register", "a yearly card opens the sign-up"); check(await v.page.inputValue("select[name=plan]") === "Pro (Yearly)", `${size}: with that plan by the year picked`, v.at());
     await v.open("/register"); await v.looks("sign up business"); await v.page.getByRole("radio", { name: "Personal" }).click(); await v.looks("sign up personal");
     const options = (await v.page.locator("select[name=plan] option").allInnerTexts()).map((t) => t.replace(/\s/g, " "));
-    check(JSON.stringify(options) === JSON.stringify(["Basic · R 180/pm", "Pro · R 450/pm", "Team · R 720/pm", "Ultra · R 1 800/pm"]), `${size}: the sign-up shows the same prices`, options);
+    check(JSON.stringify(options) === JSON.stringify(["Basic · R 180/pm", "Pro · R 450/pm", "Team · R 720/pm", "Ultra · R 1 800/pm", "Basic · R 1 800/year", "Pro · R 4 050/year", "Team · R 6 480/year", "Ultra · R 14 400/year"]), `${size}: the sign-up shows the same prices`, options);
     await v.open("/register?plan=Team&coupon=free30"); check(await v.page.inputValue("select[name=plan]") === "Team" && await v.page.inputValue("input[name=voucher_code]") === "FREE30", `${size}: a link picks the plan and fills the coupon`);
   });
   for (const kind of ["Business", "Personal"]) for (const [plan, amount] of [["Basic", "180.00"], ["Pro", "450.00"], ["Team", "720.00"], ["Ultra", "1800.00"]]) {
@@ -104,6 +112,12 @@ for (const size of [SIZE]) {
       const [sent] = await asked("control:provision_new_tenant"); check(sent.payload.profile_type === (kind === "Business" ? "business" : "life"), `${size}: ${kind} ${plan}: the right kind of account`);
     });
   }
+  for (const [kind, plan, amount] of [["Business", "Basic", "1800.00"], ["Personal", "Pro", "4050.00"]]) await part(size, `sign up ${kind} ${plan} by the year`, async (v) => {
+    await v.open("/register"); await v.fill({ kind, plan: `${plan} (Yearly)` }); await v.looks(`sign up ${kind} by the year`); await v.create();
+    const f = await v.toPayfast(`${kind} ${plan} by the year: goes to PayFast`); if (!f) return;
+    check(f.amount === "0.00" && f.recurring_amount === amount && f.frequency === "6" && f.item_name.endsWith(` - ${plan} (Yearly)`), `${size}: ${kind} ${plan} by the year: nothing today, then R${amount} a year`, JSON.stringify(f));
+    await v.open("/register"); check(await v.page.inputValue("select[name=plan]") === `${plan} (Yearly)`, `${size}: ${kind} ${plan} by the year: back without paying, the year is still picked`);
+  });
   await part(size, "paying and the code", async (v) => {
     await v.open("/register"); await v.fill(); await v.create(); const f = await v.toPayfast("to PayFast"); if (!f) return;
     await v.open("/register/paid"); await v.sees("Waiting for PayFast", "back before PayFast has told us: it says so"); await v.looks("waiting for payfast");
@@ -159,6 +173,21 @@ for (const size of [SIZE]) {
     await v.open("/handson"); if (size === "phone") await v.page.getByRole("button", { name: "Open menu" }).click(); await v.page.getByRole("button", { name: "Sign out" }).locator("visible=true").first().click(); await v.lands("/", "signing out goes to the front page");
     await v.open("/handson"); await v.lands("/login", "and the panel is closed"); check((await asked("api.user.logout")).length === 1, `${size}: signing out tells the server`);
   });
+  await part(size, "a business's home", async (v) => {
+    await v.open("/login"); await v.signIn("ann@made.example", "right-password"); await v.lands("/handson", "a business owner's home opens"); await v.sees("Should I send the quote for 120 rolls?", "home: the question that waits longest");
+    await v.sees(/R\s?54[,\s]400/, "home: sales this month"); await v.sees(/R\s?12[,\s]650/, "home: what is owed"); await v.sees("1,268", "home: credits used"); await v.looks("home of a business");
+    check(!/suppliers|Anthropic|Servers running/.test(await v.page.content()), `${size}: home: a business sees nothing of the platform's`);
+    await v.page.getByRole("link", { name: "Answer" }).click(); await v.lands("/handson/answer", "home: Answer opens the question"); await v.looks("answer a Stick");
+    await v.page.getByRole("button", { name: "Send the email" }).click(); await v.sees("Your answer is sent", "answered: says that it is sent"); await v.sees("Which photo goes on Saturday's post?", "answered: the next question comes");
+    check((await asked("/internal/waiting/answer")).at(-1)?.payload.message === "m-2", `${size}: answered: the answer reached the Stick`);
+    await v.page.fill("textarea", "The bread rack"); await v.page.getByRole("button", { name: "Send", exact: true }).click(); await v.sees("Nothing is waiting for your answer", "answered in own words: nothing waits any more");
+    check((await asked("/internal/waiting/answer")).at(-1)?.payload.text === "The bread rack", `${size}: answered in own words: the words reached the Stick`);
+    await hub("/__set", { engineDown: true }); await v.open("/handson"); await v.sees("We couldn't reach your Sticks", "home: says so when the Sticks can't be reached"); check(/54[,\s]400/.test(await v.text()), `${size}: home: and still shows the other figures`);
+  });
+  await part(size, "the platform's home", async (v) => {
+    await v.open("/login"); await v.signIn("boss@made.example", "right-password"); await v.page.fill("#two_factor_code", "123456"); await v.page.getByRole("button", { name: /^sign in/i }).click(); await v.lands("/handson", "the platform's home opens");
+    await v.sees("Should I restart the server tonight?", "platform home: the question"); await v.sees("Your suppliers", "platform home: the suppliers"); await v.sees(/1 of 1/, "platform home: servers running"); await v.looks("home of the platform");
+  });
   await part(size, "an ended sign-in", async (v) => {
     await v.open("/handson/control/fleet"); await v.lands("/login", "signed out: asks to sign in"); await v.signIn("boss@made.example", "right-password"); await v.sees(/code/i, "the platform's people are asked for a code"); await v.looks("two factor code");
     await v.page.fill("#two_factor_code", "000000"); await v.page.getByRole("button", { name: /^sign in/i }).click(); await v.page.waitForTimeout(800); check(await v.page.locator("[role=alert]").count() > 0, `${size}: a wrong code says so`, await v.text());
@@ -175,7 +204,40 @@ for (const size of [SIZE]) {
     await v.open("/card/done"); await v.sees("Thanks, that's done", "card: thanks"); await v.looks("card done");
     for (const [t, words] of [["ended-card", "Bring your Sticks back"], ["saved-card", "Your card is already saved"], ["closed-card", "This account is closed"], ["nobody", "This link no longer works"], ["", "This link no longer works"]]) { await v.open(`/card?t=${t}`); await v.sees(words, `card ${t || "with no link"}: ${words}`); }
   });
-  await part(size, "a forgotten password", async (v) => { await v.open("/login"); await v.page.getByRole("link", { name: "Forgot password?" }).click(); await v.lands("/forgot-password", "forgotten password opens"); await v.page.waitForTimeout(500); check(await v.page.locator("input[type=email], input[name=email]").count() > 0 && !/placeholder/i.test(await v.text()), `${size}: forgotten password: can be set again`, await v.text()); });
+  await part(size, "a forgotten password", async (v) => {
+    const box = (name) => v.page.locator(`input[name=${name}]`).locator("visible=true"), press = (name) => v.page.getByRole("button", { name }).click();
+    const code = () => hub("/__reset_code", { email: "ann@made.example" });
+    await v.open("/login"); await v.page.getByRole("link", { name: "Forgot password?" }).click(); await v.lands("/forgot-password", "forgotten password opens"); await v.page.waitForTimeout(500);
+    const there = await v.page.locator("input[type=email], input[name=email]").count() > 0 && !/placeholder/i.test(await v.text());
+    check(there, `${size}: forgotten password: can be set again`, await v.text()); if (!there) return;
+    await v.looks("forgotten password"); await box("email").fill("ann@made.example"); await press("Send me a code"); await v.sees("Check your email", "forgotten password: goes on to the code"); await v.looks("forgotten password code");
+    const first = await code(); await box("code").fill(wrongFor(first)); await box("password").fill("New-pass-22"); await press("Save new password"); await v.sees("That code didn't work", "forgotten password: a wrong code says so");
+    await press("Send a new code"); await v.sees("Only the newest one works", "forgotten password: a new code can be sent"); await box("code").fill(first); await press("Save new password"); await v.sees("That code didn't work", "forgotten password: the older code no longer works");
+    const next = await code(), sent = (await asked("api.user.forgot_password_confirm")).length; await box("password").fill("short"); await box("code").fill(next); await press("Save new password"); await v.page.waitForTimeout(300); check((await asked("api.user.forgot_password_confirm")).length === sent, `${size}: forgotten password: a short new one isn't sent`);
+    await box("password").fill("New-pass-22"); await box("code").fill(`${next.slice(0, 3)} ${next.slice(3)}`); await press("Save new password"); await v.sees("Your new password is saved", "forgotten password: a code typed with a space is right"); await v.looks("forgotten password saved");
+    await v.page.locator("a.sx-reset-done").click(); await v.lands("/login", "forgotten password: on to the sign-in, not signed in by itself"); await v.signIn("ann@made.example", "right-password"); await v.sees("That email and password don't match.", "forgotten password: the old one no longer works");
+    await v.signIn("ann@made.example", "New-pass-22"); await v.lands("/handson", "forgotten password: the new one signs in");
+  });
+  await part(size, "a forgotten password, the platform's own people", async (v) => {
+    await v.open("/forgot-password"); if (!(await v.page.locator("input[name=email]").count())) return;
+    await v.page.fill("input[name=email]", "nobody@made.example"); await v.page.getByRole("button", { name: "Send me a code" }).click(); await v.sees("If that email has an account", "forgotten password: an email nobody has gets the same answer");
+    await v.open("/forgot-password"); await v.page.fill("input[name=email]", "boss@made.example"); await v.page.getByRole("button", { name: "Send me a code" }).click(); await v.page.locator("input[name=code]").waitFor();
+    await v.page.fill("input[name=code]", await hub("/__reset_code", { email: "boss@made.example" })); await v.page.fill("input[name=password]", "New-pass-22"); await v.page.getByRole("button", { name: "Save new password" }).click(); await v.sees("Your new password is saved", "forgotten password: the platform's people can too");
+    await v.open("/login"); await v.signIn("boss@made.example", "New-pass-22"); await v.page.locator("#two_factor_code").waitFor(); check(true, `${size}: forgotten password: and are still asked for their second code`);
+    await v.open("/forgot-password"); await v.page.fill("input[name=email]", "ann@made.example"); for (let i = 0; i < 5; i++) await hub("/", { cmd: "api.user.forgot_password", payload: { user: "ann@made.example" } });
+    await v.page.getByRole("button", { name: "Send me a code" }).click(); await v.sees("Too many tries. Wait a few minutes", "forgotten password: asked too often says to wait");
+    await hub("/__set", { down: true }); await v.page.getByRole("button", { name: "Send me a code" }).click(); await v.sees("Something went wrong on our side", "forgotten password: platform away says so");
+  });
+  // A button for the Chrome extension only when it opens the extension's own page in the Chrome store, never our code (Ray 2026-12-23).
+  await part(size, "get the app", async (v) => {
+    const to = (await v.ctx.request.get(SITE + "/download/chrome", { maxRedirects: 0 })).headers().location ?? "", out = to.startsWith("https://chromewebstore.google.com/detail/");
+    check(out || to === "/", `${size}: the Chrome link opens the Chrome store, or the front page while it isn't there`, to);
+    for (const path of ["/", "/login", "/register", "/funding"]) {
+      await v.open(path); await v.page.locator(".getapp > button").click(); await v.page.locator(".getapp-menu [data-download=windows]").waitFor();
+      check(await v.page.locator(".getapp-menu [data-download=android]").count() === 1 && (await v.page.locator("[data-download=chrome]").count() > 0) === out, `${size}: Get the app on ${path}: Android, Windows, and Chrome only once it is in the store`, await v.page.locator(".getapp-menu").innerText());
+      if (path === "/" || path === "/login") await v.looks(path === "/" ? "get the app front page" : "get the app sign in");
+    }
+  });
   await part(size, "from another country", async (v) => { await v.open("/"); await v.sees(/Pro\s+£\s?20/, "a visitor in Britain sees pounds"); await v.open("/register"); await v.fill({ kind: "Personal", plan: "Pro" }); const t = await v.text(); check(/rand|\bZAR\b|R 450/.test(t), `${size}: from another country: says that it is charged in rand`, t); }, "GB");
 }
 if (SIZE === "computer") await part(SIZE, "every link", async (v) => {

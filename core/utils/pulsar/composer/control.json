@@ -1,0 +1,24 @@
+{
+  "app": "control",
+  "description": "The app `control` on Pulsar: what only Sticks Platforms has (the hub, sign-ups, servers), with what it needs from the shared SDKs.",
+  "sdks": [
+    "core/base",
+    "Users/auth",
+    "Users/users",
+    "agent/subscriptions",
+    "pay/gateways",
+    "core/telemetry",
+    "core/comms",
+    "pay/wallet",
+    "zones/weather",
+    "corporate/tender",
+    "control/fleet",
+    "control/provisioning",
+    "control/hub",
+    "control/onboarding",
+    "corporate/dev",
+    "hardware/hosting",
+    "hardware/telephony"
+  ],
+  "leave_out": []
+}

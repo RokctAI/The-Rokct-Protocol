@@ -3,11 +3,12 @@
 Each app here is put together as its release build does it, installed on an Android emulator and opened, two ways:
 
 - **steps**: with made-up data. It walks the app's guided tour: the welcome, signing in, home and the pages after it. Then it
-  opens the app a second time, signed in.
+  opens the app a second time, signed in, and puts the app's home screen widgets on the phone to see whether they draw.
 - **installed**: the release build, with nothing behind it, as on a phone without a connection.
 
 It fails when the app closes itself, starts again by itself, hangs, gets stuck, or shows a page that is empty, broken or has
-nothing to read on it. The settings, the Google file and the signing key are made up: no live server or account is touched.
+nothing to read on it. It also fails when Google Play Protect would refuse the file on people's phones: that happens to a
+downloaded app that can see notifications, read text messages or use accessibility (Minilauncher 1.2.25). The settings, the Google file and the signing key are made up: no live server or account is touched.
 
 ```bash
 python3 tools/sdk_tests/ask.py --app paas_driver --ref zones=my-branch --pictures
@@ -20,6 +21,7 @@ python3 tools/sdk_tests/ask.py --app all
 - An app takes about half an hour, most of it building.
 
 When: before an app is released, and after a change to how an app starts (`main.dart`, a boot hook, sign-in, the home page).
+Every app is also opened each night on main (`ask.py --nightly` says what came out).
 
 What is in it:
 
@@ -28,4 +30,6 @@ What is in it:
 - `open_test.dart`: goes into the app for "steps" and looks at each page from the inside. The steps themselves are the tour's
   (`tour/app.tour.yaml` in the app, `templates/tour/` in the SDKs), so a new page in the tour is tested too.
 - `known.json`: what is wrong today, by the start of its line, with the queue item that mends it. The nightly run fails when one
-  is mended: take the line out then. Never put a new fault in it without an item on the agent queue.
+  is mended: take the line out then. A fault that
+  doesn't show every time says "now and then" before its item. Never put a new fault in it without an item on the agent queue. A release
+  doesn't look at it: a known fault stops a release as well.

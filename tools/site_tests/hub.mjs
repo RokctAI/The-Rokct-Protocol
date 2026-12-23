@@ -22,8 +22,13 @@ const day = (n) => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
 const plan = (name, cost, more = {}) => ({ name, plan_name: name, item: name, cost, currency: "USD", billing_cycle: /Yearly/.test(name) ? "Yearly" : "Monthly",
   billing_interval: "Monthly", trial_period_days: 7, is_free_plan: 0, is_ai: 1, plan_type: "Tenant", plan_category: "rokct", category: "rokct",
   allow_self_subscription: 1, storage_quota_gb: 10, features: ["Unlimited Sticks"], ...more });
+const sold = (name, month, year, more) => [plan(`${name} (Monthly)`, month, more), plan(`${name} (Yearly)`, year, more)];
+const STICK = { id: "s-1", name: "Sipho", role: "Sales", color: "#D9714E", pronouns: "he" };
+const ask = (message, full, options) => ({ message, stick: STICK, asked_at: new Date(Date.now() - 36e5).toISOString(), question: full, site: null, answer_by: null, full, said: "", detail: "", draft: null,
+  options: options.map(([id, label]) => ({ id, label })), typed: true, in_app: false });
 const fresh = () => ({
-  plans: [plan("Basic (Monthly)", 10), plan("Basic (Yearly)", 50), plan("Pro (Monthly)", 25), plan("Pro (Yearly)", 180), plan("Team (Monthly)", 40), plan("Ultra (Monthly)", 100),
+  plans: [...sold("Basic", 10, 100, { storage_quota_gb: 1 }), ...sold("Pro", 25, 225, { enable_tenders: 1 }), ...sold("Team", 40, 360, { storage_quota_gb: 20, enable_tenders: 1 }),
+    ...sold("Ultra", 100, 800, { storage_quota_gb: 50, enable_tenders: 1 }),
     plan("Lending (Monthly)", 20, { plan_category: "lending", category: "lending" })],
   people: new Map([
     ["ann@made.example", { email: "ann@made.example", first: "Ann", pw: "right-password", site: "sunny" }],
@@ -31,14 +36,17 @@ const fresh = () => ({
   ]),
   coupons: { FREE30: { days: 30 }, CARD60: { days: 60, card: true }, PROONLY: { days: 14, plans: ["Pro (Monthly)"] }, OLD: { no: "That coupon has expired." }, USED: { no: "That coupon has been used up." } },
   signups: new Map(), codes: new Map(), cards: new Map([["good-card", { state: "open" }], ["ended-card", { state: "open", ended: true }], ["saved-card", { state: "saved" }], ["closed-card", { state: "ended" }]]),
-  fails: new Map(), calls: [], down: false, slow: 0, n: 0,
+  asks: { Boss: [ask("m-1", "Should I restart the server tonight?", [["a", "Restart at 22:00"], ["deny", "Not tonight"]])],
+    Ann: [ask("m-2", "Should I send the quote for 120 rolls?", [["yes", "Send the email"], ["deny", "Don't send"]]), ask("m-3", "Which photo goes on Saturday's post?", [])] },
+  balance: null, engineDown: false,
+  resets: new Map(), fails: new Map(), calls: [], down: false, slow: 0, n: 0,
 });
 let S = fresh();
 
 class No extends Error { constructor(status, said) { super(said); this.status = status; } }
 const rand = (p) => (p.cost * RATE).toFixed(2);
 const say = (message, status_code = 200, data) => ({ message, status_code, ...(data ? { data } : {}) });
-const checkout = (o) => ({ url: "https://sandbox.payfast.co.za/eng/process", fields: { merchant_id: "10000100", merchant_key: "made-up", ...o, subscription_type: "1", frequency: "3", cycles: "0", signature: "made-up" } });
+const checkout = (o) => ({ url: "https://sandbox.payfast.co.za/eng/process", fields: { merchant_id: "10000100", merchant_key: "made-up", frequency: "3", ...o, subscription_type: "1", cycles: "0", signature: "made-up" } });
 const slug = (s) => s.toLowerCase().replace(/[^a-z0-9]+/g, "").slice(0, 40);
 
 function signUp(p) {
@@ -58,7 +66,7 @@ function signUp(p) {
   row.claim = `claim-${row.id}`; S.signups.set(row.id, row);
   return { status: "payment_required", payment_claim: row.claim, message: "Please pay for your plan to continue.",
     payment: checkout({ return_url: `${process.env.SITE}/register/paid`, cancel_url: `${process.env.SITE}/register`, name_first: p.first_name, name_last: p.last_name, email_address: email,
-      m_payment_id: row.id, amount: row.days ? "0.00" : rand(pl), item_name: `${p.company_name} - ${p.plan}`, billing_date: day(row.days), recurring_amount: rand(pl) }) };
+      m_payment_id: row.id, amount: row.days ? "0.00" : rand(pl), item_name: `${p.company_name} - ${p.plan}`, billing_date: day(row.days), recurring_amount: rand(pl), frequency: pl.billing_cycle === "Yearly" ? "6" : "3" }) };
 }
 function make(row) {
   S.people.set(row.email, { email: row.email, first: row.first, pw: row.pw, site: row.site });
@@ -91,13 +99,41 @@ const answers = {
     return who.code ? say("Two-factor code required", 200, { two_factor_required: true, tmp_id: "made-up-challenge" }) : say("Logged In", 200, tokens(who)); },
   "api.user.verify_login_otp": (p) => p.otp === "123456" ? say("Logged In", 200, tokens(S.people.get("boss@made.example"))) : say("Incorrect verification code", 401),
   "api.user.logout": () => say("Logged Out"),
+  // The same answer for everybody, with an account or not; the code works once, and only the newest one.
+  "api.user.forgot_password": (p) => { const usr = String(p.user).trim().toLowerCase(), r = S.resets.get(usr) ?? { asked: 0, tries: 0 }; if (++r.asked > 5) return say("Too many requests, try again later", 429);
+    S.resets.set(usr, { ...r, code: String(100000 + ((++S.n * 7919) % 899999)) }); return say("If a user with this email/phone exists, a password reset code has been sent."); },
+  "api.user.forgot_password_confirm": (p) => { const usr = String(p.email).trim().toLowerCase(), r = S.resets.get(usr), who = S.people.get(usr); if (r && ++r.tries > 10) return say("Too many requests, try again later", 429);
+    if (!r?.code || r.code !== p.verify_code || !who) return say("Invalid or expired verification code", 400); r.code = null; who.pw = p.password; return say("Password updated successfully"); },
   "tenant.api.get_subscription_details": () => ({ plan: "Pro (Monthly)", status: "Active", is_free_plan: 0, is_ai: 1, modules: ["rokct"] }),
+  // The signed-in home: figures, and the way to the Sticks server.
+  "api.platform.spaces": () => ({ spaces: [{ space: "sticks-platforms", name: "Sticks Platforms", current: true }] }),
+  "api.sticks.engine_token": (p, h) => { const who = whose(h); if (!who.site && p.space !== "sticks-platforms") throw new No(417, "name the business"); return { token: `T${who.first}` }; },
+  "api.erp.home_sales": (p, h) => { whose(h); return { currency: "ZAR", month: 54400, days: [{ date: `${day(0).slice(0, 7)}-01`, total: 54400 }], owed: 12650, late: 3 }; },
+  "control:platform_home": (p, h) => { staff(h); return { businesses: { total: 14, joined: 3, months: [{ month: day(-31).slice(0, 7), total: 11 }, { month: day(0).slice(0, 7), total: 14 }] }, anthropic: S.balance, credits_left_usd: null }; },
+  "control:phone_stock": (p, h) => { staff(h); return { free: 15, waiting: 5, waiting_anywhere: 0, short: true, codes: [{ code: "010", place: "Johannesburg", free: 1, waiting: 3 }] }; },
+  "control:supplier_balance_set": (p, h) => { staff(h); return (S.balance = { usd: Number(p.usd), typed_at: new Date().toISOString() }); },
+  "control:error_board": (p, h) => { staff(h); return { errors_24h: 6, bugs: 2, tenants_affected: 2, tenants_total: 14, tenants_down: 0, rows: [] }; },
+  "control:fleet_board": (p, h) => { staff(h); return { servers: [{ name: "server-1", dockers_count: 1, sites_count: 14, red: 0 }], dockers: [{ name: "d1", docker_type: "tenant", server: "server-1", state: "running", health: "green", settings_revision_desired: 3, settings_revision_applied: 3 }] }; },
   "api.system.my_sdks": () => ({ sdks: ["agent", "crm", "wallet"] }),
 };
+const whose = (h) => { const who = [...S.people.values()].find((x) => h.authorization === `token K${x.first}:S${x.first}`); if (!who) throw new No(401, "login required"); return who; };
+const staff = (h) => { if (whose(h).site) throw new No(403, "not permitted"); };
+// The Sticks server (/sticks-engine at each address): trades that token for a session, then shows what waits and takes the answer.
+function sticks(path, auth, b) {
+  if (S.engineDown) throw new No(503, "away");
+  if (path === "/internal/pulsar/sign-in") { if (!/^Bearer T/.test(auth)) throw new No(401, "unauthorized"); return { token: `E${auth.slice(8)}`, expiresAt: new Date(Date.now() + 432e5).toISOString() }; }
+  const open = S.asks[/^Bearer E(\w+)$/.exec(auth)?.[1]]; if (!open) throw new No(401, "unauthorized");
+  const credits = { total: 1268, days: [{ date: day(-1), credits: 600 }, { date: day(0), credits: 668 }] };
+  if (path === "/internal/home") return { waiting: { count: open.length, first: open[0] ?? null }, credits, tasks: { open: 5, doing: 2 }, ...(auth === "Bearer EBoss" ? { platform: { credits, claude_spent_usd: 80 } } : {}) };
+  if (path === "/internal/waiting") return { items: open };
+  if (path === "/internal/waiting/answer") { const i = open.findIndex((x) => x.message === b.message); if (i < 0) throw new No(409, "not_waiting"); open.splice(i, 1); return { answered: true }; }
+  throw new No(404, "not found");
+}
 const steer = {
   "/__reset": () => { S = fresh(); return "ok"; }, "/__calls": () => S.calls, "/__set": (b) => Object.assign(S, b) && "ok",
   "/__price": (b) => { S.plans.find((x) => x.plan_name === b.plan).cost = b.cost; return "ok"; },
   "/__code": (b) => [...S.codes.values()].filter((c) => c.email === b.email).at(-1)?.code ?? null,
+  "/__reset_code": (b) => S.resets.get(b.email)?.code ?? null,
   "/__later": (b) => { [...S.codes.values()].filter((c) => c.email === b.email).at(-1).sent = 0; return "ok"; }, // a minute after the code was sent
   "/__expire": (b) => { [...S.codes.values()].filter((c) => c.email === b.email).at(-1).old = true; return "ok"; },
   // What PayFast tells the server: paid, cancelled, or that the account could not be made yet.
@@ -110,6 +146,8 @@ http.createServer((req, res) => {
     if (steer[req.url]) return send(200, steer[req.url](b));
     if (S.down) return send(502, "away");
     if (S.slow) await new Promise((r) => setTimeout(r, S.slow));
+    const engine = /^\/sticks-engine(\/[^?]*)/.exec(req.url)?.[1];
+    if (engine) { S.calls.push({ cmd: engine, payload: b }); try { return send(200, sticks(engine, req.headers.authorization ?? "", b)); } catch (e) { return send(e.status ?? 500, { error: e.message }); } }
     const call = { cmd: b.cmd ?? null, host: req.headers["x-test-host"] ?? null, payload: b.payload ?? null }; S.calls.push(call);
     try { if (!answers[b.cmd]) throw new No(404, "not found"); const message = answers[b.cmd](b.payload ?? {}, req.headers); call.status = 200; send(200, { message }); }
     catch (e) { call.status = e.status ?? 500; send(call.status, { error: e.message }); }
