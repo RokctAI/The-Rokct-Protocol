@@ -223,19 +223,22 @@ def add_widgets(phone):
         short = name.rsplit(".", 1)[-1]
         adb("shell", "setprop", "debug.apptest.widget", name)
         adb("shell", "monkey", "-p", phone.package, "-c", "android.intent.category.LAUNCHER", "1")
-        end, said, button = time.time() + 40, None, None
+        end, said, button, page = time.time() + 75, None, None, ""
         while time.time() < end and not button and (not said or said.group(1) == "asked"):
             time.sleep(2)
             said = re.search(rf"APPTEST ?: WIDGET {re.escape(name)} (\w+)", adb("logcat", "-d", "-s", "APPTEST:I"))
             if said and said.group(1) == "asked":
-                button = re.search(r'<node[^>]*text="Add[^"]*"[^>]*class="android.widget.Button"[^>]*>', read_page())
+                page = read_page()
+                button = re.search(r'<node[^>]*text="Add (?:to|auto)[^"]*"[^>]*>', page)
         if not button:
-            print(f"widget {short}: not tried, the phone did not offer to add it")
+            phone.picture(f"widget-{short}-not-offered")
+            why = f"the app said {said.group(1)}" if said else "the app said nothing"
+            print(f"widget {short}: not tried, the phone did not offer to add it ({why})")
+            print(f"  on the page: {[w for w in re.findall(r'text="([^"]+)"', page)][:12] or 'it could not be read'}")
             continue
         adb("shell", "input", "tap", *middle_of(button.group(0)))
         time.sleep(4)
         adb("shell", "input", "keyevent", "KEYCODE_HOME")
-        page = ""
         for _ in range(4):
             time.sleep(3)
             page = read_page()
