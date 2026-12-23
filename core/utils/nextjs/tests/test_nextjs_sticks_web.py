@@ -35,7 +35,6 @@ def load(name, *path):
 
 
 CHECK = load("check_sticks_web_test", "tools", "check_sticks_web.py")
-BACKEND = load("compose_backend_sticks_web_test", "core", "utils", "frappe", "compose_backend.py")
 
 
 class Folder(unittest.TestCase):
@@ -102,13 +101,6 @@ class TheCheck(Folder):
         self.assertTrue(all(isinstance(w["pages"], int) and w["queue"] for w in real["waiting"].values()))
 
 
-class TheName(Folder):
-    def test_a_website_finds_its_web_list_first_and_a_backend_never_does(self):
-        self.assertEqual(BACKEND.template_names("sticks", BACKEND.NEXTJS_COMPOSER_TEMPLATES_REL), ["sticks_web", "sticks"])
-        self.assertEqual(BACKEND.template_names("sticks_web", BACKEND.NEXTJS_COMPOSER_TEMPLATES_REL), ["sticks_web"])
-        self.assertEqual(BACKEND.template_names("rokctapp"), ["rokctapp"])
-
-
 class TheComposer(Folder):
     def setUp(self):
         super().setUp()
@@ -127,6 +119,22 @@ class TheComposer(Folder):
             os.rename(os.path.join(folder, "nextjs", entry), os.path.join(folder, entry))
         os.rmdir(os.path.join(folder, "nextjs"))
         return {"name": f"{name}_sdk", "own_block_only": name != "base", "home_sdk": False}
+
+    def lists(self, **names):
+        """composer.json's list after the composer looked, with these lists in the registry."""
+        core = mock.Mock(spec=["NEXTJS_COMPOSER_TEMPLATES_REL", "fetch_composer_template", "resolve_composer_config"])
+        core.fetch_composer_template = lambda name, root, rel: (json.dumps({"sdks": [{"name": names[name]}]}), "here") if name in names else (None, None)
+        core.resolve_composer_config.return_value = "the plain way"
+        with mock.patch.object(self.composer, "load_composer_core", lambda: core):
+            return self.composer.resolve_composer_config()
+
+    def test_a_website_finds_its_web_list_first(self):
+        self.assertIs(self.lists(sticks_web="web_sdk", sticks="old_sdk"), True)
+        with open(os.path.join(self.at, "composer.json"), encoding="utf-8") as f:
+            self.assertEqual(json.load(f)["sdks"], [{"name": "web_sdk"}])
+
+    def test_without_a_web_list_nothing_changes(self):
+        self.assertEqual(self.lists(sticks="old_sdk"), "the plain way")
 
     def test_an_sdk_joins_with_what_its_block_names_and_nothing_else(self):
         sdks = [self.cached("base", ["app/admin"]), self.cached("erp", ["app/handson/old", "sticks/app/handson/quotes"], TheCheck.BLOCK), self.cached("crm", ["app/handson/leads"])]

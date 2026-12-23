@@ -773,7 +773,7 @@ def load_composer_core():
 def _fetch_template_standalone(name):
     """Fetch the Next.js template, falling back to the legacy combined
     frappe template's sdks[] when the Next.js registry has no such name."""
-    # A website's list is named <app_type>_web (compose_backend.template_names).
+    # A website's list is named <app_type>_web.
     for candidate in ([] if name.endswith("_web") else [f"{name}_web"]) + [name]:
         text = _fetch_template_url(COMPOSER_TEMPLATES_RAW_BASE, candidate)
         if text is not None:
@@ -828,39 +828,8 @@ def announce_own_composer_json():
         )
 
 
-def resolve_composer_config():
-    """Materialize composer.json from the registry template named by
-    .rokct/config/app_type, when it names one. Delegates to the shared
-    composer core (core/utils/frappe/compose_backend.py) whenever a protocol
-    checkout is locatable, reading the Next.js registry
-    (core/utils/nextjs/composer/<app_type>.json, falling back to the legacy
-    frappe template's sdks[] during rollout), so both stacks resolve templates with one
-    implementation; otherwise falls back to the same data-only fetch the
-    flutter CI uses. Returns True when composer.json was (re)written. Either
-    way the shell's own top-level keys (SHELL_OWNED_COMPOSER_KEYS - the
-    "data" mode base_sdk reads, and its comment) survive the rewrite."""
-    core = load_composer_core()
-    if core is not None and hasattr(core, "NEXTJS_COMPOSER_TEMPLATES_REL"):
-        written = core.resolve_composer_config(
-            PROJECT_ROOT,
-            registry_rel=COMPOSER_TEMPLATES_REL,
-            fallback_rel=LEGACY_COMPOSER_TEMPLATES_REL,
-        )
-        if not written:
-            announce_own_composer_json()
-        return written
-    if core is not None:
-        # An older protocol checkout whose core predates the split: its
-        # registry is the combined frappe one, which still carries sdks[].
-        return core.resolve_composer_config(PROJECT_ROOT)
-
-    name = resolve_app_type()
-    if not name or not all(c.islower() or c.isdigit() or c in "_-" for c in name):
-        return False
-    text = _fetch_template_standalone(name)
-    if text is None:
-        announce_own_composer_json()
-        return False
+def write_composer_json(name, text):
+    """composer.json from the registry template called name; the shell's own top-level keys stay. False when it is no JSON."""
     try:
         json.loads(text)
     except Exception as e:
@@ -884,6 +853,47 @@ def resolve_composer_config():
         fh.write(text)
     print(f"[+] composer.json {action} from registry template '{name}'")
     return True
+
+
+def resolve_composer_config():
+    """Materialize composer.json from the registry template named by
+    .rokct/config/app_type, when it names one. Delegates to the shared
+    composer core (core/utils/frappe/compose_backend.py) whenever a protocol
+    checkout is locatable, reading the Next.js registry
+    (core/utils/nextjs/composer/<app_type>.json, falling back to the legacy
+    frappe template's sdks[] during rollout), so both stacks resolve templates with one
+    implementation; otherwise falls back to the same data-only fetch the
+    flutter CI uses. Returns True when composer.json was (re)written. Either
+    way the shell's own top-level keys (SHELL_OWNED_COMPOSER_KEYS - the
+    "data" mode base_sdk reads, and its comment) survive the rewrite."""
+    core = load_composer_core()
+    name = resolve_app_type()
+    text = None
+    if core is not None and hasattr(core, "NEXTJS_COMPOSER_TEMPLATES_REL"):
+        if name and not name.endswith("_web"):
+            text, _ = core.fetch_composer_template(f"{name}_web", PROJECT_ROOT, COMPOSER_TEMPLATES_REL)
+        if text is not None:
+            return write_composer_json(f"{name}_web", text)
+        written = core.resolve_composer_config(
+            PROJECT_ROOT,
+            registry_rel=COMPOSER_TEMPLATES_REL,
+            fallback_rel=LEGACY_COMPOSER_TEMPLATES_REL,
+        )
+        if not written:
+            announce_own_composer_json()
+        return written
+    if core is not None:
+        # An older protocol checkout whose core predates the split: its
+        # registry is the combined frappe one, which still carries sdks[].
+        return core.resolve_composer_config(PROJECT_ROOT)
+
+    if not name or not all(c.islower() or c.isdigit() or c in "_-" for c in name):
+        return False
+    text = _fetch_template_standalone(name)
+    if text is None:
+        announce_own_composer_json()
+        return False
+    return write_composer_json(name, text)
 
 
 # ---------------------------------------------------------------------------
