@@ -116,7 +116,8 @@ for (const size of [SIZE]) {
     await hub("/__later", { email: "thandi@made.example" }); await v.page.getByRole("button", { name: "Send a new code" }).click(); await v.sees("New code sent", "a new code can be sent"); await v.sees(/Send again in \d:\d\d/, "and says when the next one can");
     const next = await hub("/__code", { email: "thandi@made.example" }); await v.type(next); await v.page.waitForTimeout(1500);
     check((await asked("control:onboarding_verify_pin")).at(-1).status === 200, `${size}: the new code is right`);
-    await v.page.waitForTimeout(1000); await v.looks("after the code"); await v.sees("Your account is ready", "after the code: says the account is ready"); check(!/register/.test(v.at()), `${size}: after the code: off the sign-up page`, v.at());
+    await v.page.waitForTimeout(1000); await v.looks("after the code"); await v.sees("Your account is ready", "after the code: says the account is ready");
+    check(await v.page.locator('a[href="/login"]', { hasText: "Log in" }).count() === 1, `${size}: after the code: a way to the sign-in`);
     await v.open("/register/paid"); await v.sees("Nothing to finish here", "the paid page opened again says nothing is left");
     await v.open("/login"); await v.signIn("thandi@made.example", PW); await v.lands("/handson", "the new owner signs in");
   });
@@ -163,7 +164,7 @@ for (const size of [SIZE]) {
     await v.page.fill("#two_factor_code", "000000"); await v.page.getByRole("button", { name: /^sign in/i }).click(); await v.page.waitForTimeout(800); check(await v.page.locator("[role=alert]").count() > 0, `${size}: a wrong code says so`, await v.text());
     await v.page.fill("#two_factor_code", "123456"); await v.page.getByRole("button", { name: /^sign in/i }).click(); await v.lands("/handson/control/fleet", "after an ended sign-in: back to the page they wanted");
   });
-  await part(size, "too many tries", async (v) => { await v.open("/login"); for (let i = 0; i < 5; i++) { await v.signIn("ann@made.example", `wrong-${i}`); await v.page.waitForTimeout(500); } await v.signIn("ann@made.example", "right-password"); await v.sees(/too many|try again (later|in)/i, "too many tries: says to wait"); });
+  await part(size, "too many tries", async (v) => { await v.open("/login"); for (let i = 0; i < 5; i++) { await v.signIn("ann@made.example", `wrong-${i}`); await v.page.waitForTimeout(500); } await v.signIn("ann@made.example", "right-password"); await v.sees(/too many|try again (later|in)/i, "too many tries: says to wait"); await v.looks("too many tries at sign in"); });
   await part(size, "the platform is away", async (v) => {
     await v.open("/login"); await hub("/__set", { down: true }); await v.signIn("ann@made.example", "right-password"); await v.page.waitForTimeout(1500); check(!/don't match/.test(await v.text()), `${size}: platform away: a right password isn't called wrong`, await v.text()); await v.looks("platform away at sign in");
     await v.open("/register"); await v.fill(); await v.create(); await v.sees("We can't tell if your sign-up went through", "platform away: the sign-up says so"); await v.open("/card?t=good-card"); await v.sees("We can't open this right now", "platform away: the card page says so");
