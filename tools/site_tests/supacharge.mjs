@@ -44,7 +44,13 @@ async function person() {
   const v = { ctx, page, errors: [] };
   page.on("pageerror", (e) => v.errors.push(e.message)); page.on("dialog", (d) => d.accept());
   v.text = () => page.evaluate(() => document.body.innerText.replace(/\u00a0/g, " "));
-  v.open = async (path) => (await page.goto(SITE + path, { waitUntil: "networkidle" }))?.status();
+  // A page that never falls still names what it is still waiting for.
+  const busy = new Set();
+  page.on("request", (r) => busy.add(r)); for (const end of ["requestfinished", "requestfailed"]) page.on(end, (r) => busy.delete(r));
+  v.open = async (path) => {
+    try { return (await page.goto(SITE + path, { waitUntil: "networkidle" }))?.status(); }
+    catch (e) { throw new Error(`${path} stays busy with ${[...busy].map((r) => `${r.method()} ${r.url()}`).slice(0, 5).join(", ") || "nothing now"}: ${String(e.message).split("\n")[0]}`); }
+  };
   v.sees = async (words, name, ms = 15000) => {
     const has = (t) => (words instanceof RegExp ? words.test(t) : t.includes(words));
     const end = Date.now() + ms; let t = "";
