@@ -10,6 +10,7 @@ python3 tools/sdk_tests/ask.py comms agent --ref core=my-branch --ref agent=my-b
 
 - Name every SDK the change touches, and the SDKs that use what it changes.
 - `--ref REPO=BRANCH` tests a branch. Repos you don't name are tested at main. Push the branch first.
+- `--ref REPO=refs/pull/NUMBER/merge` tests a pull request as it will be: today's main with it merged in.
 - `--test test/one_press_test.dart` runs one file, for one SDK. That file's name, the SDK names and the
   branch names are the only words of yours the public log shows.
 - The answer is one line per SDK: passed, failed, skipped. What failed and why is saved in
