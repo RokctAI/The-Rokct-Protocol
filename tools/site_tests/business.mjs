@@ -91,7 +91,7 @@ if (await t.signIn(THANDI)) {
     for (const label of ["Customers", "Quotes", "Invoices", "Products", "Tasks"]) check(await p.getByRole("link", { name: label, exact: true }).locator("visible=true").first().isVisible(), `the menu has ${label}`);
     await t.picture("menu", false);
     if (size === "phone") await p.getByRole("button", { name: "Close menu" }).click();
-    await t.sees("Do it yourself", "the home starts work done by hand"); await t.sees("Owed to you", "and shows what customers owe");
+    await t.sees(/Good (morning|afternoon|evening)/, "the home greets"); if (size === "computer") { const foot = await p.locator("aside").innerText(); check(/Sunny Bakery/.test(foot), "the menu's foot names the business", foot); } if (size === "computer") { await p.getByRole("button", { name: "New", exact: true }).click(); await t.sees("New quote", "New starts work done by hand"); await p.keyboard.press("Escape"); } await t.sees("Owed to you", "and shows what customers owe");
     await t.looks("home");
   });
   await part("lists", t, async () => {

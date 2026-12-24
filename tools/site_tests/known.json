@@ -1,7 +1,6 @@
 {
   "_": "Checks that fail on the live site's code today, by the start of their name, and where the mending waits. Take a line out when it passes.",
   "usesticks": {
-    "from another country: says that it is charged in rand": "agent queue item 687, needs Ray",
-    "long signed in: a page asks for the plan's parts once": "RokctAI/Users#243, waits for the one-server switch"
+    "from another country: says that it is charged in rand": "agent queue item 687, needs Ray"
   }
 }
