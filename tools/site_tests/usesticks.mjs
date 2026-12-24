@@ -167,7 +167,7 @@ for (const size of [SIZE]) {
   await part(size, "signing in", async (v) => {
     await v.open("/login"); await v.looks("sign in"); await v.signIn("ann@made.example", "wrong-password"); await v.sees("That email and password don't match.", "a wrong password says so");
     check(await v.page.inputValue("input[name=email]") === "ann@made.example", `${size}: and keeps the email`);
-    await v.signIn(" Ann@Made.example".trim(), "right-password"); await v.lands("/handson", "the right one opens the panel"); await v.sees("sunny.usesticks.com", "with the business's own address"); await v.looks("signed in");
+    await v.signIn(" Ann@Made.example".trim(), "right-password"); await v.lands("/handson", "the right one opens the panel"); if (size === "phone") await v.page.getByRole("button", { name: "Open menu" }).click(); await v.sees("sunny.usesticks.com", "with the business's own address"); await v.looks("signed in");
     await v.open("/login"); await v.lands("/handson", "the sign-in page goes on to the panel"); await v.open("/register"); await v.lands("/handson", "the sign-up page too");
     for (const path of ["/handson/control/fleet", "/handson/control/errors", "/handson/control/feature-switches", "/admin", "/manager"]) { const r = await v.page.goto(SITE + path); check(r.status() === 404 && !/Fleet|Feature switches|Your servers/.test(await v.text()), `${size}: a customer can't open ${path}`, `${r.status()} ${await v.text()}`); }
     await v.open("/handson"); if (size === "phone") await v.page.getByRole("button", { name: "Open menu" }).click(); await v.page.getByRole("button", { name: "Sign out" }).locator("visible=true").first().click(); await v.lands("/", "signing out goes to the front page");
@@ -187,6 +187,49 @@ for (const size of [SIZE]) {
   await part(size, "the platform's home", async (v) => {
     await v.open("/login"); await v.signIn("boss@made.example", "right-password"); await v.page.fill("#two_factor_code", "123456"); await v.page.getByRole("button", { name: /^sign in/i }).click(); await v.lands("/handson", "the platform's home opens");
     await v.sees("Should I restart the server tonight?", "platform home: the question"); await v.sees("Your suppliers", "platform home: the suppliers"); await v.sees(/1 of 1/, "platform home: servers running"); await v.looks("home of the platform");
+  });
+  // Ray 2026-12-23, using the signed-in pages: "header should be same as when logout", "no theme switch", the scrollbar, the tender, "opens at bottom of list", "opening each page kinda slow".
+  await part(size, "the signed-in frame", async (v) => {
+    const p = v.page, bar = () => p.evaluate(() => { const h = document.querySelector("header"), box = (e) => { const r = e.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.top), Math.round(r.height)]; };
+      return { words: [...h.querySelectorAll(".brand,.nav-links a,.menu-btn,.sign-in,.getapp button")].filter((e) => e.offsetParent).map((e) => e.innerText || e.getAttribute("aria-label")), brand: box(h.querySelector(".brand")), size: box(h)[2], scroll: getComputedStyle(document.documentElement).scrollbarColor }; }).catch((e) => ({ none: String(e).slice(0, 80) }));
+    await v.open("/"); const out = await bar();
+    await v.open("/login"); await v.signIn("boss@made.example", "right-password"); await p.fill("#two_factor_code", "123456"); await p.getByRole("button", { name: /^sign in/i }).click(); await v.lands("/handson", "frame: signed in"); await p.waitForTimeout(500);
+    const inside = await bar(); check(!inside.none && inside.words.join() === out.words[0] && String(inside.brand) === String(out.brand) && Math.abs(inside.size - out.size) < 2 && inside.scroll === out.scroll, `${size}: frame: the header and the scrollbar are the front page's, without its buttons`, `${JSON.stringify(out)} / ${JSON.stringify(inside)}`);
+    if (size === "phone") await p.getByRole("button", { name: "Open menu" }).click();
+    for (const words of ["boss@made.example", "Sign out", "Fleet"]) await v.sees(words, `frame: ${words} is there`);
+    if (size === "phone") { await p.screenshot({ path: `${OUT}/signed-in-menu-phone.png` }); await p.keyboard.press("Escape"); }
+    { const dark = () => p.evaluate(() => document.documentElement.classList.contains("dark")), was = await dark(); await p.getByRole("button", { name: "Switch light or dark" }).click({ timeout: 2000 }).catch(() => {}); await p.waitForTimeout(300); check((await dark()) !== was, `${size}: frame: the switch turns light and dark`); await p.getByRole("button", { name: "Switch light or dark" }).click(); }
+    const found = { message: "m-9", stick: { id: "s-2", name: "Mandy", role: "Chief of staff", color: "#8E6BB0", pronouns: "she" }, asked_at: new Date().toISOString(), site: null, answer_by: "2099-07-08", said: "", detail: "REQUEST FOR POTENTIAL SERVICE PROVIDERS TO SUBMIT A QUOTATION TO MIDC FOR A SYSTEM TO MAKE AND RECEIVE CALLS, AND TO DO REPORTS FOR MONTHLY BILLING.\nWhere: Gauteng\nThe documents on file cover it.", draft: null, options: [{ id: "accept", label: "Accept" }, { id: "decline", label: "Decline" }], typed: false, in_app: false };
+    found.full = found.question = "I found a tender that fits you: PR2099001, from Made Industry Development Centre (MIDC). It closes on 2099-07-08. Shall I take it on?"; await hub("/__set", { asks: { Boss: [found] } });
+    // Ray's own window on a computer.
+    const seen = await browser.newContext({ storageState: await v.ctx.storageState(), viewport: size === "phone" ? SIZES.phone : { width: 1360, height: 617 }, deviceScaleFactor: 2, colorScheme: "dark", locale: "en-ZA", timezoneId: "Africa/Johannesburg", reducedMotion: "reduce" });
+    await seen.addInitScript(() => localStorage.setItem("theme", "dark")); const q = await seen.newPage(); q.setDefaultTimeout(8000); const picture = (name) => q.screenshot({ path: `${OUT}/${name}-${size}.png` }), words = () => q.evaluate(() => document.body.innerText);
+    await q.goto(SITE + "/handson", { waitUntil: "networkidle" }); await q.evaluate(() => document.fonts.ready); const home = await words(); await picture("frame-home-tender");
+    check(/Mandy found a tender for you/.test(home) && /A system to make and receive calls, and to do reports for monthly billing/.test(home) && !/I found a tender/.test(home), `${size}: tender: the card says what the work is`, home);
+    check(/8 Jul 2099/.test(home) && !/2099-07-08/.test(home), `${size}: tender: its closing day is written out`, home);
+    const go = await q.getByRole("link", { name: "Answer", exact: true }).boundingBox(); check(go.y + go.height <= q.viewportSize().height, `${size}: tender: the button is in view without scrolling`, JSON.stringify(go));
+    await q.getByRole("link", { name: "Answer", exact: true }).click(); await q.waitForURL(/answer/); await q.getByRole("button", { name: "Accept" }).waitFor(); await q.waitForTimeout(400); await q.screenshot({ path: `${OUT}/frame-answer-tender-${size}.png`, fullPage: true });
+    check(/Should I take it on\?/.test(await words()), `${size}: tender: the page asks whether to take it on`, await words());
+    await q.goto(SITE + "/handson/control/errors", { waitUntil: "networkidle" }); await q.getByText("wallet/book.py").click(); await q.waitForTimeout(400);
+    const more = await q.getByText("req-102").boundingBox().catch(() => null), row = await q.getByText("wallet/book.py").first().boundingBox(); check(more && more.y > row.y && more.y - row.y < 140 && more.y < q.viewportSize().height && more.x + more.width <= q.viewportSize().width, `${size}: errors: the details open right under the row, in view`, JSON.stringify([row, more])); await picture("frame-errors-open");
+    await q.close(); await seen.close();
+    // How long a pressed page leaves the old one standing, with a server that takes 400 ms over each answer. The time is in the picture's name.
+    if (size === "computer") {
+      await hub("/__set", { slow: 400 }); await v.open("/handson");
+      for (const [name, words] of [["Errors", "Errors, all tenants"], ["Feature switches", "Reaches each tenant"], ["Home", "Your platform"]]) {
+        const from = Date.now(); await p.locator("aside").getByRole("link", { name, exact: true }).click();
+        const first = p.waitForFunction((w) => [...document.querySelectorAll("main .shimmer")].some((e) => e.offsetParent) || document.querySelector("main").innerText.includes(w), words, { polling: 10 }).then(() => Date.now() - from), whole = p.waitForFunction((w) => document.querySelector("main").innerText.includes(w), words, { polling: 10 }).then(() => Date.now() - from);
+        const [a, b] = await Promise.all([first, whole]); await p.screenshot({ path: `${OUT}/time-${name.replace(/ /g, "-")}-first-${a}ms-page-${b}ms.png` }); check(a < 250, `computer: a page pressed in the menu answers at once: ${name}`, `${a} ms, the page itself ${b} ms`); await p.waitForTimeout(1500);
+      }
+      const again = Date.now(); await p.locator("aside").getByRole("link", { name: "Errors", exact: true }).click(); await p.getByText("wallet/book.py").waitFor(); const ms = Date.now() - again;
+      check(ms < 350, "computer: Errors opened again shows its rows before the server's new answer", `${ms} ms`);
+    }
+  });
+  if (size === "computer") await part(size, "signed in for more than ten minutes", async (v) => {
+    await v.open("/login"); await v.signIn("ann@made.example", "right-password"); await v.lands("/handson", "long signed in: opens"); await v.page.waitForLoadState("networkidle");
+    fs.writeFileSync(`${process.env.OUT}/clock`, String(11 * 60e3)); await v.page.waitForTimeout(400); await hub("/__set", { slow: 400 }); const was = (await asked("api.system.my_sdks")).length, from = Date.now();
+    await v.page.goto(SITE + "/handson", { waitUntil: "commit" }); await v.sees("Sales this month", "long signed in: the home is there", 20000); const ms = Date.now() - from, times = (await asked("api.system.my_sdks")).length - was; fs.rmSync(`${process.env.OUT}/clock`);
+    await v.page.screenshot({ path: `${OUT}/time-long-signed-in-${ms}ms-asked-${times}.png` }); check(times <= 1, "computer: long signed in: a page asks for the plan's parts once", `${times} times, ${ms} ms`);
   });
   await part(size, "an ended sign-in", async (v) => {
     await v.open("/handson/control/fleet"); await v.lands("/login", "signed out: asks to sign in"); await v.signIn("boss@made.example", "right-password"); await v.sees(/code/i, "the platform's people are asked for a code"); await v.looks("two factor code");
