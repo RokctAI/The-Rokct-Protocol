@@ -204,6 +204,27 @@ await b.ctx.close();
 const n = await person();
 await part("nobody", n, async () => { for (const path of ["customers", "quotes/new", "tasks", "business", `invoices/${encodeURIComponent(invoice)}`]) { await n.open(`/handson/${path}`); check(new URL(n.page.url()).pathname === "/login", `signed out, /handson/${path.split("/")[0]} asks to sign in`, n.page.url()); } });
 await n.ctx.close();
+// Who runs the platform signs in outside every business and works in its own (Ray 2026-12-24, after the move to the one
+// site: Customers and Your business were gone from the menu, and answered "not found").
+const o = await person();
+await part("who runs the platform", o, async () => {
+  const q = o.page, PAGES = ["Customers", "Quotes", "Invoices", "Products", "Your business", "Tasks"];
+  await o.open("/login"); await q.fill("input[name=email]", "boss@made.example"); await q.fill("input[name=password]", PW); await q.getByRole("button", { name: "Sign in" }).click();
+  await q.waitForSelector("#two_factor_code"); await q.fill("#two_factor_code", await (await fetch(HUB + "/__code")).json()); await q.getByRole("button", { name: /^sign in/i }).click();
+  if (!(await o.at("/handson", "the platform's administrator signs in"))) return;
+  if (size === "phone") await q.getByRole("button", { name: "Open menu" }).click();
+  for (const label of [...PAGES, "Fleet", "Feature switches", "Errors"]) check(await q.getByRole("link", { name: label, exact: true }).locator("visible=true").first().isVisible(), `their menu has ${label}`);
+  await o.picture("platform-menu", false);
+  if (size === "phone") await q.getByRole("button", { name: "Close menu" }).click();
+  await q.keyboard.press("/"); await q.waitForSelector("dialog[open] input");
+  const found = await q.locator("dialog[open] ul").innerText(); for (const label of PAGES) check(found.includes(label), `their search finds ${label}`, found);
+  await q.keyboard.press("Escape");
+  await o.open("/handson/customers"); await o.sees("Mopani Traders", "the customers from before the one site are there"); check(!/Green Gate|Baobab/.test(await o.text()), "and none of another business"); await o.looks("platform-customers");
+  await o.open("/handson/customers/new"); await q.fill("#title", "Tshipise Lodge"); await o.press("Save"); await o.at(/^\/handson\/customers\/Tshipise Lodge$/, "they add a customer");
+  for (const [path, words] of [["quotes", /no quotes here yet/i], ["invoices", /no invoices here yet/i], ["products", /no products here yet/i], ["tasks", /no tasks here yet/i]]) { await o.open(`/handson/${path}`); await o.sees(words, `their ${path} open`); }
+  await o.open("/handson/business"); await o.sees("Sticks Platforms", "Your business is the platform's own"); await q.fill("#vat-number", "4123456789"); await o.press("Save the number"); await o.sees("have VAT on them from now on", "and they save its VAT number"); await o.looks("platform-business");
+});
+await o.ctx.close();
 await browser.close();
 const bad = results.filter((ok) => !ok).length;
 console.log(`RESULT ${results.length - bad} pass, ${bad} fail`);
