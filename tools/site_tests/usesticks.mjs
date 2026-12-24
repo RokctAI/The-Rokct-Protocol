@@ -37,9 +37,16 @@ const hub = async (path, body = {}) => (await fetch(HUB + path, { method: "POST"
 const asked = async (cmd) => (await hub("/__calls")).filter((c) => c.cmd === cmd);
 
 const browser = await chromium.launch();
+// Newer browsers than this one answer a scroll with a promise. An effect that hands it on breaks the page at its clean-up
+// (Ray 2026-12-24, the second error he opened), so every window here answers the new way.
+const scrollsAnswer = () => {
+  for (const at of [Element.prototype, window]) for (const name of ["scrollIntoView", "scrollTo", "scrollBy", "scroll"]) {
+    const was = at[name]; if (was) at[name] = function (...how) { was.apply(this, how); return Promise.resolve(); };
+  }
+};
 async function visitor(size, country = "ZA") {
   const ctx = await browser.newContext({ viewport: SIZES[size], locale: "en-ZA", timezoneId: country === "GB" ? "Europe/London" : "Africa/Johannesburg", colorScheme: "light", reducedMotion: "reduce", extraHTTPHeaders: { "x-vercel-ip-country": country } });
-  const page = await ctx.newPage(); page.setDefaultTimeout(10000);
+  await ctx.addInitScript(scrollsAnswer); const page = await ctx.newPage(); page.setDefaultTimeout(10000);
   const v = { ctx, page, size, errors: [], payments: [] };
   page.on("pageerror", (e) => v.errors.push(e.message));
   await ctx.route((u) => !["localhost"].includes(u.hostname), async (route) => {
@@ -146,6 +153,7 @@ for (const size of [SIZE]) {
       ["a name of signs only", { company: "!!!" }, "We can't make a web address from !!!."], ["an unknown coupon", { coupon: "NOPE" }, "We don't know that coupon code."], ["an old coupon", { coupon: "OLD" }, "That coupon has expired."], ["a used-up coupon", { coupon: "USED" }, "That coupon has been used up."],
       ["a coupon for another plan", { coupon: "PROONLY", plan: "Basic" }, "That coupon doesn't work on the plan you picked."]];
     for (const [name, o, words] of tries) { await v.open("/register"); await v.fill(o); await v.create(); if (await v.sees(words, `${name}: says why`)) { const next = await v.page.locator(".sx-refused p").last().innerText(); check(next.length > 10, `${size}: ${name}: says what to do`); check(await v.page.inputValue("input[name=full_name]") === "Thandi Nkosi", `${size}: ${name}: keeps what was typed`); } }
+    await v.open("/register"); await v.fill({ coupon: "NOPE" }); await v.create(); await v.sees("We don't know that coupon code.", "refused once: says why"); await v.fill({ coupon: "OLD" }); await v.create(); await v.sees("That coupon has expired.", "refused twice on one page: says the new reason");
     await v.looks("refused"); check(!v.payments.length, `${size}: refused: PayFast never opens`);
     await v.open("/register"); await v.fill({ company: "A".repeat(200) }); await v.create(); await v.page.waitForTimeout(1200); if (!v.payments.length) await v.looks("a very long name");
     const before = (await asked("control:provision_new_tenant")).length;
@@ -203,7 +211,7 @@ for (const size of [SIZE]) {
     found.full = found.question = "I found a tender that fits you: PR2099001, from Made Industry Development Centre (MIDC). It closes on 2099-07-08. Shall I take it on?"; await hub("/__set", { asks: { Boss: [found] } });
     // Ray's own window on a computer.
     const seen = await browser.newContext({ storageState: await v.ctx.storageState(), viewport: size === "phone" ? SIZES.phone : { width: 1360, height: 617 }, deviceScaleFactor: 2, colorScheme: "dark", locale: "en-ZA", timezoneId: "Africa/Johannesburg", reducedMotion: "reduce" });
-    await seen.addInitScript(() => localStorage.setItem("theme", "dark")); const q = await seen.newPage(); q.setDefaultTimeout(8000); const picture = (name) => q.screenshot({ path: `${OUT}/${name}-${size}.png` }), words = () => q.evaluate(() => document.body.innerText);
+    await seen.addInitScript(() => localStorage.setItem("theme", "dark")); await seen.addInitScript(scrollsAnswer); const q = await seen.newPage(); q.setDefaultTimeout(8000); q.on("pageerror", (e) => v.errors.push(e.message)); const picture = (name) => q.screenshot({ path: `${OUT}/${name}-${size}.png` }), words = () => q.evaluate(() => document.body.innerText);
     await q.goto(SITE + "/handson", { waitUntil: "networkidle" }); await q.evaluate(() => document.fonts.ready); const home = await words(); await picture("frame-home-tender");
     check(/Mandy found a tender for you/.test(home) && /A system to make and receive calls, and to do reports for monthly billing/.test(home) && !/I found a tender/.test(home), `${size}: tender: the card says what the work is`, home);
     check(/8 Jul 2099/.test(home) && !/2099-07-08/.test(home), `${size}: tender: its closing day is written out`, home);
@@ -212,6 +220,10 @@ for (const size of [SIZE]) {
     check(/Should I take it on\?/.test(await words()), `${size}: tender: the page asks whether to take it on`, await words());
     await q.goto(SITE + "/handson/control/errors", { waitUntil: "networkidle" }); await q.getByText("wallet/book.py").click(); await q.waitForTimeout(400);
     const more = await q.getByText("req-102").boundingBox().catch(() => null), row = await q.getByText("wallet/book.py").first().boundingBox(); check(more && more.y > row.y && more.y - row.y < 140 && more.y < q.viewportSize().height && more.x + more.width <= q.viewportSize().width, `${size}: errors: the details open right under the row, in view`, JSON.stringify([row, more])); await picture("frame-errors-open");
+    const shut = async (id) => (await q.getByText(id).count()) === 0, table = () => q.getByRole("heading", { name: "Errors, all tenants" }).isVisible();
+    await q.getByText("crm/lead.py").click({ timeout: 3000 }).catch(() => {}); await q.waitForTimeout(400); check(await table() && await q.getByText("req-101").isVisible().catch(() => false) && await shut("req-102"), `${size}: errors: a second one opens and the first one closes`, await words()); await picture("frame-errors-second");
+    await q.getByText("crm/lead.py").first().click({ timeout: 3000 }).catch(() => {}); await q.waitForTimeout(400); check(await table() && await shut("req-101"), `${size}: errors: pressed again it closes, and the list stays`, await words());
+    await q.getByText("wallet/book.py").first().click({ timeout: 3000 }).catch(() => {}); await q.waitForTimeout(300); await q.goto(SITE + "/handson"); check(/Your platform/.test(await words()), `${size}: errors: left with one open, the next page is there`, await words());
     await q.close(); await seen.close();
     // How long a pressed page leaves the old one standing, with a server that takes 400 ms over each answer. The time is in the picture's name.
     if (size === "computer") {
