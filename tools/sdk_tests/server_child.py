@@ -28,7 +28,9 @@ class Result(unittest.TextTestResult):
         self.failing = {}
 
     def _bad(self, test, err):
-        self.failing.setdefault(getattr(test, "test_case", test).id(), self._exc_info_to_string(err, test))
+        self.failing.setdefault(
+            getattr(test, "test_case", test).id(), self._exc_info_to_string(err, test)
+        )
 
     def addError(self, test, err):
         super().addError(test, err)
@@ -56,7 +58,14 @@ def main():
     result = unittest.TextTestRunner(verbosity=0, resultclass=Result).run(suite)
     passed = max(result.testsRun - len(result.failing) - len(result.skipped), 0)
     with open(answer, "w", encoding="utf-8") as f:
-        json.dump({"passed": passed, "skipped": len(result.skipped), "failures": sorted(result.failing.items())}, f)
+        json.dump(
+            {
+                "passed": passed,
+                "skipped": len(result.skipped),
+                "failures": sorted(result.failing.items()),
+            },
+            f,
+        )
     sys.stdout.flush()
     sys.stderr.flush()
     os._exit(0)  # a test may leave a thread that never ends
