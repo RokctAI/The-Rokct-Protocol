@@ -44,8 +44,20 @@ from xml.etree import ElementTree
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import run  # noqa: E402
 
-REPOS = ("agent", "commerce", "control", "core", "corporate", "designer", "hardware", "pay", "plugins",
-         "productivity", "Users", "zones")
+REPOS = (
+    "agent",
+    "commerce",
+    "control",
+    "core",
+    "corporate",
+    "designer",
+    "hardware",
+    "pay",
+    "plugins",
+    "productivity",
+    "Users",
+    "zones",
+)
 # Tests outside pulsar/ and nextjs/, which pytest runs: folder -> the folder it is started from.
 EXTRA = {
     "agent/lms/team/scripts/tests": "agent/lms/team/scripts",
@@ -79,9 +91,19 @@ def fetch(work):
 
 def needs(work):
     """The packages the server code lists, which are the ones the live server is built with."""
-    lists = [p for name in ("requirements.txt", "requirements-extras.txt", "requirements-dev.txt")
-             for p in [os.path.join(work, "core", "pulsar", "pulsar", name)] if os.path.isfile(p)]
-    lists += sorted(glob.glob(os.path.join(work, "*", "*", "pulsar", "requirements.txt")))
+    lists = [
+        p
+        for name in (
+            "requirements.txt",
+            "requirements-extras.txt",
+            "requirements-dev.txt",
+        )
+        for p in [os.path.join(work, "core", "pulsar", "pulsar", name)]
+        if os.path.isfile(p)
+    ]
+    lists += sorted(
+        glob.glob(os.path.join(work, "*", "*", "pulsar", "requirements.txt"))
+    )
     cmd = [sys.executable, "-m", "pip", "install", "-q"]
     for path in lists:
         cmd += ["-r", path]
@@ -107,10 +129,10 @@ def sets(work, repo):
         elif re.match(r"core/pulsar/", rel):
             top = "core/pulsar"
         elif "/pulsar/" in rel:
-            top = rel[:rel.index("/pulsar/") + len("/pulsar")]
+            top = rel[: rel.index("/pulsar/") + len("/pulsar")]
         else:
             continue
-        package = "" if rel == top else rel[len(top) + 1:].replace("/", ".") + "."
+        package = "" if rel == top else rel[len(top) + 1 :].replace("/", ".") + "."
         out.append((rel, os.path.join(work, top), [package + m for m in found]))
     return out
 
@@ -118,12 +140,29 @@ def sets(work, repo):
 def node_sets(work, repo):
     """Website tests that Node runs by itself: (name, folder, command)."""
     out = []
-    for start in sorted(glob.glob(os.path.join(work, repo, "**", "nextjs", "tests", "register.mjs"), recursive=True)):
+    for start in sorted(
+        glob.glob(
+            os.path.join(work, repo, "**", "nextjs", "tests", "register.mjs"),
+            recursive=True,
+        )
+    ):
         folder = os.path.dirname(start)
         files = sorted(glob.glob(os.path.join(folder, "*.test.ts")))
         if files:
-            out.append((os.path.relpath(folder, work).replace(os.sep, "/") + " (node)", folder,
-                        ["node", "--import", start, "--test", "--test-reporter=tap", *files]))
+            out.append(
+                (
+                    os.path.relpath(folder, work).replace(os.sep, "/") + " (node)",
+                    folder,
+                    [
+                        "node",
+                        "--import",
+                        start,
+                        "--test",
+                        "--test-reporter=tap",
+                        *files,
+                    ],
+                )
+            )
     return out
 
 
@@ -132,79 +171,165 @@ def run_child(job):
     with tempfile.TemporaryDirectory() as d:
         answer = os.path.join(d, "answer.json")
         try:
-            done = subprocess.run([sys.executable, CHILD, top, answer, *modules], cwd=top, env=env, timeout=MINUTES * 60,
-                                  stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+            done = subprocess.run(
+                [sys.executable, CHILD, top, answer, *modules],
+                cwd=top,
+                env=env,
+                timeout=MINUTES * 60,
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.STDOUT,
+            )
             said = done.stdout.decode("utf-8", "replace")
         except subprocess.TimeoutExpired as e:
-            said = (e.stdout or b"").decode("utf-8", "replace") + f"\nstopped after {MINUTES} minutes"
+            said = (e.stdout or b"").decode(
+                "utf-8", "replace"
+            ) + f"\nstopped after {MINUTES} minutes"
         if os.path.isfile(answer):
             with open(answer, encoding="utf-8") as f:
                 return name, json.load(f)
-    return name, {"passed": 0, "skipped": 0,
-                  "failures": [["did not finish: " + " ".join(modules)[:300], said[-6000:]]]}
+    return name, {
+        "passed": 0,
+        "skipped": 0,
+        "failures": [["did not finish: " + " ".join(modules)[:300], said[-6000:]]],
+    }
 
 
 def run_node(job):
     name, folder, cmd = job
-    done = subprocess.run(cmd, cwd=folder, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    done = subprocess.run(
+        cmd,
+        cwd=folder,
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+    )
     said = done.stdout.decode("utf-8", "replace")
-    count = {word: int((re.findall(rf"^# {word} (\d+)", said, re.M) or ["0"])[-1])
-             for word in ("pass", "fail", "cancelled", "skipped")}
+    count = {
+        word: int((re.findall(rf"^# {word} (\d+)", said, re.M) or ["0"])[-1])
+        for word in ("pass", "fail", "cancelled", "skipped")
+    }
     bad = count["fail"] + count["cancelled"] or int(done.returncode != 0)
-    return name, {"passed": count["pass"], "skipped": count["skipped"],
-                  "failures": [[name, said[-20000:]]] * min(bad, 1) + [[name, "see above"]] * max(bad - 1, 0)}
+    return name, {
+        "passed": count["pass"],
+        "skipped": count["skipped"],
+        "failures": [[name, said[-20000:]]] * min(bad, 1)
+        + [[name, "see above"]] * max(bad - 1, 0),
+    }
 
 
 def run_pytest(job):
     name, top, folder, env = job
     with tempfile.TemporaryDirectory() as d:
         report = os.path.join(d, "report.xml")
-        done = subprocess.run([sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", "--junitxml", report, folder],
-                              cwd=top, env=env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
-                              stderr=subprocess.STDOUT)
+        done = subprocess.run(
+            [
+                sys.executable,
+                "-m",
+                "pytest",
+                "-q",
+                "-p",
+                "no:cacheprovider",
+                "--junitxml",
+                report,
+                folder,
+            ],
+            cwd=top,
+            env=env,
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+        )
         said = done.stdout.decode("utf-8", "replace")
-        cases = list(ElementTree.parse(report).getroot().iter("testcase")) if os.path.isfile(report) else []
-    bad = [[c.get("name") or "?", "\n".join(e.text or "" for e in c if e.tag in ("failure", "error"))]
-           for c in cases if any(e.tag in ("failure", "error") for e in c)]
+        cases = (
+            list(ElementTree.parse(report).getroot().iter("testcase"))
+            if os.path.isfile(report)
+            else []
+        )
+    bad = [
+        [
+            c.get("name") or "?",
+            "\n".join(e.text or "" for e in c if e.tag in ("failure", "error")),
+        ]
+        for c in cases
+        if any(e.tag in ("failure", "error") for e in c)
+    ]
     if done.returncode and not bad:
         bad = [["did not finish", said[-6000:]]]
     skipped = sum(any(e.tag == "skipped" for e in c) for c in cases)
-    return name, {"passed": max(len(cases) - len(bad) - skipped, 0), "skipped": skipped, "failures": bad}
+    return name, {
+        "passed": max(len(cases) - len(bad) - skipped, 0),
+        "skipped": skipped,
+        "failures": bad,
+    }
 
 
 def test(repo, work, word=""):
-    env = dict(os.environ, PULSAR_SDK_ROOT=work, PULSAR_CORE=os.path.join(work, "core", "pulsar"),
-               PULSAR_PLUGINS_ROOT=os.path.join(work, "plugins"), PYTHONDONTWRITEBYTECODE="1",
-               PYTHONWARNINGS="ignore")
+    env = dict(
+        os.environ,
+        PULSAR_SDK_ROOT=work,
+        PULSAR_CORE=os.path.join(work, "core", "pulsar"),
+        PULSAR_PLUGINS_ROOT=os.path.join(work, "plugins"),
+        PYTHONDONTWRITEBYTECODE="1",
+        PYTHONWARNINGS="ignore",
+    )
     env.pop("SEAL_CERT", None)
     env.pop("GH_TOKEN", None)
     jobs, node = [], [n for n in node_sets(work, repo) if word in n[0]]
-    whole = [s for s in sets(work, "core") if s[0] == WHOLE] if repo != "core" and not word else []
+    whole = (
+        [s for s in sets(work, "core") if s[0] == WHOLE]
+        if repo != "core" and not word
+        else []
+    )
     for name, top, modules in sets(work, repo) + whole:
         if word not in name:
             modules = [m for m in modules if word in m]
         size = 1 if name.startswith("core/pulsar/") else FILES_A_PROCESS
-        jobs += [(name, top, modules[i:i + size], env) for i in range(0, len(modules), size)]
-    extra = [(name, os.path.join(work, top), os.path.join(work, name), env) for name, top in EXTRA.items()
-             if name.startswith(repo + "/") and word in name and os.path.isdir(os.path.join(work, name))]
+        jobs += [
+            (name, top, modules[i : i + size], env)
+            for i in range(0, len(modules), size)
+        ]
+    extra = [
+        (name, os.path.join(work, top), os.path.join(work, name), env)
+        for name, top in EXTRA.items()
+        if name.startswith(repo + "/")
+        and word in name
+        and os.path.isdir(os.path.join(work, name))
+    ]
     if not jobs and not node and not extra:
         run.say(f"RESULT {repo}: no tests" + (" with that word" if word else ""))
         return 1 if word else 0
     totals = {}
     with concurrent.futures.ThreadPoolExecutor(max(2, (os.cpu_count() or 2))) as pool:
-        for name, got in [*pool.map(run_child, jobs), *map(run_node, node), *map(run_pytest, extra)]:
+        for name, got in [
+            *pool.map(run_child, jobs),
+            *map(run_node, node),
+            *map(run_pytest, extra),
+        ]:
             t = totals.setdefault(name, {"passed": 0, "skipped": 0, "failures": []})
             t["passed"] += got["passed"]
             t["skipped"] += got["skipped"]
             t["failures"] += got["failures"]
     for name, t in sorted(totals.items()):
         if not (t["passed"] or t["skipped"] or t["failures"]):
-            t["failures"].append(["no test ran", "The folder has test files, and not one test in them ran."])
-        run.say(f"{name}: {t['passed']} passed, {len(t['failures'])} failed, {t['skipped']} skipped")
-    failures = [f"FAILED {name}: {title}\n{text[-6000:]}" for name, t in sorted(totals.items())
-                for title, text in t["failures"]]
-    run.say(f"RESULT {repo}: {sum(t['passed'] for t in totals.values())} passed, {len(failures)} failed, "
-            f"{sum(t['skipped'] for t in totals.values())} skipped")
+            t["failures"].append(
+                [
+                    "no test ran",
+                    "The folder has test files, and not one test in them ran.",
+                ]
+            )
+        run.say(
+            f"{name}: {t['passed']} passed, {len(t['failures'])} failed, {t['skipped']} skipped"
+        )
+    failures = [
+        f"FAILED {name}: {title}\n{text[-6000:]}"
+        for name, t in sorted(totals.items())
+        for title, text in t["failures"]
+    ]
+    run.say(
+        f"RESULT {repo}: {sum(t['passed'] for t in totals.values())} passed, {len(failures)} failed, "
+        f"{sum(t['skipped'] for t in totals.values())} skipped"
+    )
     if failures:
         run.seal("\n\n".join(failures))
     return 1 if failures else 0
@@ -214,15 +339,26 @@ def calls(work):
     """Runs the agent repo's own tool, which holds the list of what is let through. Only its counts are said in the open."""
     tools = os.path.join(work, "agent", ".rokct", "tools")
     if not os.path.isfile(os.path.join(tools, "missing_calls_known.txt")):
-        run.say("RESULT calls: not looked at, this agent branch is from before the check. Merge main in and ask again")
+        run.say(
+            "RESULT calls: not looked at, this agent branch is from before the check. Merge main in and ask again"
+        )
         return 0
     env = {k: v for k, v in os.environ.items() if k not in ("SEAL_CERT", "GH_TOKEN")}
-    done = subprocess.run([sys.executable, os.path.join(tools, "missing_calls.py"), work, "--check"], cwd=work,
-                          env=dict(env, PYTHONDONTWRITEBYTECODE="1", PYTHONWARNINGS="ignore"),
-                          stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    done = subprocess.run(
+        [sys.executable, os.path.join(tools, "missing_calls.py"), work, "--check"],
+        cwd=work,
+        env=dict(env, PYTHONDONTWRITEBYTECODE="1", PYTHONWARNINGS="ignore"),
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+    )
     said = done.stdout.decode("utf-8", "replace")
-    counts = re.search(r"^\d+ calls named, \d+ not on the server, \d+ of them new$", said, re.M)
-    run.say(f"RESULT calls: {'passed' if done.returncode == 0 else 'failed'}, {counts.group(0) if counts else 'no counts'}")
+    counts = re.search(
+        r"^\d+ calls named, \d+ not on the server, \d+ of them new$", said, re.M
+    )
+    run.say(
+        f"RESULT calls: {'passed' if done.returncode == 0 else 'failed'}, {counts.group(0) if counts else 'no counts'}"
+    )
     if done.returncode:
         run.seal("FAILED calls\n" + said)
     return int(done.returncode != 0) | web_pages(work)
@@ -230,10 +366,25 @@ def calls(work):
 
 def web_pages(work):
     """Is a page of any SDK missing from usesticks.com without anybody saying so? The names stay sealed."""
-    done = subprocess.run([sys.executable, os.path.join(os.path.dirname(CHILD), os.pardir, "check_sticks_web.py"), work],
-                          stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    done = subprocess.run(
+        [
+            sys.executable,
+            os.path.join(os.path.dirname(CHILD), os.pardir, "check_sticks_web.py"),
+            work,
+        ],
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+    )
     said = done.stdout.decode("utf-8", "replace")
-    run.say("RESULT usesticks.com's pages: " + ("passed" if done.returncode == 0 else "failed, some are missing and nobody said so"))
+    run.say(
+        "RESULT usesticks.com's pages: "
+        + (
+            "passed"
+            if done.returncode == 0
+            else "failed, some are missing and nobody said so"
+        )
+    )
     if done.returncode:
         run.seal("FAILED usesticks.com's pages (tools/check_sticks_web.py)\n" + said)
     return int(done.returncode != 0)
