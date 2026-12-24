@@ -109,7 +109,7 @@ const answers = {
     if (!r?.code || r.code !== p.verify_code || !who) return say("Invalid or expired verification code", 400); r.code = null; who.pw = p.password; return say("Password updated successfully"); },
   "tenant.api.get_subscription_details": () => ({ plan: "Pro (Monthly)", status: "Active", is_free_plan: 0, is_ai: 1, modules: ["rokct"] }),
   // The signed-in home: figures, and the way to the Sticks server.
-  "api.platform.spaces": () => ({ spaces: [{ space: "sticks-platforms", name: "Sticks Platforms", current: true }] }),
+  "api.platform.spaces": (p, h) => { const { site } = whose(h); return { spaces: [site ? { space: site, name: "Sunny Shop", current: true } : { space: "sticks-platforms", name: "Sticks Platforms", current: false }] }; },
   "api.sticks.engine_token": (p, h) => { const who = whose(h); if (!who.site && p.space !== "sticks-platforms") throw new No(417, "name the business"); return { token: `T${who.first}` }; },
   "api.erp.home_sales": (p, h) => { whose(h); return { currency: "ZAR", month: 54400, days: [{ date: `${day(0).slice(0, 7)}-01`, total: 54400 }], owed: 12650, late: 3 }; },
   "control:platform_home": (p, h) => { staff(h); return { businesses: { total: 14, joined: 3, months: [{ month: day(-31).slice(0, 7), total: 11 }, { month: day(0).slice(0, 7), total: 14 }] }, anthropic: S.balance, credits_left_usd: null,
