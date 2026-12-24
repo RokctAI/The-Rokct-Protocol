@@ -191,6 +191,17 @@
       "_comment": "Required by agent_sdk (its pubspec depends on it since queue item 169: the print template pick, the logo ask and the line on a send ask are erp_sdk's), so the composed app resolves."
     },
     {
+      "name": "telephony_sdk",
+      "enabled": true,
+      "source": "git",
+      "git": "https://github.com/RokctAI/hardware",
+      "path": "../hardware/telephony/dart",
+      "ref": "main",
+      "sha256": "1863fd8ba0b56a8a8832d8a8f9c1cee8ac6985b2b5cc00d0dbca62a863406042",
+      "_sha256_comment": "SHA-256 of telephony/dart/install.py at hardware@main (telephony_sdk 1.1.0); required by the composer's unpinned-installer gate. Update when upstream install.py changes.",
+      "_comment": "Required by agent_sdk (its pubspec depends on it since queue item 870: the dialer's pages are telephony_sdk's), so the composed app resolves. The bridge to the phone and the permission to read contacts go to the Sticks app only."
+    },
+    {
       "name": "processing_sdk",
       "enabled": true,
       "source": "git",
