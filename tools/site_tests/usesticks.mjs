@@ -241,7 +241,7 @@ for (const size of [SIZE]) {
     // How long a pressed page leaves the old one standing, with a server that takes 400 ms over each answer. The time is in the picture's name.
     if (size === "computer") {
       await hub("/__set", { slow: 400 }); await v.open("/handson");
-      for (const [name, words] of [["Errors", "Search errors"], ["Feature switches", "Reaches each business"], ["Home", "Plans paid"]]) {
+      for (const [name, words] of [["Errors", "What went wrong"], ["Feature switches", "Reaches each business"], ["Home", "Plans paid"]]) {
         const from = Date.now(); await p.locator("aside").getByRole("link", { name: new RegExp(`^${name}`) }).first().click();
         const first = p.waitForFunction((w) => [...document.querySelectorAll("main .shimmer")].some((e) => e.offsetParent) || document.querySelector("main").innerText.includes(w), words, { polling: 10 }).then(() => Date.now() - from), whole = p.waitForFunction((w) => document.querySelector("main").innerText.includes(w), words, { polling: 10 }).then(() => Date.now() - from);
         const [a, b] = await Promise.all([first, whole]); await p.screenshot({ path: `${OUT}/time-${name.replace(/ /g, "-")}-first-${a}ms-page-${b}ms.png` }); check(a < 250, `computer: a page pressed in the menu answers at once: ${name}`, `${a} ms, the page itself ${b} ms`); await p.waitForTimeout(1500);
