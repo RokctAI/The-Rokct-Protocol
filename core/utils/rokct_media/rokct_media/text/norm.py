@@ -320,9 +320,7 @@ def norm_words(text: str) -> list[str]:
 def numbers_match(reference: str, hypothesis: str) -> bool:
     """The same digits in the same order. A near miss may be a misheard
     subject word; it may not be another number."""
-    a, b = (
-        [w for w in norm_words(t) if w.isdigit()] for t in (reference, hypothesis)
-    )
+    a, b = ([w for w in norm_words(t) if w.isdigit()] for t in (reference, hypothesis))
     return a == b
 
 
