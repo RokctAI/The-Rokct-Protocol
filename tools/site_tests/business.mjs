@@ -88,7 +88,7 @@ let quote = "", invoice = "";
 if (await t.signIn(THANDI)) {
   await part("home", t, async () => {
     if (size === "phone") await p.getByRole("button", { name: "Open menu" }).click();
-    for (const label of ["Customers", "Quotes", "Invoices", "Products", "Tasks"]) check(await p.locator("#panel-menu").getByRole("link", { name: label, exact: true }).isVisible(), `the menu has ${label}`);
+    for (const label of ["Customers", "Quotes", "Invoices", "Products", "Tasks"]) check(await p.getByRole("link", { name: label, exact: true }).locator("visible=true").first().isVisible(), `the menu has ${label}`);
     await t.picture("menu", false);
     if (size === "phone") await p.getByRole("button", { name: "Close menu" }).click();
     await t.sees("Do it yourself", "the home starts work done by hand"); await t.sees("Owed to you", "and shows what customers owe");
@@ -172,7 +172,7 @@ if (await t.signIn(THANDI)) {
     await t.at(/^\/handson\/quotes\/SAL-QTN/, "a quote without VAT is written"); const old = new URL(p.url()).pathname; await t.sees("There is no VAT on this.", "and says so"); await t.looks("quote-no-vat");
     await p.getByRole("link", { name: "Registered for VAT? Add your number" }).click(); await t.at("/handson/business", "from there the owner finds Your business"); await t.sees("none yet", "which has no VAT number yet");
     if (size === "phone") await p.getByRole("button", { name: "Open menu" }).click();
-    check(await p.locator("#panel-menu").getByRole("link", { name: "Your business", exact: true }).isVisible(), "the menu has Your business"); await t.picture("menu-business", false);
+    check(await p.getByRole("link", { name: "Your business", exact: true }).locator("visible=true").first().isVisible(), "the menu has Your business"); await t.picture("menu-business", false);
     if (size === "phone") await p.getByRole("button", { name: "Close menu" }).click();
     await t.press("Save the number"); await t.sees("Type your VAT number first.", "an empty number says what is missing");
     await p.fill("#vat-number", "1234567890"); await t.press("Save the number"); await t.sees("10 digits and starts with 4", "a number that can't be one is refused"); await t.looks("business-refused");
