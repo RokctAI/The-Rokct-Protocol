@@ -112,7 +112,9 @@ class TestScaffold(unittest.TestCase):
 
         installer = os.path.join(ROOT, "core/utils/flutter/sdk_installer_base.py")
         with open(installer, encoding="utf-8") as f:
-            self.assertIn("{class_prefix}Dependencies.register(GetIt.instance);", f.read())
+            self.assertIn(
+                "{class_prefix}Dependencies.register(GetIt.instance);", f.read()
+            )
         self.assertEqual(new_sdk.di_class("booking_sdk"), "BookingSdkDependencies")
         self.assertIn(
             "class BookingSdkDependencies {\n  static void register(GetIt getIt) {}",
