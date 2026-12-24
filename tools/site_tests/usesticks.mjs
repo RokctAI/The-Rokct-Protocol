@@ -203,6 +203,10 @@ for (const size of [SIZE]) {
     await v.open("/"); const out = await bar();
     await v.open("/login"); await v.signIn("boss@made.example", "right-password"); await p.fill("#two_factor_code", "123456"); await p.getByRole("button", { name: /^sign in/i }).click(); await v.lands("/handson", "frame: signed in"); await p.waitForTimeout(500);
     const inside = await bar(); check(!inside.none && inside.words.join() === out.words[0] && String(inside.brand) === String(out.brand) && Math.abs(inside.size - out.size) < 2 && inside.scroll === out.scroll, `${size}: frame: the header and the scrollbar are the front page's, without its buttons`, `${JSON.stringify(out)} / ${JSON.stringify(inside)}`);
+    // Back shows the page that was left, not the shimmer of the press that opened the other one.
+    { const open = async (name) => { if (size === "phone") await p.getByRole("button", { name: "Open menu" }).click(); await p.getByRole("link", { name: new RegExp(`^${name}`) }).locator("visible=true").first().click(); };
+      await open("Fleet"); await v.lands("/handson/control/fleet", "frame: Fleet opens"); await p.waitForTimeout(300); await p.goBack(); await v.lands("/handson", "frame: Back goes home"); await p.waitForTimeout(700);
+      check(await p.locator("main h1, main h2").locator("visible=true").count() > 0 && !(await p.locator("main .panel-loading, main .shimmer").locator("visible=true").count()), `${size}: frame: and Back shows the page again`, await v.text()); }
     if (size === "phone") await p.getByRole("button", { name: "Open menu" }).click();
     for (const words of ["boss@made.example", "Sign out", "Fleet"]) await v.sees(words, `frame: ${words} is there`);
     if (size === "phone") { await p.screenshot({ path: `${OUT}/signed-in-menu-phone.png` }); await p.keyboard.press("Escape"); }
