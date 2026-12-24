@@ -181,11 +181,13 @@ if (OPEN) {
   });
   // Ray 2026-12-23: one plan; a holiday and a single lesson are tickets, and only what can be bought today is offered.
   await part("the plan and the tickets", guest, async () => {
-    await guest.open("/landing"); const before = await guest.text(); check(/One clear plan\./.test(before) && !/ticket|Holiday/i.test(before), "no ticket is offered that nobody can buy", before.match(/.{0,40}(ticket|Holiday).{0,40}/i)?.[0]);
-    await fetch(HUB + "/__tickets"); await guest.open("/landing"); const prices = guest.page.locator("#pricing");
+    // Opening day: the plan, and the lesson ticket at R99 (Ray: "R99 a lesson"). The holiday ticket waits for its holiday's dates.
+    await guest.open("/landing"); const prices = guest.page.locator("#pricing"); const before = await prices.innerText();
+    for (const [words, what] of [[/One clear plan\./i, "one plan"], [/Lesson ticket/i, "the lesson ticket"], [/R\s?99\b/, "its price, R99"]]) check(words.test(before), `opening day's prices have ${what}`);
+    check(!/Holiday/i.test(before), "no ticket is offered that nobody can buy", before.match(/.{0,40}Holiday.{0,40}/i)?.[0]); await guest.looks("prices-opening-day");
+    await fetch(HUB + "/__tickets"); await guest.open("/landing");
     for (const words of ["Or buy a ticket.", "Holiday ticket", "Lesson ticket", "in your Library forever", "A ticket isn't refunded."]) check((await prices.innerText()).includes(words) || (await prices.innerText()).toLowerCase().includes(words.toLowerCase()), `the prices say "${words}"`);
     check(!/most popular/i.test(await prices.innerText()), "and call nothing most popular");
-    await prices.evaluate((el) => { const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT); for (let n = w.nextNode(); n; n = w.nextNode()) if (/^R\s25$/.test(n.data.trim())) n.data = "R …"; }); // its price is the owner's to set: none is shown on the picture
     const cards = await prices.evaluate((el) => [...el.querySelectorAll('[data-card^="plan:"]')].map((c) => Math.min(...[...c.querySelectorAll(".rounded-3xl")].map((f) => f.clientHeight)))); check(cards.length === 3 && cards.every((h) => h > 250), "every card shows all that is on it", JSON.stringify(cards));
     await guest.looks("prices-with-tickets");
   });
