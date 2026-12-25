@@ -89,8 +89,8 @@ jobs:
         include:
           - api: 34
             target: google_apis_playstore
-          - api: 30
-            target: google_apis
+          - api: 36
+            target: google_apis_playstore
     env:
       SDK: ${{ inputs.native }}
       SEAL_CERT: ${{ inputs.cert }}

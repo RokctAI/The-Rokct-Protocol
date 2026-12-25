@@ -112,6 +112,8 @@ def read(run_id, wait, short=False):
     tag = tag.group(0) if tag else ""
     for job in json.loads(gh(f"repos/{REPO}/actions/runs/{run_id}/jobs?per_page=100"))["jobs"]:
         sdk = job["name"].split(" / ")[-1]
+        if job["conclusion"] == "skipped":
+            continue
         if sdk == "plan":
             if job["conclusion"] != "success":
                 print("The run could not start: check the SDK names.")
