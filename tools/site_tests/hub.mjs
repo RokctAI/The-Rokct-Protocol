@@ -26,6 +26,9 @@ const sold = (name, month, year, more) => [plan(`${name} (Monthly)`, month, more
 const STICK = { id: "s-1", name: "Sipho", role: "Sales", color: "#D9714E", pronouns: "he" };
 const ask = (message, full, options) => ({ message, stick: STICK, asked_at: new Date(Date.now() - 36e5).toISOString(), question: full, site: null, answer_by: null, full, said: "", detail: "", draft: null,
   options: options.map(([id, label]) => ({ id, label })), typed: true, in_app: false });
+const ERRORS = ["billing/pay.py:take:88", "crm/lead.py:save:41", "wallet/book.py:close:203", "tenders/feed.py:read:67", "telephony/line.py:ring:19", "erp/quote.py:send:132", "erp/stock.py:count:75", "mail/box.py:open:28", "tasks/board.py:move:54", "agent/plan.py:start:97"]
+  .map((where, i) => ({ fingerprint: `f${i}`, where, error: `${["TimeoutError", "KeyError", "ValueError"][i % 3]}: made up`, tenants: 1 + (i % 2), times: 12 - i, last_seen: new Date(Date.now() - (i + 1) * 9e5).toISOString(), seen: i > 1, version: "1.25.0", commit: "abcdef012345",
+    request_id: `req-${100 + i}`, path: "/api/v1/method/made.up", frames: [{ file: "api.py", function: "call", line: 12 }, { file: where.split(":")[0], function: where.split(":")[1], line: Number(where.split(":")[2]) }], reference: null }));
 const fresh = () => ({
   plans: [...sold("Basic", 10, 100, { storage_quota_gb: 1 }), ...sold("Pro", 25, 225, { enable_tenders: 1 }), ...sold("Team", 40, 360, { storage_quota_gb: 20, enable_tenders: 1 }),
     ...sold("Ultra", 100, 800, { storage_quota_gb: 50, enable_tenders: 1 }),
@@ -38,7 +41,7 @@ const fresh = () => ({
   signups: new Map(), codes: new Map(), cards: new Map([["good-card", { state: "open" }], ["ended-card", { state: "open", ended: true }], ["saved-card", { state: "saved" }], ["closed-card", { state: "ended" }]]),
   asks: { Boss: [ask("m-1", "Should I restart the server tonight?", [["a", "Restart at 22:00"], ["deny", "Not tonight"]])],
     Ann: [ask("m-2", "Should I send the quote for 120 rolls?", [["yes", "Send the email"], ["deny", "Don't send"]]), ask("m-3", "Which photo goes on Saturday's post?", [])] },
-  balance: null, engineDown: false,
+  balance: null, engineDown: false, seen: [],
   resets: new Map(), fails: new Map(), calls: [], down: false, slow: 0, n: 0,
 });
 let S = fresh();
@@ -106,13 +109,18 @@ const answers = {
     if (!r?.code || r.code !== p.verify_code || !who) return say("Invalid or expired verification code", 400); r.code = null; who.pw = p.password; return say("Password updated successfully"); },
   "tenant.api.get_subscription_details": () => ({ plan: "Pro (Monthly)", status: "Active", is_free_plan: 0, is_ai: 1, modules: ["rokct"] }),
   // The signed-in home: figures, and the way to the Sticks server.
-  "api.platform.spaces": () => ({ spaces: [{ space: "sticks-platforms", name: "Sticks Platforms", current: true }] }),
+  "api.platform.spaces": (p, h) => { const { site } = whose(h); return { spaces: [site ? { space: site, name: "Sunny Shop", current: true } : { space: "sticks-platforms", name: "Sticks Platforms", current: false }] }; },
   "api.sticks.engine_token": (p, h) => { const who = whose(h); if (!who.site && p.space !== "sticks-platforms") throw new No(417, "name the business"); return { token: `T${who.first}` }; },
   "api.erp.home_sales": (p, h) => { whose(h); return { currency: "ZAR", month: 54400, days: [{ date: `${day(0).slice(0, 7)}-01`, total: 54400 }], owed: 12650, late: 3 }; },
-  "control:platform_home": (p, h) => { staff(h); return { businesses: { total: 14, joined: 3, months: [{ month: day(-31).slice(0, 7), total: 11 }, { month: day(0).slice(0, 7), total: 14 }] }, anthropic: S.balance, credits_left_usd: null }; },
+  "control:platform_home": (p, h) => { staff(h); return { businesses: { total: 14, joined: 3, months: [{ month: day(-31).slice(0, 7), total: 11 }, { month: day(0).slice(0, 7), total: 14 }] }, anthropic: S.balance, credits_left_usd: null,
+    plans: { this_month: [{ currency: "ZAR", total: 5400, payments: 9 }], months: [900, 2250, 2700, 4050, 5400].map((total, i) => ({ month: day(-31 * (4 - i)).slice(0, 7), total })) } }; },
   "control:phone_stock": (p, h) => { staff(h); return { free: 15, waiting: 5, waiting_anywhere: 0, short: true, codes: [{ code: "010", place: "Johannesburg", free: 1, waiting: 3 }] }; },
   "control:supplier_balance_set": (p, h) => { staff(h); return (S.balance = { usd: Number(p.usd), typed_at: new Date().toISOString() }); },
-  "control:error_board": (p, h) => { staff(h); return { errors_24h: 6, bugs: 2, tenants_affected: 2, tenants_total: 14, tenants_down: 0, rows: [] }; },
+  "control:error_board": (p, h) => { staff(h); return { errors_24h: 6, bugs: 2, tenants_affected: 2, tenants_total: 14, tenants_down: 0, rows: ERRORS.map((e) => ({ ...e, seen: e.seen || S.seen.includes(e.fingerprint) })) }; },
+  "control:error_mark_seen": (p, h) => { staff(h); S.seen.push(p.fingerprint); return { seen: true }; },
+  "control:get_feature_switches": (p, h) => { staff(h); const keys = ["plugin_building", "unsupported_service_plugins", "voice_calls", "hands_on", "operator"], on = { Basic: 1, Pro: 3, Team: 4, Ultra: 5 };
+    return { features: keys, plans: Object.entries(on).map(([name, n]) => ({ name, plan_name: name, features: Object.fromEntries(keys.map((k, i) => [k, i < n])) })), tenants: [{ name: "sub-1", site_name: "sunny.usesticks.com", plan: "Pro" }],
+      overrides: [{ name: "sub-1", site_name: "sunny.usesticks.com", customer: "Sunny Shop", plan: "Pro", overrides: { hands_on: "On" } }] }; },
   "control:fleet_board": (p, h) => { staff(h); return { servers: [{ name: "server-1", dockers_count: 1, sites_count: 14, red: 0 }], dockers: [{ name: "d1", docker_type: "tenant", server: "server-1", state: "running", health: "green", settings_revision_desired: 3, settings_revision_applied: 3 }] }; },
   "api.system.my_sdks": () => ({ sdks: ["agent", "crm", "wallet"] }),
 };
