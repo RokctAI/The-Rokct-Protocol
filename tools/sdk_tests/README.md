@@ -20,6 +20,9 @@ python3 tools/sdk_tests/ask.py comms agent --ref core=my-branch --ref agent=my-b
   test with `--test`, then frame each PNG with shared-workflows `scripts/render/render.py frame`.
 - `--windows` runs on a real Windows computer (GitHub's) with a screen, a mouse and browsers, not on Linux. For code that
   only Windows runs, such as `agent/dart/test/windows_hands_real_test.dart`; name the test with `--test`.
+- `--native agent` builds the Android code an SDK gives the apps (`<sdk>/dart/templates/android`) with the tests in
+  `<sdk>/dart/test/native/android`, and runs them on two emulators, Android 14 and 16. For what only a phone does: sound,
+  services, the web view, speech to text. Name no other SDK with it. What the tests note down comes back in the details.
 - `--tool-ref BRANCH` tries a change to this tool from a branch of this repo.
 - It waits nine minutes at most. Pick a longer run up again with `ask.py --read RUN_ID`.
 
