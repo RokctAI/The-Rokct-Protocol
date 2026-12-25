@@ -19,8 +19,12 @@ on:
     inputs:
       apps:
         description: 'Apps to open, by repo, e.g. "paas_driver radio", or "all"'
-        required: true
         type: string
+        default: ''
+      native:
+        description: 'In place of apps: the SDK whose own Android code is tested on an emulator, e.g. "agent"'
+        type: string
+        default: ''
       refs:
         description: 'Branches or commits to use in place of main, as JSON, e.g. {"zones": "my-branch"}'
         type: string
@@ -70,7 +74,66 @@ on:
         required: true
 
 jobs:
+  # An SDK's own Android code (dart/test/native/android), on the two Androids that matter to it: tools/app_tests/native.py.
+  native:
+    if: inputs.native != ''
+    name: ${{ inputs.native }} Android ${{ matrix.api }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - api: 34
+            target: google_apis_playstore
+          - api: 30
+            target: google_apis
+    env:
+      SDK: ${{ inputs.native }}
+      SEAL_CERT: ${{ inputs.cert }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      # The token is in this step only, so no test ever sees it.
+      - name: Fetch the SDK
+        env:
+          GH_TOKEN: ${{ secrets.MONOREPO_PAT }}
+          REFS: ${{ inputs.refs }}
+        run: python3 tools/app_tests/native.py fetch "$RUNNER_TEMP/work" "$SDK"
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
+        with:
+          distribution: 'zulu'
+          java-version: '17'
+      # The Gradle the apps are built with.
+      - name: Gradle
+        run: |
+          curl -sSfL -o "$RUNNER_TEMP/gradle.zip" https://services.gradle.org/distributions/gradle-8.14-bin.zip
+          unzip -q "$RUNNER_TEMP/gradle.zip" -d "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/gradle-8.14/bin" >> "$GITHUB_PATH"
+      - name: Build
+        run: python3 tools/app_tests/native.py build "$RUNNER_TEMP/work" "$SDK"
+      - name: Let the emulator use the processor
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Test
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2
+        with:
+          api-level: ${{ matrix.api }}
+          target: ${{ matrix.target }}
+          arch: x86_64
+          profile: pixel_6
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          disable-animations: true
+          script: python3 tools/app_tests/native.py open "$RUNNER_TEMP/work" "$SDK"
+
   plan:
+    if: inputs.apps != ''
     runs-on: ubuntu-latest
     outputs:
       apps: ${{ steps.plan.outputs.apps }}

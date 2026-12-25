@@ -23,6 +23,7 @@
   python3 tools/sdk_tests/ask.py --calls --ref pay=my-branch       (only: does the server know every call the apps name?)
   python3 tools/sdk_tests/ask.py --site sticks-web --ref agent=my-branch --pictures   (a website in a real browser)
   python3 tools/sdk_tests/ask.py --app paas_driver --ref zones=my-branch --pictures   (opens the phone app itself)
+  python3 tools/sdk_tests/ask.py --native agent --ref agent=my-branch      (an SDK's own Kotlin, on an emulator)
   python3 tools/sdk_tests/ask.py --read RUN_ID        (pick up a run again)
   python3 tools/sdk_tests/ask.py --nightly            (what last night's run of everything said)
 
@@ -155,6 +156,7 @@ def main():
     ap.add_argument("--calls", action="store_true", help="only look whether the server knows every call the apps and websites name")
     ap.add_argument("--site", action="store_true", help="use a website in a real browser; name its repo, e.g. sticks-web")
     ap.add_argument("--app", action="store_true", help="open the phone app on an emulator; name its repo, e.g. paas_driver, or all")
+    ap.add_argument("--native", action="store_true", help="an SDK's own Android code (dart/test/native/android), on an emulator")
     ap.add_argument("--how", default="", help='with --app: "steps" (made-up data) or "installed" (as people get it); both when left out')
     ap.add_argument("--nightly", action="store_true", help="read what last night's run of everything said")
     ap.add_argument("--read", metavar="RUN_ID", help="read a run started before")
@@ -169,7 +171,7 @@ def main():
         ap.error("--calls takes no names" if a.calls else "name at least one SDK")
     refs = dict(r.split("=", 1) for r in a.ref)
     tag = os.urandom(6).hex()
-    workflow = CALLS if a.calls else SERVER if a.server else SITES if a.site else PHONE if a.app else APPS
+    workflow = CALLS if a.calls else SERVER if a.server else SITES if a.site else PHONE if a.app or a.native else APPS
     inputs = {"refs": json.dumps(refs), "cert": new_key(tag), "tag": tag}
     if a.calls:
         if a.server or a.pictures or a.windows or a.test:
@@ -182,6 +184,10 @@ def main():
         if a.windows or a.test:
             ap.error("--site takes no --test or --windows")
         inputs.update(sites=" ".join(a.sdks), pictures="1" if a.pictures else "")
+    elif a.native:
+        if a.windows or a.test or a.pictures or len(a.sdks) > 1:
+            ap.error("--native takes one SDK and --ref")
+        inputs.update(native=a.sdks[0])
     elif a.app:
         if a.windows or a.test:
             ap.error("--app takes no --test or --windows")
