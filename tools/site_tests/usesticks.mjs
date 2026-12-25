@@ -37,9 +37,16 @@ const hub = async (path, body = {}) => (await fetch(HUB + path, { method: "POST"
 const asked = async (cmd) => (await hub("/__calls")).filter((c) => c.cmd === cmd);
 
 const browser = await chromium.launch();
+// Newer browsers than this one answer a scroll with a promise. An effect that hands it on breaks the page at its clean-up
+// (Ray 2026-12-24, the second error he opened), so every window here answers the new way.
+const scrollsAnswer = () => {
+  for (const at of [Element.prototype, window]) for (const name of ["scrollIntoView", "scrollTo", "scrollBy", "scroll"]) {
+    const was = at[name]; if (was) at[name] = function (...how) { was.apply(this, how); return Promise.resolve(); };
+  }
+};
 async function visitor(size, country = "ZA") {
   const ctx = await browser.newContext({ viewport: SIZES[size], locale: "en-ZA", timezoneId: country === "GB" ? "Europe/London" : "Africa/Johannesburg", colorScheme: "light", reducedMotion: "reduce", extraHTTPHeaders: { "x-vercel-ip-country": country } });
-  const page = await ctx.newPage(); page.setDefaultTimeout(10000);
+  await ctx.addInitScript(scrollsAnswer); const page = await ctx.newPage(); page.setDefaultTimeout(10000);
   const v = { ctx, page, size, errors: [], payments: [] };
   page.on("pageerror", (e) => v.errors.push(e.message));
   await ctx.route((u) => !["localhost"].includes(u.hostname), async (route) => {
@@ -146,6 +153,7 @@ for (const size of [SIZE]) {
       ["a name of signs only", { company: "!!!" }, "We can't make a web address from !!!."], ["an unknown coupon", { coupon: "NOPE" }, "We don't know that coupon code."], ["an old coupon", { coupon: "OLD" }, "That coupon has expired."], ["a used-up coupon", { coupon: "USED" }, "That coupon has been used up."],
       ["a coupon for another plan", { coupon: "PROONLY", plan: "Basic" }, "That coupon doesn't work on the plan you picked."]];
     for (const [name, o, words] of tries) { await v.open("/register"); await v.fill(o); await v.create(); if (await v.sees(words, `${name}: says why`)) { const next = await v.page.locator(".sx-refused p").last().innerText(); check(next.length > 10, `${size}: ${name}: says what to do`); check(await v.page.inputValue("input[name=full_name]") === "Thandi Nkosi", `${size}: ${name}: keeps what was typed`); } }
+    await v.open("/register"); await v.fill({ coupon: "NOPE" }); await v.create(); await v.sees("We don't know that coupon code.", "refused once: says why"); await v.fill({ coupon: "OLD" }); await v.create(); await v.sees("That coupon has expired.", "refused twice on one page: says the new reason");
     await v.looks("refused"); check(!v.payments.length, `${size}: refused: PayFast never opens`);
     await v.open("/register"); await v.fill({ company: "A".repeat(200) }); await v.create(); await v.page.waitForTimeout(1200); if (!v.payments.length) await v.looks("a very long name");
     const before = (await asked("control:provision_new_tenant")).length;
@@ -167,7 +175,7 @@ for (const size of [SIZE]) {
   await part(size, "signing in", async (v) => {
     await v.open("/login"); await v.looks("sign in"); await v.signIn("ann@made.example", "wrong-password"); await v.sees("That email and password don't match.", "a wrong password says so");
     check(await v.page.inputValue("input[name=email]") === "ann@made.example", `${size}: and keeps the email`);
-    await v.signIn(" Ann@Made.example".trim(), "right-password"); await v.lands("/handson", "the right one opens the panel"); await v.sees("sunny.usesticks.com", "with the business's own address"); await v.looks("signed in");
+    await v.signIn(" Ann@Made.example".trim(), "right-password"); await v.lands("/handson", "the right one opens the panel"); if (size === "phone") await v.page.getByRole("button", { name: "Open menu" }).click(); await v.sees("Sunny Shop", "with the business's own name"); check(!/Sticks Platforms/.test(await v.text()), `${size}: and not the name of the company behind Sticks`); await v.looks("signed in");
     await v.open("/login"); await v.lands("/handson", "the sign-in page goes on to the panel"); await v.open("/register"); await v.lands("/handson", "the sign-up page too");
     for (const path of ["/handson/control/fleet", "/handson/control/errors", "/handson/control/feature-switches", "/admin", "/manager"]) { const r = await v.page.goto(SITE + path); check(r.status() === 404 && !/Fleet|Feature switches|Your servers/.test(await v.text()), `${size}: a customer can't open ${path}`, `${r.status()} ${await v.text()}`); }
     await v.open("/handson"); if (size === "phone") await v.page.getByRole("button", { name: "Open menu" }).click(); await v.page.getByRole("button", { name: "Sign out" }).locator("visible=true").first().click(); await v.lands("/", "signing out goes to the front page");
@@ -177,16 +185,80 @@ for (const size of [SIZE]) {
     await v.open("/login"); await v.signIn("ann@made.example", "right-password"); await v.lands("/handson", "a business owner's home opens"); await v.sees("Should I send the quote for 120 rolls?", "home: the question that waits longest");
     await v.sees(/R\s?54[,\s]400/, "home: sales this month"); await v.sees(/R\s?12[,\s]650/, "home: what is owed"); await v.sees("1,268", "home: credits used"); await v.looks("home of a business");
     check(!/suppliers|Anthropic|Servers running/.test(await v.page.content()), `${size}: home: a business sees nothing of the platform's`);
-    await v.page.getByRole("link", { name: "Answer" }).click(); await v.lands("/handson/answer", "home: Answer opens the question"); await v.looks("answer a Stick");
-    await v.page.getByRole("button", { name: "Send the email" }).click(); await v.sees("Your answer is sent", "answered: says that it is sent"); await v.sees("Which photo goes on Saturday's post?", "answered: the next question comes");
+    await v.sees(/Good (morning|afternoon|evening)/, "home: greets"); await v.sees(/things wait for you/, "home: says how many things wait"); await v.sees("3 invoices are late", "home: late invoices wait too");
+    await v.page.getByRole("button", { name: "Send the email" }).click(); await v.sees("Your answer is sent", "answered on the home: says that it is sent"); await v.sees("Which photo goes on Saturday's post?", "answered on the home: the next question comes first"); check(v.at() === "/handson?sent=1", `${size}: answered on the home: still on the home`, v.at());
     check((await asked("/internal/waiting/answer")).at(-1)?.payload.message === "m-2", `${size}: answered: the answer reached the Stick`);
-    await v.page.fill("textarea", "The bread rack"); await v.page.getByRole("button", { name: "Send", exact: true }).click(); await v.sees("Nothing is waiting for your answer", "answered in own words: nothing waits any more");
+    await v.page.getByRole("link", { name: "Answer", exact: true }).first().click(); await v.lands("/handson/answer", "home: Answer opens the question"); await v.looks("answer a Stick"); await v.page.fill("textarea", "The bread rack"); await v.page.getByRole("button", { name: "Send", exact: true }).click(); await v.sees("Nothing is waiting for your answer", "answered in own words: nothing waits any more");
     check((await asked("/internal/waiting/answer")).at(-1)?.payload.text === "The bread rack", `${size}: answered in own words: the words reached the Stick`);
     await hub("/__set", { engineDown: true }); await v.open("/handson"); await v.sees("We couldn't reach your Sticks", "home: says so when the Sticks can't be reached"); check(/54[,\s]400/.test(await v.text()), `${size}: home: and still shows the other figures`);
   });
   await part(size, "the platform's home", async (v) => {
     await v.open("/login"); await v.signIn("boss@made.example", "right-password"); await v.page.fill("#two_factor_code", "123456"); await v.page.getByRole("button", { name: /^sign in/i }).click(); await v.lands("/handson", "the platform's home opens");
     await v.sees("Should I restart the server tonight?", "platform home: the question"); await v.sees("Your suppliers", "platform home: the suppliers"); await v.sees(/1 of 1/, "platform home: servers running"); await v.looks("home of the platform");
+  });
+  // Ray 2026-12-23, using the signed-in pages: "header should be same as when logout", "no theme switch", the scrollbar, the tender, "opens at bottom of list", "opening each page kinda slow".
+  await part(size, "the signed-in frame", async (v) => {
+    const p = v.page, bar = () => p.evaluate(() => { const h = document.querySelector("header"), box = (e) => { const r = e.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.top), Math.round(r.height)]; };
+      return { words: [...h.querySelectorAll(".brand,.nav-links a,.menu-btn,.sign-in,.getapp button")].filter((e) => e.offsetParent).map((e) => e.innerText || e.getAttribute("aria-label")), brand: box(h.querySelector(".brand")), size: box(h)[2], scroll: getComputedStyle(document.documentElement).scrollbarColor }; }).catch((e) => ({ none: String(e).slice(0, 80) }));
+    await v.open("/"); const out = await bar();
+    await v.open("/login"); await v.signIn("boss@made.example", "right-password"); await p.fill("#two_factor_code", "123456"); await p.getByRole("button", { name: /^sign in/i }).click(); await v.lands("/handson", "frame: signed in"); await p.waitForTimeout(500);
+    const inside = await bar(); check(!inside.none && inside.words.join() === out.words[0] && String(inside.brand) === String(out.brand) && Math.abs(inside.size - out.size) < 2 && inside.scroll === out.scroll, `${size}: frame: the header and the scrollbar are the front page's, without its buttons`, `${JSON.stringify(out)} / ${JSON.stringify(inside)}`);
+    // Back shows the page that was left, not the shimmer of the press that opened the other one.
+    { const open = async (name) => { if (size === "phone") await p.getByRole("button", { name: "Open menu" }).click(); await p.getByRole("link", { name: new RegExp(`^${name}`) }).locator("visible=true").first().click(); };
+      await open("Fleet"); await v.lands("/handson/control/fleet", "frame: Fleet opens"); await p.waitForTimeout(300); await p.goBack(); await v.lands("/handson", "frame: Back goes home"); await p.waitForTimeout(700);
+      check(await p.locator("main h1, main h2").locator("visible=true").count() > 0 && !(await p.locator("main .panel-loading, main .shimmer").locator("visible=true").count()), `${size}: frame: and Back shows the page again`, await v.text()); }
+    if (size === "phone") await p.getByRole("button", { name: "Open menu" }).click();
+    for (const words of ["boss@made.example", "Sign out", "Fleet"]) await v.sees(words, `frame: ${words} is there`);
+    if (size === "phone") { await p.screenshot({ path: `${OUT}/signed-in-menu-phone.png` }); await p.keyboard.press("Escape"); }
+    if (size === "computer") { const foot = await p.locator("aside").innerText(); check(/Sticks Platforms\s+boss@made\.example/.test(foot) && /Errors\s+2/.test(foot), "computer: frame: the menu names the company, and says how many errors are new", foot); }
+    // Search anything: by its key or its button, the arrows and Enter.
+    if (size === "computer") await p.keyboard.press("/"); else await p.getByRole("button", { name: "Search", exact: true }).click();
+    const finder = p.getByRole("dialog", { name: "Search anything" }); await finder.getByRole("searchbox").or(finder.locator("input")).first().fill("fea"); await p.waitForTimeout(150); const left = await finder.locator("li").allInnerTexts(); check(left[0]?.includes("Feature switches") && left.slice(1).every((w) => /^Look for/.test(w.trim())), `${size}: search: only what fits is left`, await finder.innerText()); await p.screenshot({ path: `${OUT}/look-search-${size}.png` });
+    await p.keyboard.press("Enter"); await v.lands("/handson/control/feature-switches", "search: Enter opens the page"); await p.waitForTimeout(300); check(!(await finder.isVisible()), `${size}: search: and closes`); await v.sees("Voice calls", "feature switches: the table is there").catch(() => {}); await v.looks("look feature switches"); await p.getByRole("button", { name: "For one business" }).click(); await p.locator("#fs-tenant").selectOption({ index: 1 }); await p.waitForTimeout(200); await p.screenshot({ path: `${OUT}/look-switches-one-${size}.png` });
+    await v.open("/handson/control/fleet"); await p.waitForTimeout(600); await v.looks("look fleet"); await v.open("/handson");
+    if (size === "phone") { const b = await p.locator(".panel-bar").boundingBox(); check(b && Math.round(b.y + b.height) === SIZES.phone.height, "phone: the bar stands at the bottom", JSON.stringify(b)); await p.locator(".panel-bar").getByRole("button", { name: /Platform/ }).click(); await p.waitForTimeout(300); await p.screenshot({ path: `${OUT}/look-sheet-phone.png` }); await p.getByRole("dialog", { name: "Platform" }).getByRole("link", { name: /Errors/ }).click(); await v.lands("/handson/control/errors", "the bar's Platform opens Errors"); await v.open("/handson"); }
+    { const dark = () => p.evaluate(() => document.documentElement.classList.contains("dark")), was = await dark(); await p.getByRole("button", { name: "Switch light or dark" }).click({ timeout: 2000 }).catch(() => {}); await p.waitForTimeout(300); check((await dark()) !== was, `${size}: frame: the switch turns light and dark`); await p.getByRole("button", { name: "Switch light or dark" }).click(); }
+    const found = { message: "m-9", stick: { id: "s-2", name: "Mandy", role: "Chief of staff", color: "#8E6BB0", pronouns: "she" }, asked_at: new Date().toISOString(), site: null, answer_by: "2099-07-08", said: "", detail: "REQUEST FOR POTENTIAL SERVICE PROVIDERS TO SUBMIT A QUOTATION TO MIDC FOR A SYSTEM TO MAKE AND RECEIVE CALLS, AND TO DO REPORTS FOR MONTHLY BILLING.\nWhere: Gauteng\nThe documents on file cover it.", draft: null, options: [{ id: "accept", label: "Accept" }, { id: "decline", label: "Decline" }], typed: false, in_app: false };
+    found.full = found.question = "I found a tender that fits you: PR2099001, from Made Industry Development Centre (MIDC). It closes on 2099-07-08. Shall I take it on?"; await hub("/__set", { asks: { Boss: [found] } });
+    // Ray's own window on a computer.
+    const seen = await browser.newContext({ storageState: await v.ctx.storageState(), viewport: size === "phone" ? SIZES.phone : { width: 1360, height: 617 }, deviceScaleFactor: 2, colorScheme: "dark", locale: "en-ZA", timezoneId: "Africa/Johannesburg", reducedMotion: "reduce" });
+    await seen.addInitScript(() => localStorage.setItem("theme", "dark")); await seen.addInitScript(scrollsAnswer); const q = await seen.newPage(); q.setDefaultTimeout(8000); q.on("pageerror", (e) => v.errors.push(e.message)); const picture = (name) => q.screenshot({ path: `${OUT}/${name}-${size}.png` }), words = () => q.evaluate(() => document.body.innerText);
+    await q.goto(SITE + "/handson", { waitUntil: "networkidle" }); await q.evaluate(() => document.fonts.ready); const home = await words(); await picture("frame-home-tender");
+    check(/Mandy found a tender for you/.test(home) && /A system to make and receive calls, and to do reports for monthly billing/.test(home) && !/I found a tender/.test(home), `${size}: tender: the card says what the work is`, home);
+    check(/8 Jul 2099/.test(home) && !/2099-07-08/.test(home), `${size}: tender: its closing day is written out`, home);
+    const go = await q.getByRole("button", { name: "Take it on" }).boundingBox(); check(go && go.y + go.height <= q.viewportSize().height, `${size}: tender: the button is in view without scrolling`, JSON.stringify(go));
+    await q.getByRole("link", { name: /A system to make and receive calls/ }).click(); await q.waitForURL(/answer/); await q.getByRole("button", { name: "Take it on" }).waitFor(); await q.waitForTimeout(400); await q.screenshot({ path: `${OUT}/frame-answer-tender-${size}.png`, fullPage: true });
+    check(/Should I take it on\?/.test(await words()), `${size}: tender: the page asks whether to take it on`, await words());
+    // Several of them are one row, called opportunities (Ray 2026-12-24).
+    await hub("/__set", { asks: { Boss: [found, { ...found, message: "m-10", answer_by: "2099-06-01", full: found.full.replace("PR2099001", "PR2099002").replace("2099-07-08", "2099-06-01") }] } }); await q.goto(SITE + "/handson", { waitUntil: "networkidle" });
+    check(/2 opportunities for you/.test(await words()) && /first closes 1 Jun 2099/.test(await words()) && !/found a tender/.test(await words()), `${size}: several finds: one row with their number`, await words()); await q.getByRole("link", { name: "Look at them" }).click(); await q.waitForURL(/answer/); await q.getByRole("button", { name: "Take it on" }).waitFor(); await picture("look-opportunities"); await hub("/__set", { asks: { Boss: [found] } });
+    // Errors: each opens beside the list, on a phone over it, and the list never moves (Ray 2026-12-23 and 24: "opens at bottom of list", "click another and it breaks").
+    await q.goto(SITE + "/handson/control/errors", { waitUntil: "networkidle" }); await picture("look-errors"); const row = (file) => q.locator(".board-list").getByRole("button").filter({ hasText: file }), side = q.getByRole("complementary", { name: "The open error" }), stands = () => q.evaluate(() => [scrollY, Math.round(document.querySelector(".board-list").getBoundingClientRect().top)].join()), shown = () => side.innerText().catch(() => "");
+    const was = await stands(); await row("wallet/book.py").click(); await q.waitForTimeout(400); const at = await side.boundingBox();
+    check(/req-102/.test(await shown()) && at && at.y >= 0 && at.y < 420 && at.x + at.width <= q.viewportSize().width && was === (await stands()), `${size}: errors: the details open in view and the list doesn't move`, JSON.stringify([at, was, await stands()])); await picture("look-errors-open");
+    if (size === "phone") { await side.getByRole("button", { name: /Next error/ }).click(); await q.waitForTimeout(300); check(/req-103/.test(await shown()), "phone: errors: Next error opens the next one", await shown()); await side.getByRole("button", { name: "Close" }).click(); await q.waitForTimeout(300); check(!(await side.isVisible()), "phone: errors: Close shows the list again"); }
+    await row("crm/lead.py").click(); await q.waitForTimeout(400); check(/req-101/.test(await shown()) && !/req-102/.test(await shown()) && (await row("wallet/book.py").isVisible()), `${size}: errors: a second one opens, and the first one closes`, await shown()); await picture("look-errors-second");
+    await side.getByRole("button", { name: "Mark as seen" }).click(); await q.waitForTimeout(500); check(/You have seen this one/.test(await shown()) && (await asked("control:error_mark_seen")).length === 1, `${size}: errors: marked as seen, it says so at once`, await shown());
+    if (size === "phone") await side.getByRole("button", { name: "Close" }).click(); await q.getByRole("button", { name: /^New/ }).first().click(); await q.waitForTimeout(200); check((await q.locator(".board-list li").count()) === 1, `${size}: errors: New shows only the new ones`); await q.getByRole("button", { name: /^All/ }).click(); await q.getByRole("searchbox", { name: "Search errors" }).fill("tenders"); await q.waitForTimeout(200); check((await q.locator(".board-list li").count()) === 1, `${size}: errors: the search finds one by its file`);
+    await q.goto(SITE + "/handson", { waitUntil: "networkidle" }); check(/Good (morning|afternoon|evening)/.test(await words()), `${size}: errors: left with one open, the next page is there`, await words());
+    await q.close(); await seen.close();
+    // How long a pressed page leaves the old one standing, with a server that takes 400 ms over each answer. The time is in the picture's name.
+    if (size === "computer") {
+      await hub("/__set", { slow: 400 }); await v.open("/handson");
+      for (const [name, words] of [["Errors", "What went wrong"], ["Feature switches", "Reaches each business"], ["Home", "Plans paid"]]) {
+        const from = Date.now(); await p.locator("aside").getByRole("link", { name: new RegExp(`^${name}`) }).first().click();
+        const first = p.waitForFunction((w) => [...document.querySelectorAll("main .shimmer")].some((e) => e.offsetParent) || document.querySelector("main").innerText.includes(w), words, { polling: 10 }).then(() => Date.now() - from), whole = p.waitForFunction((w) => document.querySelector("main").innerText.includes(w), words, { polling: 10 }).then(() => Date.now() - from);
+        const [a, b] = await Promise.all([first, whole]); await p.screenshot({ path: `${OUT}/time-${name.replace(/ /g, "-")}-first-${a}ms-page-${b}ms.png` }); check(a < 250, `computer: a page pressed in the menu answers at once: ${name}`, `${a} ms, the page itself ${b} ms`); await p.waitForTimeout(1500);
+      }
+      const again = Date.now(); await p.locator("aside").getByRole("link", { name: /^Errors/ }).first().click(); await p.getByText("wallet/book.py").waitFor(); const ms = Date.now() - again;
+      check(ms < 350, "computer: Errors opened again shows its rows before the server's new answer", `${ms} ms`);
+    }
+  });
+  if (size === "computer") await part(size, "signed in for more than ten minutes", async (v) => {
+    await v.open("/login"); await v.signIn("ann@made.example", "right-password"); await v.lands("/handson", "long signed in: opens"); await v.page.waitForLoadState("networkidle");
+    fs.writeFileSync(`${process.env.OUT}/clock`, String(11 * 60e3)); await v.page.waitForTimeout(400); await hub("/__set", { slow: 400 }); const was = (await asked("api.system.my_sdks")).length, from = Date.now();
+    await v.page.goto(SITE + "/handson", { waitUntil: "commit" }); await v.sees("Sales this month", "long signed in: the home is there", 20000); const ms = Date.now() - from, times = (await asked("api.system.my_sdks")).length - was; fs.rmSync(`${process.env.OUT}/clock`);
+    await v.page.screenshot({ path: `${OUT}/time-long-signed-in-${ms}ms-asked-${times}.png` }); check(times <= 1, "computer: long signed in: a page asks for the plan's parts once", `${times} times, ${ms} ms`);
   });
   await part(size, "an ended sign-in", async (v) => {
     await v.open("/handson/control/fleet"); await v.lands("/login", "signed out: asks to sign in"); await v.signIn("boss@made.example", "right-password"); await v.sees(/code/i, "the platform's people are asked for a code"); await v.looks("two factor code");
@@ -219,9 +291,9 @@ for (const size of [SIZE]) {
     await v.signIn("ann@made.example", "New-pass-22"); await v.lands("/handson", "forgotten password: the new one signs in");
   });
   await part(size, "the people of a business", async (v) => {
-    const press = (name) => v.page.getByRole("button", { name, exact: true }).click(), menu = async () => { if (size === "phone") await v.page.getByRole("button", { name: "Open menu" }).click(); }, sent = async (cmd) => (await asked(`api.sticks.${cmd}`)).length;
+    const press = (name) => v.page.getByRole("button", { name, exact: true }).click(), sent = async (cmd) => (await asked(`api.sticks.${cmd}`)).length;
     await v.open("/login"); await v.signIn("ann@made.example", "right-password"); await v.lands("/handson", "people: the owner signs in");
-    await menu(); await v.page.locator("#panel-menu").getByRole("link", { name: "People" }).click(); await v.lands("/handson/people", "people: the menu opens the page"); await v.sees("Who can sign in to Sunny", "people: it names the business");
+    if (size === "phone") { await v.page.locator(".panel-bar").getByRole("button", { name: "Business" }).click(); await v.page.getByRole("dialog", { name: "Business" }).getByRole("link", { name: "People" }).click(); } else await v.page.locator("aside").getByRole("link", { name: "People" }).click(); await v.lands("/handson/people", "people: the menu opens the page"); await v.sees("Who can sign in to Sunny", "people: it names the business");
     await v.sees("You, the owner", "people: the owner"); await v.sees("Works with Naledi", "people: a person and their Stick"); await v.sees(/lerato@made\.example\s+Hasn't answered\. The link stops on \d+ \w+\./, "people: who was invited"); await v.looks("people of a business");
     await press("Add a person"); await v.looks("add a person"); await press("Send the link"); await v.sees("Type their email first.", "people: no email, nothing sent"); check(await sent("invite_person") === 0, `${size}: people: and the server isn't asked`);
     await v.page.fill("input[name=email]", "sipho"); await press("Send the link"); await v.sees("That doesn't look like an email address.", "people: a wrong email says so"); await v.page.fill("input[name=email]", "ann@made.example"); await press("Send the link"); await v.sees("Somebody already signs in with this email", "people: a taken email says so");
@@ -233,7 +305,7 @@ for (const size of [SIZE]) {
   });
   await part(size, "people, for somebody who isn't the owner", async (v) => {
     await hub("/", { cmd: "api.user.accept_invite", payload: { key: "sunny.made-up-secret", name: "Lerato Moloi", password: "Lerato-pass-1" } });
-    await v.open("/login"); await v.signIn("lerato@made.example", "Lerato-pass-1"); await v.lands("/handson", "a member signs in"); await v.page.waitForTimeout(800); check(await v.page.locator("#panel-menu a[href='/handson/people']").count() === 0, `${size}: a member has no People in the menu`);
+    await v.open("/login"); await v.signIn("lerato@made.example", "Lerato-pass-1"); await v.lands("/handson", "a member signs in"); await v.page.waitForTimeout(800); check(await v.page.locator("a[href='/handson/people']").count() === 0, `${size}: a member has no People in the menu`);
     await v.open("/handson/people"); await v.sees("Only the owner of a business manages its people.", "a member who types the address reads why"); check(!/Sipho|ann@made/.test(await v.text()), `${size}: and sees nobody`);
   });
   await part(size, "a new person's link", async (v) => {
