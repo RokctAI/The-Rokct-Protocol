@@ -157,7 +157,7 @@ await part("misuse", async (v) => {
   let k = await kept(); check(!JSON.stringify([k.asked, k.chats, k.mails]).match(/4000 0000|me@made/), "a card number and an email address in a question are neither kept nor sent on", JSON.stringify(k.asked.map((a) => a.lines)));
   const other = await past({ do: "ask", text: "Hello?", who: ADULT }, "41.0.9.2", { "sec-fetch-site": "cross-site", origin: "https://evil.example" });
   check(other.status === 403, "another website can't use the chat", JSON.stringify(other));
-  const mine = k.chats[0].name, stolen = await past({ do: "ask", text: "Say again?", chat: mine.slice(0, -1) + "0" }, "41.0.9.3"); check(stolen.status === 417, "a guessed chat opens nothing", JSON.stringify(stolen));
+  const mine = k.chats[0].name, stolen = await past({ do: "ask", text: "Say again?", chat: mine.slice(0, -1) + (mine.endsWith("0") ? "1" : "0") }, "41.0.9.3"); check(stolen.status === 417, "a guessed chat opens nothing", JSON.stringify(stolen));
   await owner(); let refused = 0, went = 0, chat;
   for (let i = 0; i < 24; i++) { const r = await past({ do: "ask", text: `Question ${i}`, chat, who: chat ? undefined : ADULT }, "41.0.9.4"); if (r.status === 200) { went++; chat ??= r.said.chat; } else if (r.status === 429) refused++; }
   check(went === 20 && refused === 4 && (await kept()).asked.length === 20, "one visitor gets twenty questions a day and no more", `${went} ${refused}`);
