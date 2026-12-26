@@ -40,7 +40,8 @@ const picture = async (name, whole = false) => {
   await page.screenshot({ path: `${OUT}/${name}-${SIZE}.png`, fullPage: whole });
 };
 const hub = (path, body) => fetch(HUB + path, { method: "POST", body: JSON.stringify(body) }).then((r) => r.json());
-const later = () => page.waitForTimeout(61e3); // the site asks again after a minute
+let ahead = 0; // the site asks again after a minute, so its clock is moved on by two
+const later = async () => { fs.writeFileSync(`${process.env.OUT}/clock`, String((ahead += 120e3))); await page.waitForTimeout(400); };
 const fits = async (name) => check(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), `${name} fits the screen`);
 // "You can't apply for anything here" is the page saying no, so that sentence is taken out before looking for an offer.
 const without = (words) => words.replaceAll("You can't apply for anything here at the moment.", "");
@@ -56,7 +57,6 @@ try {
     await open("/landing"); await picture("landing-with-a-number", true);
     if (await page.locator("#costs").count()) { await page.locator("#costs").scrollIntoViewIfNeeded(); await page.waitForTimeout(900); await picture("costs"); }
     check(/never more than R1 050 or 15% of the loan/.test(said = await text()), "the limits of the law are named in full", said);
-    const before = errors.length; fs.writeFileSync(`${process.env.OUT}/clock`, "50000"); await page.waitForTimeout(400); await open("/landing"); await open("/login"); console.log(`      look: 50 s ahead ${errors.length - before} errors`); errors.length = before; fs.writeFileSync(`${process.env.OUT}/clock`, "0");
     const kept = { open: true, company: LENDER, number: "NCRCP00000" }, isShut = async () => { await open("/landing"); said = await text(); return /Polaris isn't\s+open\s+yet\./.test(said) && !OFFER.test(without(said)); };
     await hub("/__set", { lender: { open: false, company: null, number: null } }); await later();
     check(await isShut(), "the site closes by itself when the licence is taken out", said);
