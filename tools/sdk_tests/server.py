@@ -21,7 +21,10 @@ printed, like run.py next to it. Failure details go out sealed.
   server.py fetch WORK             -> clones the repos (GH_TOKEN, REFS)
   server.py needs WORK             -> installs what the server code asks for
   server.py test  REPO WORK [WORD] -> runs the tests, or only the files whose path holds WORD
-  server.py calls WORK             -> does the server know every call that an app or website names?
+  server.py fetch-apps WORK        -> the app repos too, in WORK_apps, with the SDKs beside them
+  server.py calls WORK             -> does the server know every call that an app or website names? Do two SDKs of one app
+                                      use the same name for two things (same_names.py)? And can every app still be put
+                                      together (../app_tests/fits.py)?
 
 A set is a folder of tests: every `<sdk>/pulsar/*tests`, every
 `<sdk>/nextjs/tests`, and the folders in EXTRA (with pytest). The old `frappe/` trees are
@@ -75,6 +78,17 @@ def fetch(work):
     twin = os.path.join(work, "users")
     if os.path.islink(twin):
         os.unlink(twin)
+
+
+def fetch_apps(work):
+    """The app repos hold copies of SDK code, so they stay out of WORK, where the calls are counted."""
+    beside = work + "_apps"
+    refs = json.loads(os.environ.get("REFS") or "{}")
+    os.environ["REFS"] = json.dumps({r: ref for r, ref in refs.items() if r in run.APPS})
+    run.REPOS = list(run.APPS)
+    run.fetch(beside)
+    for repo in REPOS:
+        os.symlink(os.path.join(work, repo), os.path.join(beside, repo))
 
 
 def needs(work):
@@ -225,7 +239,7 @@ def calls(work):
     run.say(f"RESULT calls: {'passed' if done.returncode == 0 else 'failed'}, {counts.group(0) if counts else 'no counts'}")
     if done.returncode:
         run.seal("FAILED calls\n" + said)
-    return int(done.returncode != 0) | web_pages(work)
+    return int(done.returncode != 0) | web_pages(work) | names(work) | fits(work)
 
 
 def web_pages(work):
@@ -239,6 +253,33 @@ def web_pages(work):
     return int(done.returncode != 0)
 
 
+def names(work):
+    """Would an app stop building because two of its SDKs use one name? The names stay sealed."""
+    done = subprocess.run([sys.executable, os.path.join(os.path.dirname(CHILD), "same_names.py"), work],
+                          stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    said = done.stdout.decode("utf-8", "replace")
+    counts = re.search(r"^\d+ apps, \d+ names that clash$", said, re.M)
+    run.say(f"RESULT names: {'passed' if done.returncode == 0 else 'failed'}, {counts.group(0) if counts else 'no counts'}")
+    if done.returncode:
+        run.seal("FAILED names (tools/sdk_tests/same_names.py)\n" + said)
+    return int(done.returncode != 0)
+
+
+def fits(work):
+    """Can every app still be put together? An app stops when a file of its own is older than the SDK's. Reasons stay sealed."""
+    if not os.path.isdir(work + "_apps"):
+        run.say("RESULT apps: failed, the app repos were not fetched")
+        return 1
+    done = subprocess.run([sys.executable, os.path.join(os.path.dirname(CHILD), os.pardir, "app_tests", "fits.py"), work + "_apps"],
+                          stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    said = done.stdout.decode("utf-8", "replace")
+    counts = re.search(r"^\d+ apps, \d+ can't be put together(: [\w ]+)?$", said, re.M)
+    run.say(f"RESULT apps: {'passed' if done.returncode == 0 else 'failed'}, {counts.group(0) if counts else 'no counts'}")
+    if done.returncode:
+        run.seal("FAILED apps (tools/app_tests/fits.py)\n" + said)
+    return int(done.returncode != 0)
+
+
 def main():
     what, *rest = sys.argv[1:]
     if what == "plan":
@@ -246,8 +287,8 @@ def main():
         return 0
     if what == "calls":
         return calls(os.path.abspath(rest[0]))
-    if what in ("fetch", "needs"):
-        {"fetch": fetch, "needs": needs}[what](os.path.abspath(rest[0]))
+    if what in ("fetch", "fetch-apps", "needs"):
+        {"fetch": fetch, "fetch-apps": fetch_apps, "needs": needs}[what](os.path.abspath(rest[0]))
         return 0
     return test(rest[0], os.path.abspath(rest[1]), rest[2] if len(rest) > 2 else "")
 

@@ -25,10 +25,13 @@ Every app is also opened each night on main (`ask.py --nightly` says what came o
 
 What is in it:
 
-- `apps.py`: puts an app together, builds it, prints the answer. A new app: add its repo to `APPS`.
+- `apps.py`: puts an app together, builds it, prints the answer. A new app: add its repo to `APPS` in `../sdk_tests/run.py`.
 - `open_app.py`: opens one APK on an emulator and judges it. Needs only Python and adb, so a release can use it on its own file.
 - `open_test.dart`: goes into the app for "steps" and looks at each page from the inside. The steps themselves are the tour's
   (`tour/app.tour.yaml` in the app, `templates/tour/` in the SDKs), so a new page in the tour is tested too.
+- `open_windows.py`: the same look at a Windows app: installs what people download, opens it, looks whether it stays open and
+  draws something, and takes it off again. `windows-app.yml` runs it on GitHub's Windows computer: by hand for the newest
+  published app, and when the tool changes. No release waits for it yet (agent queue item 741).
 - `known.json`: what is wrong today, by the start of its line, with the queue item that mends it. The nightly run fails when one
   is mended: take the line out then. A fault that
   doesn't show every time says "now and then" before its item. Never put a new fault in it without an item on the agent queue. A release

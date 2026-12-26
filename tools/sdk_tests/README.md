@@ -20,6 +20,12 @@ python3 tools/sdk_tests/ask.py comms agent --ref core=my-branch --ref agent=my-b
   test with `--test`, then frame each PNG with shared-workflows `scripts/render/render.py frame`.
 - `--windows` runs on a real Windows computer (GitHub's) with a screen, a mouse and browsers, not on Linux. For code that
   only Windows runs, such as `agent/dart/test/windows_hands_real_test.dart`; name the test with `--test`.
+- `--native agent` builds the Android code an SDK gives the apps (`<sdk>/dart/templates/android`) with the tests in
+  `<sdk>/dart/test/native/android`, and runs them on two emulators, Android 14 and 16. For what only a phone does: sound,
+  services, the web view, speech to text. Name no other SDK with it. What the tests note down comes back in the details.
+- `--zone Africa/Johannesburg` runs the tests as a phone in that time zone. GitHub's computers keep UTC, the server's clock,
+  so a time read in the wrong zone passes there and is two hours out in Musina. Use it when a change shows, sorts or enters
+  a time, and once more with a zone that has summer time (`America/New_York`).
 - `--tool-ref BRANCH` tries a change to this tool from a branch of this repo.
 - It waits nine minutes at most. Pick a longer run up again with `ask.py --read RUN_ID`.
 
@@ -50,8 +56,29 @@ every merge. To ask only that:
 python3 tools/sdk_tests/ask.py --calls --ref pay=my-branch
 ```
 
+When GitHub's line is long the command stops after nine minutes with "Still running". Ask the same again, on the same
+computer, and it goes on with the run it already started (`verify_pr.sh` too: "Run again" costs nothing). A push asks anew.
+
 The tool is `.rokct/tools/missing_calls.py` in the agent repo. Beside it stands the list of old misses, each under its queue
 item. That list only gets shorter. When it fails: merge the server part first, or take the button out.
+
+## Do two SDKs of one app use the same name?
+
+The same look answers `names` too. An app's main.dart sees all its SDKs at once, so when two of them make, say, a `PolicyPage`,
+the app stops building while the tests of both SDKs pass (21 December 2026, Polaris and Minilauncher). `same_names.py` reads the
+code of every app's SDKs and names such a pair before the merge. When it fails: give the newer one another name.
+
+## Can every app still be put together?
+
+The same look answers `apps`. Each app repo keeps its own copies of some of the SDKs' native files, and the composer stops when
+one of them is older than the SDK's, so a new line in core's `MainActivity.kt` can keep six apps from being released
+(24 December 2026). `../app_tests/fits.py` composes every app with the branches you named, without building it. When it fails,
+the details say per app which file and what to do: make a branch in each app, ask again with it, and merge the apps' branches
+right after the SDK's:
+
+```bash
+python3 tools/sdk_tests/ask.py --calls --ref core=my-branch --ref polaris=my-branch --ref radio=my-branch
+```
 
 ## A website in a real browser
 

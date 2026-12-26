@@ -167,12 +167,13 @@ def gate_sentences(args) -> int:
         )
         # Each sentence was already heard on its own. On a long stitched clip
         # the ASR drifts a word now and then, so the whole-clip check allows
-        # the near-miss sentences' own misses plus one word per 8 sentences;
-        # any miss allowed here flags the line for a listen.
+        # the near-miss sentences' own misses plus one word per 8 sentences,
+        # and never less than two; any miss allowed here flags the line for a
+        # listen. A sentence lost in the join is far more than that.
         asr_allow = 0
         if args.near_miss_words:
-            asr_allow = (
-                sum(b["err"] for b, t in zip(picks, tiers) if t == 3) + len(picks) // 8
+            asr_allow = sum(b["err"] for b, t in zip(picks, tiers) if t == 3) + max(
+                2, len(picks) // 8
             )
         gate = {
             "f0": lo <= fm["f0"] <= hi,
