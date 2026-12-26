@@ -212,6 +212,26 @@ class TextNorm(unittest.TestCase):
         ):
             self.assertGreater(word_errors(said, heard), 0, heard)
 
+    def test_a_number_ends_with_its_sentence(self):
+        for said, heard in (
+            ("minus sixty. Second quadrant", "minus 60, 2nd quadrant"),
+            ("is sine of thirty. Two solutions", "is sine of 30. Two solutions"),
+            ("three hundred and sixty: first family", "360, first family"),
+            ("the twenty-second term", "the 22nd term"),
+            ("zero comma eight. It is", "0, 8. It is"),
+        ):
+            self.assertEqual(word_errors(said, heard), 0, heard)
+        self.assertGreater(word_errors("the twenty-second", "the 20th, second"), 0)
+
+    def test_letters_of_a_sum(self):
+        said = "So y equals 2 x, and a x plus b y stays."
+        self.assertEqual(
+            model_text(said), "So why equals two x, and a x plus b why stays."
+        )
+        self.assertEqual(word_errors(said, model_text(said)), 0)
+        self.assertEqual(word_errors("sine alpha plus beta", "sine \u03b1 + \u03b2"), 0)
+        self.assertEqual(model_text("Say it by day."), "Say it by day.")
+
     def test_money(self):
         for shown, said, heard in (
             (
