@@ -56,6 +56,12 @@ python3 tools/sdk_tests/ask.py --calls --ref pay=my-branch
 The tool is `.rokct/tools/missing_calls.py` in the agent repo. Beside it stands the list of old misses, each under its queue
 item. That list only gets shorter. When it fails: merge the server part first, or take the button out.
 
+## Do two SDKs of one app use the same name?
+
+The same look answers `names` too. An app's main.dart sees all its SDKs at once, so when two of them make, say, a `PolicyPage`,
+the app stops building while the tests of both SDKs pass (21 December 2026, Polaris and Minilauncher). `same_names.py` reads the
+code of every app's SDKs and names such a pair before the merge. When it fails: give the newer one another name.
+
 ## A website in a real browser
 
 ```bash

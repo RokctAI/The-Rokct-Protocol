@@ -21,7 +21,8 @@ printed, like run.py next to it. Failure details go out sealed.
   server.py fetch WORK             -> clones the repos (GH_TOKEN, REFS)
   server.py needs WORK             -> installs what the server code asks for
   server.py test  REPO WORK [WORD] -> runs the tests, or only the files whose path holds WORD
-  server.py calls WORK             -> does the server know every call that an app or website names?
+  server.py calls WORK             -> does the server know every call that an app or website names? And do two SDKs of one app
+                                      use the same name for two things (same_names.py)?
 
 A set is a folder of tests: every `<sdk>/pulsar/*tests`, every
 `<sdk>/nextjs/tests`, and the folders in EXTRA (with pytest). The old `frappe/` trees are
@@ -225,7 +226,7 @@ def calls(work):
     run.say(f"RESULT calls: {'passed' if done.returncode == 0 else 'failed'}, {counts.group(0) if counts else 'no counts'}")
     if done.returncode:
         run.seal("FAILED calls\n" + said)
-    return int(done.returncode != 0) | web_pages(work)
+    return int(done.returncode != 0) | web_pages(work) | names(work)
 
 
 def web_pages(work):
@@ -236,6 +237,18 @@ def web_pages(work):
     run.say("RESULT usesticks.com's pages: " + ("passed" if done.returncode == 0 else "failed, some are missing and nobody said so"))
     if done.returncode:
         run.seal("FAILED usesticks.com's pages (tools/check_sticks_web.py)\n" + said)
+    return int(done.returncode != 0)
+
+
+def names(work):
+    """Would an app stop building because two of its SDKs use one name? The names stay sealed."""
+    done = subprocess.run([sys.executable, os.path.join(os.path.dirname(CHILD), "same_names.py"), work],
+                          stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    said = done.stdout.decode("utf-8", "replace")
+    counts = re.search(r"^\d+ apps, \d+ names that clash$", said, re.M)
+    run.say(f"RESULT names: {'passed' if done.returncode == 0 else 'failed'}, {counts.group(0) if counts else 'no counts'}")
+    if done.returncode:
+        run.seal("FAILED names (tools/sdk_tests/same_names.py)\n" + said)
     return int(done.returncode != 0)
 
 
