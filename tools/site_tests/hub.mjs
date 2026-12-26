@@ -15,6 +15,7 @@
  */
 // The platform, played for the site's tests: made-up people and plans, answers shaped as the real server gives them
 // (taken from it on 2026-12-23). Nothing is sent anywhere. The tests steer it at the addresses under /__.
+import { existsSync, readFileSync } from "node:fs";
 import http from "node:http";
 
 const RATE = 18; // rand for a dollar
@@ -22,7 +23,13 @@ const day = (n) => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
 const plan = (name, cost, more = {}) => ({ name, plan_name: name, item: name, cost, currency: "USD", billing_cycle: /Yearly/.test(name) ? "Yearly" : "Monthly",
   billing_interval: "Monthly", trial_period_days: 7, is_free_plan: 0, is_ai: 1, plan_type: "Tenant", plan_category: "rokct", category: "rokct",
   allow_self_subscription: 1, storage_quota_gb: 10, features: ["Unlimited Sticks"], ...more });
-const sold = (name, month, year, more) => [plan(`${name} (Monthly)`, month, more), plan(`${name} (Yearly)`, year, more)];
+const sold = (name, month, year, more) => [plan(`${name} (Monthly)`, month, { credits_a_month: month * 4, trial_credits: 20, ...more }), plan(`${name} (Yearly)`, year, { credits_a_month: month * 3, trial_credits: 20, ...more })];
+// Sunny's own plan as tenant.api.my_plan tells it (agent queue items 349, 706, 835), with made-up amounts: a bigger plan
+// starts today and gets the paid days, a smaller one starts when they end.
+const offer = (name, cycle, price, starts, days_added = 0) => ({ plan: `${name} (${cycle})`, name, cycle, price, credits: 40, storage_gb: 10, tenders: true, starts, starts_on: starts === "later" ? day(18) : day(0), today: starts === "now" ? price : 0, days_left: 18, days_added, next_payment_on: day(starts === "now" ? 31 + days_added : 18) });
+const MY_PLAN = { plan: "Pro (Monthly)", name: "Pro", cycle: "Monthly", state: "paid", price: 450, currency: "ZAR", next_payment_on: day(18), next_price: null, stops_on: null, can_keep: false, credits: 100, storage_gb: 10, pays_with: "payfast", manage_url: null, next_plan: null, can_change: true,
+  payments: [-13, -44].map((n) => ({ paid_on: day(n), amount: 450, currency: "ZAR", plan: "Pro", cycle: "Monthly" })),
+  offers: [offer("Basic", "Monthly", 180, "later"), offer("Pro", "Monthly", 450, "current"), offer("Team", "Monthly", 720, "now", 12), offer("Pro", "Yearly", 4050, "now", 24)] };
 const STICK = { id: "s-1", name: "Sipho", role: "Sales", color: "#D9714E", pronouns: "he" };
 const ask = (message, full, options) => ({ message, stick: STICK, asked_at: new Date(Date.now() - 36e5).toISOString(), question: full, site: null, answer_by: null, full, said: "", detail: "", draft: null,
   options: options.map(([id, label]) => ({ id, label })), typed: true, in_app: false });
@@ -39,10 +46,13 @@ const fresh = () => ({
   ]),
   coupons: { FREE30: { days: 30 }, CARD60: { days: 60, card: true }, PROONLY: { days: 14, plans: ["Pro (Monthly)"] }, OLD: { no: "That coupon has expired." }, USED: { no: "That coupon has been used up." } },
   names: new Set(["sunny bakery"]), left: new Set(["thandi@old-sunny.example"]),
-  signups: new Map(), codes: new Map(), cards: new Map([["good-card", { state: "open" }], ["ended-card", { state: "open", ended: true }], ["saved-card", { state: "saved" }], ["closed-card", { state: "ended" }]]),
+  signups: new Map(), codes: new Map(), cards: new Map([["good-card", { state: "open" }], ["ended-card", { state: "open", ended: true }], ["saved-card", { state: "saved" }], ["closed-card", { state: "ended" }], ["again-card", { state: "open", again: { cycle: "Monthly", credits: 100, credits_today: 80 } }], ["again-year", { state: "open", again: { cycle: "Yearly", credits: 100, credits_today: 100 } }], ["again-uncounted", { state: "open", again: { cycle: "Monthly" } }], ...(process.env.SHOW && existsSync(`${process.env.SHOW}/card.json`) ? [["shown", { state: "open", again: JSON.parse(readFileSync(`${process.env.SHOW}/card.json`, "utf8")) }]] : [])]),
   asks: { Boss: [ask("m-1", "Should I restart the server tonight?", [["a", "Restart at 22:00"], ["deny", "Not tonight"]])],
     Ann: [ask("m-2", "Should I send the quote for 120 rolls?", [["yes", "Send the email"], ["deny", "Don't send"]]), ask("m-3", "Which photo goes on Saturday's post?", [])] },
   balance: null, engineDown: false, seen: [],
+  // The business's credits as the Sticks server tells them (null: nothing counts them, as today), and the packs on sale.
+  credits: null, packs: [], packOwner: true, orders: new Map(),
+  myPlan: MY_PLAN,
   resets: new Map(), fails: new Map(), calls: [], down: false, slow: 0, n: 0,
 });
 let S = fresh();
@@ -103,8 +113,9 @@ const answers = {
     const who = S.people.get(c.email); S.people.delete(c.email); S.people.set(email, { ...who, email });
     Object.assign(c, { email, before: null, code: String(100000 + ((++S.n * 7919) % 899999)), tries: 3, sent: Date.now(), old: false }); return { sent: true, resend_after: 60, both_work: false }; },
   "control:coupon_card_page": (p) => { const c = S.cards.get(p.t); if (!c) return { ok: false, reason: "unknown" }; if (c.state !== "open") return { ok: false, reason: c.state };
+    if (c.again) return { ok: true, pay_again: true, business: "Sunny", plan: "Pro", price: rand(S.plans[2]), currency: "ZAR", closed: true, ...c.again };
     return { ok: true, business: "Sunny", plan: "Pro", price: rand(S.plans[2]), currency: "ZAR", cycle: "Monthly", free_until: c.ended ? day(-2) : day(3), first_charge_on: c.ended ? day(1) : day(4), ended: !!c.ended }; },
-  "control:coupon_card_checkout": (p) => { const info = answers["control:coupon_card_page"](p); return info.ok ? { ok: true, payment: checkout({ return_url: `${process.env.SITE}/card/done`, cancel_url: `${process.env.SITE}/card?t=${p.t}`, m_payment_id: `card-${p.t}`, amount: "0.00", item_name: "Sunny - Pro (Monthly)", billing_date: info.first_charge_on, recurring_amount: info.price }) } : info; },
+  "control:coupon_card_checkout": (p) => { const info = answers["control:coupon_card_page"](p); return info.ok ? { ok: true, payment: checkout({ return_url: `${process.env.SITE}/card/done`, cancel_url: `${process.env.SITE}/card?t=${p.t}`, m_payment_id: `card-${p.t}`, amount: info.pay_again ? info.price : "0.00", item_name: "Sunny - Pro (Monthly)", billing_date: info.first_charge_on ?? day(0), recurring_amount: info.price }) } : info; },
   "api.platform.sign_in_at": (p) => { const usr = String(p.usr).trim().toLowerCase(), who = S.people.get(usr); if ((S.fails.get(usr) ?? 0) >= 5) throw new No(429, "too many failed logins, try again later");
     if (!who || who.pw !== p.pwd) { S.fails.set(usr, (S.fails.get(usr) ?? 0) + 1); throw new No(401, "invalid login"); } return { site: `https://${who.site ?? "platform"}.usesticks.com` }; },
   "api.user.login": (p, h) => { const who = S.people.get(String(p.usr).trim().toLowerCase()); if (!who || who.pw !== p.pwd || h["x-test-host"] !== `${who.site ?? "platform"}.usesticks.com`) return say("Invalid credentials", 401);
@@ -116,6 +127,11 @@ const answers = {
     S.resets.set(usr, { ...r, code: String(100000 + ((++S.n * 7919) % 899999)) }); return say("If a user with this email/phone exists, a password reset code has been sent."); },
   "api.user.forgot_password_confirm": (p) => { const usr = String(p.email).trim().toLowerCase(), r = S.resets.get(usr), who = S.people.get(usr); if (r && ++r.tries > 10) return say("Too many requests, try again later", 429);
     if (!r?.code || r.code !== p.verify_code || !who) return say("Invalid or expired verification code", 400); r.code = null; who.pw = p.password; return say("Password updated successfully"); },
+  "tenant.api.my_plan": (p, h) => { whose(h); return S.myPlan; },
+  "tenant.api.change_my_plan": (p, h) => { whose(h); const o = S.myPlan.offers.find((x) => x.plan === p.plan); if (!o) throw new No(404, "not found"); if (Number(p.today) !== o.today) return { problem: "The price changed since you opened this page. Open it again to see today's." };
+    return { payment: checkout({ return_url: `${process.env.SITE}/handson/plan?done=${o.starts === "now" ? "changed" : "planned"}`, cancel_url: `${process.env.SITE}/handson/plan?done=left`, m_payment_id: `plan-${++S.n}`, amount: o.today.toFixed(2), item_name: `Sunny - ${o.plan}`, billing_date: o.next_payment_on, recurring_amount: o.price.toFixed(2) }) }; },
+  "tenant.api.stop_my_plan": (p, h) => { whose(h); S.myPlan = { ...S.myPlan, stops_on: S.myPlan.next_payment_on, next_payment_on: null, can_keep: true }; return { ok: true }; },
+  "tenant.api.keep_my_plan": (p, h) => { whose(h); S.myPlan = MY_PLAN; return { ok: true }; },
   "tenant.api.get_subscription_details": () => ({ plan: "Pro (Monthly)", status: "Active", is_free_plan: 0, is_ai: 1, modules: ["rokct"] }),
   // The signed-in home: figures, and the way to the Sticks server.
   "api.platform.spaces": (p, h) => { const { site } = whose(h); return { spaces: [site ? { space: site, name: "Sunny Shop", current: true } : { space: "sticks-platforms", name: "Sticks Platforms", current: false }] }; },
@@ -131,7 +147,7 @@ const answers = {
     return { features: keys, plans: Object.entries(on).map(([name, n]) => ({ name, plan_name: name, features: Object.fromEntries(keys.map((k, i) => [k, i < n])) })), tenants: [{ name: "sub-1", site_name: "sunny.usesticks.com", plan: "Pro" }],
       overrides: [{ name: "sub-1", site_name: "sunny.usesticks.com", customer: "Sunny Shop", plan: "Pro", overrides: { hands_on: "On" } }] }; },
   "control:fleet_board": (p, h) => { staff(h); return { servers: [{ name: "server-1", dockers_count: 1, sites_count: 14, red: 0 }], dockers: [{ name: "d1", docker_type: "tenant", server: "server-1", state: "running", health: "green", settings_revision_desired: 3, settings_revision_applied: 3 }] }; },
-  "api.system.my_sdks": () => ({ sdks: ["agent", "crm", "wallet"] }),
+  "api.system.my_sdks": () => ({ sdks: ["agent", "crm", "wallet", "subscriptions"] }),
 };
 const whose = (h) => { const who = [...S.people.values()].find((x) => h.authorization === `token K${x.first}:S${x.first}`); if (!who) throw new No(401, "login required"); return who; };
 const staff = (h) => { if (whose(h).site) throw new No(403, "not permitted"); };
@@ -144,17 +160,31 @@ function sticks(path, auth, b) {
   if (path === "/internal/home") return { waiting: { count: open.length, first: open[0] ?? null }, credits, tasks: { open: 5, doing: 2 }, ...(auth === "Bearer EBoss" ? { platform: { credits, claude_spent_usd: 80 } } : {}) };
   if (path === "/internal/waiting") return { items: open };
   if (path === "/internal/waiting/answer") { const i = open.findIndex((x) => x.message === b.message); if (i < 0) throw new No(409, "not_waiting"); open.splice(i, 1); return { answered: true }; }
+  // No credits counted: no balance in the answer and no pack on sale.
+  if (path === "/internal/credits") return { state: "ok", ...S.credits };
+  if (path === "/internal/credits/packs") return { packs: S.credits ? S.packs : [] };
+  if (path === "/internal/credits/checkout") {
+    if (!S.packOwner) throw new No(403, "owner_only");
+    const pack = S.packs.find((x) => x.product_id === b.product_id && x.web_price_zar); if (!pack) throw new No(402, "unknown_pack");
+    const order = `pf:order-${++S.n}`; S.orders.set(order, { ...pack, paid: false });
+    return { ok: true, order, checkout: { url: "https://sandbox.payfast.co.za/eng/process", fields: { merchant_id: "10000100", m_payment_id: order.slice(3), amount: pack.web_price_zar, item_name: `Sticks credits: ${pack.credits}`, signature: "made-up" } } };
+  }
+  if (path === "/internal/credits/top_up") {
+    const o = S.orders.get(b.purchase_token); if (!o?.paid || o.product_id !== b.product_id) throw new No(402, "purchase_not_valid");
+    if (!o.added) { o.added = true; S.credits = { ...S.credits, state: "ok", balance: S.credits.balance + o.credits, percent: 10 }; }
+    return { ok: true, added: o.credits, balance: S.credits.balance };
+  }
   throw new No(404, "not found");
 }
 const steer = {
-  "/__reset": () => { S = fresh(); return "ok"; }, "/__calls": () => S.calls, "/__set": (b) => Object.assign(S, b) && "ok",
+  "/__reset": () => { S = fresh(); return "ok"; }, "/__calls": () => S.calls, "/__set": (b) => Object.assign(S, b) && "ok", "/__state": (b) => S[b.key],
   "/__price": (b) => { S.plans.find((x) => x.plan_name === b.plan).cost = b.cost; return "ok"; },
   "/__code": (b) => [...S.codes.values()].filter((c) => c.email === b.email).at(-1)?.code ?? null,
   "/__reset_code": (b) => S.resets.get(b.email)?.code ?? null,
   "/__later": (b) => { [...S.codes.values()].filter((c) => c.email === b.email).at(-1).sent = 0; return "ok"; }, // a minute after the code was sent
   "/__expire": (b) => { [...S.codes.values()].filter((c) => c.email === b.email).at(-1).old = true; return "ok"; },
   // What PayFast tells the server: paid, cancelled, or that the account could not be made yet.
-  "/__payfast": (b) => { if (b.id.startsWith("card-")) { S.cards.delete(b.id.slice(5)); return "ok"; } const r = S.signups.get(b.id); if (b.what === "paid") make(r); else if (b.what === "cancelled") r.state = "Cancelled"; else if (b.what === "late") r.state = "Paid"; else if (b.what === "failed") Object.assign(r, { state: "Setup Failed", message: "made up" }); return "ok"; },
+  "/__payfast": (b) => { if (S.orders.has(`pf:${b.id}`)) { S.orders.get(`pf:${b.id}`).paid = b.what === "paid"; return "ok"; } if (b.id.startsWith("card-")) { S.cards.delete(b.id.slice(5)); return "ok"; } const r = S.signups.get(b.id); if (b.what === "paid") make(r); else if (b.what === "cancelled") r.state = "Cancelled"; else if (b.what === "late") r.state = "Paid"; else if (b.what === "failed") Object.assign(r, { state: "Setup Failed", message: "made up" }); return "ok"; },
 };
 http.createServer((req, res) => {
   let raw = ""; req.on("data", (c) => (raw += c)); req.on("end", async () => {

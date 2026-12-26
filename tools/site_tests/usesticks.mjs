@@ -20,7 +20,7 @@ import fs from "node:fs";
 import { createRequire } from "node:module";
 
 const { chromium } = createRequire(process.env.TOOLS + "/package.json")("playwright");
-const { SITE, HUB, SIZE } = process.env, OUT = `${process.env.OUT}/build/render`;
+const { SITE, HUB, SIZE, SHOW } = process.env, OUT = `${process.env.OUT}/build/render`;
 const KNOWN = JSON.parse(fs.readFileSync(new URL("./known.json", import.meta.url), "utf8")).usesticks ?? {};
 const SIZES = { phone: { width: 390, height: 844 }, computer: { width: 1440, height: 900 } };
 const PW = "Chosen-pass1";
@@ -210,13 +210,48 @@ for (const size of [SIZE]) {
   await part(size, "a business's home", async (v) => {
     await v.open("/login"); await v.signIn("ann@made.example", "right-password"); await v.lands("/handson", "a business owner's home opens"); await v.sees("Should I send the quote for 120 rolls?", "home: the question that waits longest");
     await v.sees(/R\s?54[,\s]400/, "home: sales this month"); await v.sees(/R\s?12[,\s]650/, "home: what is owed"); await v.sees("1,268", "home: credits used"); await v.looks("home of a business");
-    check(!/suppliers|Anthropic|Servers running/.test(await v.page.content()), `${size}: home: a business sees nothing of the platform's`);
+    check(!/suppliers|Anthropic|Servers running|Plans paid/.test(await v.page.content()), `${size}: home: a business sees nothing of the platform's`);
     await v.sees(/Good (morning|afternoon|evening)/, "home: greets"); await v.sees(/things wait for you/, "home: says how many things wait"); await v.sees("3 invoices are late", "home: late invoices wait too");
     await v.page.getByRole("button", { name: "Send the email" }).click(); await v.sees("Your answer is sent", "answered on the home: says that it is sent"); await v.sees("Which photo goes on Saturday's post?", "answered on the home: the next question comes first"); check(v.at() === "/handson?sent=1", `${size}: answered on the home: still on the home`, v.at());
     check((await asked("/internal/waiting/answer")).at(-1)?.payload.message === "m-2", `${size}: answered: the answer reached the Stick`);
     await v.page.getByRole("link", { name: "Answer", exact: true }).first().click(); await v.lands("/handson/answer", "home: Answer opens the question"); await v.looks("answer a Stick"); await v.page.fill("textarea", "The bread rack"); await v.page.getByRole("button", { name: "Send", exact: true }).click(); await v.sees("Nothing is waiting for your answer", "answered in own words: nothing waits any more");
     check((await asked("/internal/waiting/answer")).at(-1)?.payload.text === "The bread rack", `${size}: answered in own words: the words reached the Stick`);
     await hub("/__set", { engineDown: true }); await v.open("/handson"); await v.sees("We couldn't reach your Sticks", "home: says so when the Sticks can't be reached"); check(/54[,\s]400/.test(await v.text()), `${size}: home: and still shows the other figures`);
+  });
+  await part(size, "buying credits", async (v) => {
+    const packs = [{ product_id: "p-small", credits: 20, web_price_zar: "11.00" }, { product_id: "p-app", credits: 30 }, { product_id: "p-large", credits: 60, web_price_zar: "33.00" }], soon = new Date(Date.now() + 9 * 864e5).toISOString();
+    await v.open("/handson/credits"); await v.lands("/login", "credits: signed out: asks to sign in");
+    await v.signIn("ann@made.example", "right-password"); await v.lands("/handson/credits", "credits: and goes on to them"); await v.sees("aren't counted right now", "credits: nothing to buy while none are counted");
+    // No pack on sale: nothing offers one, and the page says when new credits come.
+    await hub("/__set", { credits: { state: "out", balance: 0, percent: 100, renews_at: soon }, packs: [] });
+    await v.open("/handson"); await v.sees("You have used all your credits", "home: no pack on sale: says that the credits are used up"); check(!(await v.page.getByRole("link", { name: "Top up" }).count()), `${size}: home: and offers none`);
+    await v.open("/handson/credits"); await v.sees(/carry on by themselves on \d/, "credits: no pack on sale: when they come by themselves"); await v.sees("aren't on sale right now", "credits: and nothing to buy"); check(!(await v.page.getByRole("button", { name: /^Pay R/ }).count()), `${size}: credits: no Pay button`); await v.looks("credits with nothing on sale");
+    await hub("/__set", { packs });
+    await v.open("/handson"); await v.sees("You have used all your credits", "home: says that the credits are used up"); await v.sees("things wait for you", "home: and that questions wait"); await v.sees("Should I send the quote for 120 rolls?", "home: and shows them under it"); await v.looks("home with no credits left");
+    await v.page.getByRole("link", { name: "Top up" }).click(); await v.lands("/handson/credits", "credits: Top up opens them"); await v.sees(/Your Sticks carry on by themselves when you top up, or on \d/, "credits: what happens next"); await v.sees("R33", "credits: the packs with their prices"); check(!/30 credits/.test(await v.text()), `${size}: credits: a pack that only the app sells isn't here`); await v.looks("top up credits");
+    await v.page.getByText("60 credits").click(); await v.page.getByRole("button", { name: "Pay R33" }).dblclick(); await v.page.waitForURL(/payfast/, { timeout: 8000 }).catch(() => {});
+    const f = v.payments.at(-1); check(f?.amount === "33.00" && (await asked("/internal/credits/checkout")).length === 1, `${size}: credits: pressed twice, PayFast is asked once, for the pack that was picked`, JSON.stringify(f));
+    await v.open("/credits/paid?left=1"); await v.lands("/handson/credits", "credits: left PayFast: back to them"); await v.sees("Nothing was charged", "credits: and says that nothing was charged");
+    await v.page.getByText("60 credits").click(); await v.page.getByRole("button", { name: "Pay R33" }).click(); await v.page.waitForURL(/payfast/, { timeout: 8000 }).catch(() => {});
+    await v.open("/credits/paid"); await v.lands("/handson/credits", "credits: paid: back to them"); await v.sees("PayFast is telling us about your payment", "credits: waits for PayFast's word"); check(/You have used all your credits/.test(await v.text()), `${size}: credits: nothing is added before it`);
+    await hub("/__payfast", { id: v.payments.at(-1).m_payment_id, what: "paid" }); await v.sees("Your credits are in", "credits: they are in", 12000); await v.sees(/Credits left\s+60/i, "credits: and counted"); await v.looks("credits are in");
+    await v.open("/credits/paid"); await v.sees("Go back to the Sticks app", "credits: bought in the app: says where to go"); await v.looks("credits bought in the app");
+    await v.open("/handson"); await v.sees("Should I send the quote for 120 rolls?", "home: the questions are first again"); await v.page.getByRole("link", { name: /Credits used/ }).click(); await v.lands("/handson/credits", "home: Credits used opens the credits");
+    await hub("/__set", { packOwner: false }); await v.page.getByRole("button", { name: "Pay R11" }).click(); await v.sees("Only the owner of the business can buy credits", "credits: only the owner buys");
+  });
+  // Ray 2026-12-23: "Yes, build all three", and to stopping a plan "Yes, build it".
+  await part(size, "a business's plan", async (v) => {
+    const p = v.page, press = (name) => p.getByRole("button", { name }).click();
+    await v.open("/handson/plan"); await v.lands("/login", "plan: signed out: asks to sign in"); await v.signIn("ann@made.example", "right-password"); await v.lands("/handson/plan", "plan: and goes on to it");
+    await v.sees(/R\s?450\s*\/pm/, "plan: what it costs"); await v.sees("What you paid", "plan: what was paid"); await v.sees("Next payment", "plan: the next payment"); await v.looks("your plan");
+    await p.getByRole("link", { name: "Change plan" }).click(); await v.lands("/handson/plan/change", "plan: Change plan opens the plans"); await v.sees("Your plan now", "plan: the plan of now is marked"); await v.looks("change plan"); await p.getByRole("link", { name: "Yearly" }).click(); await v.sees("/year", "plan: and by the year"); await v.looks("change plan by the year");
+    await v.open("/handson/plan/change?to=Team%20(Monthly)"); await v.sees("Team starts today", "plan: a bigger one starts today"); await v.sees("12 days", "plan: with the paid days on it"); await v.looks("change to a bigger plan");
+    await press(/^Pay R/); let f = await v.toPayfast("plan: goes to PayFast"); check(f?.amount === "720.00" && f?.recurring_amount === "720.00", `${size}: plan: PayFast gets the price on the button`, JSON.stringify(f));
+    await v.open("/handson/plan?done=left"); await v.sees("Nothing was taken and your plan is the same", "plan: left PayFast: says so");
+    await v.open("/handson/plan/change?to=Basic%20(Monthly)"); await v.sees(/Basic starts on \d/, "plan: a smaller one starts later"); await v.looks("change to a smaller plan"); await p.locator("main form button, main button.hub-btn").last().click(); f = await v.toPayfast("plan: the smaller one goes to PayFast too"); check(f?.amount === "0.00" && f?.recurring_amount === "180.00", `${size}: plan: and takes nothing today`, JSON.stringify(f));
+    await v.open("/handson/plan"); await p.getByRole("link", { name: "Stop my plan" }).click(); await v.lands("/handson/plan/stop", "plan: Stop my plan asks first"); await v.looks("stop my plan"); await p.locator("main button").first().click(); await v.sees("Nothing more will be taken", "plan: stopped"); await v.sees(/Pro stops on \d/, "plan: and says until when"); await v.looks("a stopped plan");
+    await press(/Stay on Pro/); await v.sees("You keep the plan you have", "plan: Stay on Pro takes it back"); check((await asked("tenant.api.stop_my_plan")).length === 1 && (await asked("tenant.api.keep_my_plan")).length === 1, `${size}: plan: each was asked once`);
+    await hub("/__set", { myPlan: { ...(await hub("/__state", { key: "myPlan" })), can_change: false } }); await v.open("/handson/plan"); await v.sees("Only the owner of the business can change the plan", "plan: a worker can only read it"); check(!(await p.getByRole("link", { name: /Change plan|Stop my plan/ }).count()), `${size}: plan: and has no way to change it`);
   });
   await part(size, "the platform's home", async (v) => {
     await v.open("/login"); await v.signIn("boss@made.example", "right-password"); await v.page.fill("#two_factor_code", "123456"); await v.page.getByRole("button", { name: /^sign in/i }).click(); await v.lands("/handson", "the platform's home opens");
@@ -301,6 +336,19 @@ for (const size of [SIZE]) {
     const b = v.page.getByRole("button", { name: "Save my card" }); await hub("/__set", { slow: 500 }); await b.dblclick(); const f = await v.toPayfast("card: goes to PayFast"); check(f?.amount === "0.00" && f?.recurring_amount === "450.00", `${size}: card: what PayFast gets is what the page said`, JSON.stringify(f)); check((await asked("control:coupon_card_checkout")).length === 1, `${size}: card: pressed twice, asked once`); await hub("/__set", { slow: 0 });
     await v.open("/card/done"); await v.sees("Thanks, that's done", "card: thanks"); await v.looks("card done");
     for (const [t, words] of [["ended-card", "Bring your Sticks back"], ["saved-card", "Your card is already saved"], ["closed-card", "This account is closed"], ["nobody", "This link no longer works"], ["", "This link no longer works"]]) { await v.open(`/card?t=${t}`); await v.sees(words, `card ${t || "with no link"}: ${words}`); }
+  });
+  // Somebody whose plan is no longer paid. What they used meanwhile is out of the first number, and the page doesn't say so (Ray 2026-12-23).
+  await part(size, "paying again", async (v) => {
+    await v.open("/card?t=again-card"); await v.sees("Bring your Sticks back", "paying again: the page opens");
+    await v.sees("Pro, R 450 for a full month. You start with 80 credits today, and 100 every month after.", "paying again: what they get for the price"); await v.looks("paying again");
+    check(!/minus|debt|\bowe|(come|taken) off/i.test(await v.text()), `${size}: paying again: nothing sounds like a debt`, await v.text());
+    await v.page.getByRole("button", { name: /^Pay R/ }).click(); const f = await v.toPayfast("paying again: goes to PayFast"); check(f?.amount === "450.00" && f?.recurring_amount === "450.00", `${size}: paying again: PayFast gets the price on the page`, JSON.stringify(f));
+    await v.open("/card?t=again-year"); await v.sees("Pro, R 450 for a full year. You start with 100 credits today, and 100 every month after.", "paying again: a plan by the year, nothing used");
+    await v.open("/card?t=again-uncounted"); await v.sees("Pay R 450", "paying again: opens while credits aren't counted"); check(!/credits/.test(await v.text()), `${size}: paying again: says nothing of credits while they aren't counted`, await v.text());
+  });
+  if (SHOW && size === "phone") await part(size, "pictures for the owner", async (v) => {
+    for (const name of fs.readdirSync(SHOW).filter((n) => n.endsWith(".html"))) { await v.page.setContent(fs.readFileSync(`${SHOW}/${name}`, "utf8")); await v.looks(`shown ${name.slice(0, -5)}`); }
+    if (fs.existsSync(`${SHOW}/card.json`)) { await v.open("/card?t=shown"); await v.looks("shown card"); }
   });
   await part(size, "a forgotten password", async (v) => {
     const box = (name) => v.page.locator(`input[name=${name}]`).locator("visible=true"), press = (name) => v.page.getByRole("button", { name }).click();
@@ -391,7 +439,7 @@ await part(SIZE, "a tender's contact", async (v) => {
 });
 if (SIZE === "computer") await part(SIZE, "every link", async (v) => {
   const shown = [], scripts = new Set();
-  const seen = new Map(["/", "/login", "/register", "/card", "/card/done", "/register/paid", "/funding", "/blog", "/link-workspace", "/forgot-password"].map((p) => [p, "typed"])), todo = [...seen.keys()], bad = [];
+  const seen = new Map(["/", "/login", "/register", "/card", "/card/done", "/credits/paid", "/register/paid", "/funding", "/blog", "/link-workspace", "/forgot-password"].map((p) => [p, "typed"])), todo = [...seen.keys()], bad = [];
   while (todo.length) { const path = todo.shift(); const r = await v.ctx.request.get(SITE + path, { maxRedirects: 0 }); if (r.status() >= 400) { bad.push(`${path} from ${seen.get(path)}: ${r.status()}`); continue; } if (r.status() >= 300 || !(r.headers()["content-type"] ?? "").includes("html")) continue;
     const html = await r.text(); for (const a of plain(html)) shown.push(`${path}: ${a}`); for (const m of html.matchAll(/\/_next\/static\/[^"'\\ ]+\.js/g)) scripts.add(m[0]);
     const ids = new Set([...html.matchAll(/ id="([^"]+)"/g)].map((m) => m[1])); for (const m of html.replace(/<script[\s\S]*?<\/script>/g, "").matchAll(/<a [^>]*href="([^"]*)"/g)) { const h = m[1].replace(/&amp;/g, "&"); if (/^(https?|mailto|tel):/.test(h)) continue; if (h === "" || h === "#") bad.push(`an empty link on ${path}`); else if (h[0] === "#") ids.has(h.slice(1)) || bad.push(`${h} on ${path}`); else { const u = h.split("#")[0] || "/"; if (!seen.has(u) && seen.size < 150) { seen.set(u, path); todo.push(u); } } } }
