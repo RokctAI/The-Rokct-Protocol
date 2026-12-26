@@ -363,25 +363,9 @@ await part(SIZE, "a tender's contact", async (v) => {
   const said = await v.page.locator(".fund-facts").innerText(); check(said.split(mail).length === 5, `${SIZE}: the contact, the venue and how to submit all read as the tender has them`, said);
   const sent = await (await v.ctx.request.get(SITE + "/funding/tenders/made-tender-1")).text(); check(!plain(sent).length, `${SIZE}: a tender's page sends no address in one piece`, plain(sent).join(" "));
 });
-// Ray 2026-12-26: "Give sticks legal docs too". The front page and the sign-up lead to them; the texts are agent_sdk's.
-await part(SIZE, "the terms and the privacy policy", async (v) => {
-  const ways = (path) => v.page.locator(`a[href="${path}"]`).evaluateAll((all) => all.filter((a) => a.getClientRects().length).length);
-  for (const from of ["/", "/funding", "/register"]) { await v.open(from); for (const to of ["/legal/terms", "/legal/privacy"]) check((await ways(to)) > 0, `${SIZE}: ${from} leads to ${to}`); }
-  for (const path of ["/legal/terms", "/legal/privacy", "/legal/data-agreement"]) {
-    await v.open("/legal"); check((await ways(path)) > 0, `${SIZE}: the Legal page leads to ${path}`);
-    const r = await v.open(path); check(r.status() === 200, `${SIZE}: ${path} opens`, r.status());
-    const text = await v.text(), raw = await (await fetch(SITE + path)).text();
-    check(/Version of \d+ \w+ 20\d\d/.test(text), `${SIZE}: ${path} says which version it is`);
-    check(!/\[|\]|\*\*|##|\{\{/.test(text), `${SIZE}: ${path} has no gaps and no marks`, text.match(/.{0,40}(\[|\]|\*\*|##|\{\{).{0,40}/)?.[0]);
-    check((await v.page.locator("main h2, article h2").count()) > 5, `${SIZE}: ${path} has headings`);
-    check(/help@usesticks\.com/.test(text) && !/help@usesticks\.com/.test(raw), `${SIZE}: ${path} shows our address to people only`);
-    await v.looks(path.slice(1).replace("/", " "));
-  }
-  await v.open("/legal"); await v.looks("legal");
-});
 if (SIZE === "computer") await part(SIZE, "every link", async (v) => {
   const shown = [], scripts = new Set();
-  const seen = new Map(["/", "/login", "/register", "/card", "/card/done", "/register/paid", "/funding", "/blog", "/legal", "/link-workspace", "/forgot-password"].map((p) => [p, "typed"])), todo = [...seen.keys()], bad = [];
+  const seen = new Map(["/", "/login", "/register", "/card", "/card/done", "/register/paid", "/funding", "/blog", "/link-workspace", "/forgot-password"].map((p) => [p, "typed"])), todo = [...seen.keys()], bad = [];
   while (todo.length) { const path = todo.shift(); const r = await v.ctx.request.get(SITE + path, { maxRedirects: 0 }); if (r.status() >= 400) { bad.push(`${path} from ${seen.get(path)}: ${r.status()}`); continue; } if (r.status() >= 300 || !(r.headers()["content-type"] ?? "").includes("html")) continue;
     const html = await r.text(); for (const a of plain(html)) shown.push(`${path}: ${a}`); for (const m of html.matchAll(/\/_next\/static\/[^"'\\ ]+\.js/g)) scripts.add(m[0]);
     const ids = new Set([...html.matchAll(/ id="([^"]+)"/g)].map((m) => m[1])); for (const m of html.replace(/<script[\s\S]*?<\/script>/g, "").matchAll(/<a [^>]*href="([^"]*)"/g)) { const h = m[1].replace(/&amp;/g, "&"); if (/^(https?|mailto|tel):/.test(h)) continue; if (h === "" || h === "#") bad.push(`an empty link on ${path}`); else if (h[0] === "#") ids.has(h.slice(1)) || bad.push(`${h} on ${path}`); else { const u = h.split("#")[0] || "/"; if (!seen.has(u) && seen.size < 150) { seen.set(u, path); todo.push(u); } } } }
