@@ -22,13 +22,15 @@ PROTOCOL_REF, verifies their SHA-256, then executes the composer locally.
 import hashlib, os, sys, subprocess, tempfile, time, urllib.request
 
 # A CI runner can lose its connection to raw.githubusercontent.com for a few
-# seconds (TLS handshake or read timeouts). One failed read must not look like
-# a missing composer, so each script is tried several times before giving up.
-FETCH_ATTEMPTS = 4
+# seconds (TLS handshake or read timeouts), and that server can be busy for a
+# minute (503, 2026-12-26). One failed read must not look like a missing
+# composer, so each script is tried for a minute and a half before giving up.
+FETCH_ATTEMPTS = 7
+FETCH_MAX_DELAY_SECONDS = 30
 FETCH_TIMEOUT_SECONDS = 30
 
 # Pinned by tools/gen_protocol_lock.py - do not edit these constants by hand.
-PROTOCOL_REF = "94ffe5c8811ecf9d3730845d7b0005fecec2c40a"
+PROTOCOL_REF = "16a273374ca5b27b150b8db607a5e87326b69d4e"
 COMPOSER_PATH = "core/utils/flutter/sdk_composer.py"
 INSTALLER_BASE_PATH = "core/utils/flutter/sdk_installer_base.py"
 GITHUB_RAW_BASE = (
@@ -61,7 +63,7 @@ def fetch_script(path):
         except Exception as exc:  # network, TLS, timeout or HTTP error
             last_error = repr(exc)
         if attempt < FETCH_ATTEMPTS:
-            time.sleep(2**attempt)
+            time.sleep(min(2**attempt, FETCH_MAX_DELAY_SECONDS))
     if data is None:
         print(
             f"[compose] Could not fetch {path} at {PROTOCOL_REF} after "
