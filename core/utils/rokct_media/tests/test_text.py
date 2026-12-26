@@ -156,7 +156,7 @@ class TextNorm(unittest.TestCase):
     def test_model_text(self):
         self.assertEqual(
             model_text("8 percent is 0,08, never 8."),
-            "eight percent is zero comma zero eight, never eight.",
+            "Eight percent is zero comma zero eight, never eight.",
         )
         self.assertEqual(model_text("Pi is 3,142."), "Pi is three comma one four two.")
         for same in ("Use SOH CAH TOA.", "SARS and VAT"):
