@@ -87,6 +87,14 @@ class TheCheck(Folder):
     def test_a_page_that_joined_is_taken_off_the_count(self):
         self.assertIn("only 1 page(s) still wait", self.said(waiting={"erp_sdk": {"pages": 2, "queue": 346}})[0])
 
+    def test_a_page_on_its_way_is_right_before_and_after_its_merge(self):
+        coming = {"pages": 1, "pr": "agent #1"}
+        self.assertEqual(self.said(waiting={"erp_sdk": {"pages": 1, "queue": 346, "coming": coming}}), [])  # not merged yet
+        self.assertEqual(self.said(waiting={"erp_sdk": {"pages": 0, "queue": 346, "coming": coming}}), [])  # merged
+        self.assertIn("1 page(s) are not on usesticks.com", self.said(waiting={"erp_sdk": {"pages": 0, "queue": 346}})[0])
+        self.assertIn("only 1 page(s) still wait", self.said(waiting={"erp_sdk": {"pages": 2, "queue": 346, "coming": coming}})[0])
+        self.assertIn("name its pull request", self.said(waiting={"erp_sdk": {"pages": 1, "queue": 346, "coming": {"pages": 1}}})[0])
+
     def test_what_waits_has_its_queue_item(self):
         self.assertIn("no queue item", self.said(waiting={"erp_sdk": {"pages": 1}})[0])
 

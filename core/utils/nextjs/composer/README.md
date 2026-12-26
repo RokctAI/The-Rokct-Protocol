@@ -31,7 +31,9 @@ all sdks now except betassist").
   manifest has an `app_type.sticks` block, and brings only the files that
   block names. Until then nothing of it lands on the site or in its cache.
 - `waiting`: how many of each SDK's pages are not on the site yet, with the
-  item on the agent queue that brings them.
+  item on the agent queue that brings them. A pull request that brings more is
+  named first, as `"coming": {"pages": 1, "pr": "agent #1"}`: both numbers are
+  right until it is merged, then `coming` goes into `pages`.
 - `tools/check_sticks_web.py` compares the list with the SDK repos and fails
   when an SDK, or a page of one, is missing and nobody said so. It runs with
   the calls check (`tools/sdk_tests/ask.py --calls`), so with every app and
