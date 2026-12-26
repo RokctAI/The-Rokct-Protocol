@@ -42,8 +42,8 @@ import with_sdks  # noqa: E402
 # made-up businesses) instead of the made-up platform. That one needs every SDK repo, so a website's own checks leave it out.
 SITES = {"sticks-web": ("sticks-web", "usesticks", False), "sticks-web-business": ("sticks-web", "business", True),
          "polaris-web": ("polaris-web", "polaris", False), "polaris-web-open": ("polaris-web", "polaris", False)}
-# Built into the site for one of them: Polaris with a made-up lender and registration number, as it is once it may lend.
-BUILT_WITH = {"polaris-web-open": {"NEXT_PUBLIC_LENDER_COMPANY": "Made Lender (Pty) Ltd", "NEXT_PUBLIC_LENDER_NCR": "NCRCP00000"}}
+# The licensed lender in the made-up backend, for Polaris as it is once it may lend.
+LENDERS = {"polaris-web-open": "Made Lender (Pty) Ltd"}
 # A website whose test stands with its SDK: the file in the site's copy of it. It starts the site itself, with what it needs.
 OWN = {"hosting": ".rokct/cache/hosting/tests/site_visits.mjs"}
 SITES.update({name: (name, "", False) for name in OWN})
@@ -103,7 +103,7 @@ def test(work, asked, size):
     if asked in OWN and not os.path.exists(os.path.join(folder, OWN[asked])):
         run.say(f"RESULT {asked}-{size}: the site has no test of its own yet")
         return 0
-    os.environ.update(BUILT_WITH.get(asked, {}), LENDER=BUILT_WITH.get(asked, {}).get("NEXT_PUBLIC_LENDER_COMPANY", ""))
+    os.environ["LENDER"] = LENDERS.get(asked, "")
     for cmd in (["npm", "ci", "--no-audit", "--no-fund"], ["bash", "scripts/compose.sh"], ["npm", "run", "build"]):
         if run.quiet(cmd, folder):
             run.say(f"RESULT {asked}-{size}: the site doesn't build ({' '.join(cmd[:3])})")
