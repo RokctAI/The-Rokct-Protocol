@@ -47,7 +47,7 @@ import json
 import re
 from pathlib import Path
 
-from .norm import norm_words, word_errors
+from .norm import heard_as, norm_words, word_errors
 
 PRONUNCIATIONS = Path(__file__).resolve().parent / "pronunciations.json"
 
@@ -300,7 +300,8 @@ def word_errors_wild(
     1 to N transcript words at no cost. With no wildcards it IS word_errors."""
     if not wild:
         return word_errors(reference, hypothesis)
-    ref, hyp = _wild_tokens(reference, wild), norm_words(hypothesis)
+    ref = _wild_tokens(reference, wild)
+    hyp = heard_as(norm_words(reference), norm_words(hypothesis))
     if not any(isinstance(t, tuple) for t in ref):
         return word_errors(reference, hypothesis)
     inf = float("inf")
