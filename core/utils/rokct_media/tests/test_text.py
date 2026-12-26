@@ -159,7 +159,7 @@ class TextNorm(unittest.TestCase):
             "eight percent is zero comma zero eight, never eight.",
         )
         self.assertEqual(model_text("Pi is 3,142."), "Pi is three comma one four two.")
-        for same in ("It costs R12,50.", "Use SOH CAH TOA.", "SARS and VAT"):
+        for same in ("Use SOH CAH TOA.", "SARS and VAT"):
             self.assertEqual(model_text(same), same)
         self.assertEqual(model_text("a cubed MINUS b cubed"), "a cubed minus b cubed")
 
@@ -172,16 +172,16 @@ class TextNorm(unittest.TestCase):
             ),
             (
                 "5000 + 150 = 5150",
-                "five thousand plus one hundred and fifty equals five thousand one hundred and fifty",
+                "Five thousand plus one hundred and fifty equals five thousand one hundred and fifty",
             ),
-            ("36 \u2212 72 is it", "thirty six minus seventy two is it"),
-            ("25% at 90\u00b0", "twenty five percent at ninety degrees"),
+            ("36 \u2212 72 is it", "Thirty six minus seventy two is it"),
+            ("25% at 90\u00b0", "Twenty five percent at ninety degrees"),
         ):
             self.assertEqual(model_text(shown), said)
             self.assertEqual(word_errors(shown, said), 0, shown)
         for same in (
             "In 1994 and 2010 it rained.",
-            "R120 at 12:30",
+            "at 12:30",
             "COVID-19",
             "the 25th, 3/4 and 2x",
             "takes over in 3... 2... 1...",
@@ -211,6 +211,27 @@ class TextNorm(unittest.TestCase):
             ("times ten", "times tan"),
         ):
             self.assertGreater(word_errors(said, heard), 0, heard)
+
+    def test_money(self):
+        for shown, said, heard in (
+            (
+                "38 times R247.",
+                "Thirty eight times two hundred and forty seven rand.",
+                "38 times $247",
+            ),
+            ("It costs R12,50.", "It costs twelve rand fifty.", "It costs R12.50."),
+            ("It costs R12,50.", "It costs twelve rand fifty.", "It costs 12 rand 50."),
+            ("R5 000 a month", "Five thousand rand a month", "$5,000 a month"),
+            ("R2,1 million", "Two comma one million rand", "2.1 million rand"),
+            ("R9,05 off", "Nine rand and five cents off", "R9.05 off"),
+            ("6 kl at R20", "Six kilolitres at twenty rand", "6 kiloliters at R20"),
+            ("minus 15% VAT", "minus fifteen percent VAT", "minus 15% vet"),
+        ):
+            self.assertEqual(model_text(shown), said)
+            self.assertEqual(word_errors(shown, heard), 0, heard)
+        self.assertGreater(word_errors("R247", "R257"), 0)
+        self.assertGreater(word_errors("R12,50", "R12"), 0)
+        self.assertGreater(word_errors("R247", "247"), 0)
 
     def test_maths_match(self):
         self.assertTrue(maths_match("two faces, x plus 3", "two phases, X plus 3"))

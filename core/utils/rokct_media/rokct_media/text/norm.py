@@ -105,8 +105,35 @@ _DECIMAL_RE = re.compile(r"(?<![\w,.])(\d+),(\d+)(?!\d|[,.]\d)")
 _WHOLE_RE = re.compile(r"(?<![\w,.\-/:$])(\d{1,12})(?![\w/:\u2060]|[,.]\d|\.\.\.)")
 # "T1", "S 10" is one letter and a number; the letter keeps its place.
 _INDEX_RE = re.compile(r"(?<![\w-])([A-QS-Za-z])(\d{1,4})(?![\w/:]|[,.]\d)")
-_SIGNS = (("=", "equals"), ("+", "plus"), ("\u2212", "minus"), ("\u00d7", "times"))
-_UNIT_AFTER_RE = re.compile(r"(?<=\d) ?(mm|cm|km|kg|ml)\b")
+_SIGNS = (
+    ("=", "equals"),
+    ("+", "plus"),
+    ("\u2212", "minus"),
+    ("\u00d7", "times"),
+    ("\u00f7", "divided by"),
+)
+_UNIT_AFTER_RE = re.compile(r"(?<=\d) ?(mm|cm|km|kg|ml|kl|kL)\b")
+_KWH_RE = re.compile(r"(?<=\d) ?kwh\b", re.I)
+# Money: "R247", "R18,50", "R2,1 million", with the thousands joined already.
+_RAND_BIG_RE = re.compile(r"(?<![\w-])R ?(\d+)(?:,(\d+))? (million|billion)\b")
+_RAND_RE = re.compile(r"(?<![\w-])R ?(\d+)(?:,(\d\d))?(?![\w/]|[,.]?\d)")
+
+
+def _say_rand(m: re.Match) -> str:
+    said = _n2w(int(m.group(1))) + " rand"
+    cents = m.group(2)
+    if not cents or cents == "00":
+        return said
+    if cents[0] == "0":
+        return f"{said} and {_n2w(int(cents))} cents"
+    return f"{said} {_n2w(int(cents))}"
+
+
+def _say_rand_big(m: re.Match) -> str:
+    said = _n2w(int(m.group(1)))
+    if m.group(2):
+        said += " comma " + " ".join(_ONES[int(d)] for d in m.group(2))
+    return f"{said} {m.group(3)} rand"
 
 
 def _say_whole(m: re.Match) -> str:
@@ -122,9 +149,11 @@ def _say_whole(m: re.Match) -> str:
 def say_numbers(sentence: str) -> str:
     """Numbers and signs in words. Given digits, above all a list ("3; 7; 11;
     15"), the model babbled on every seed: 53 of the 71 sentences that kept
-    Maths pieces from passing in December 2026 had one."""
+    Maths pieces from passing in December 2026 had one. Money too ("R247" came
+    out as "R two fations")."""
     s = _INDEX_RE.sub(r"\1 \2", sentence)
-    s = _UNIT_AFTER_RE.sub(lambda m: " " + _UNITS[m.group(1)], s)
+    s = _KWH_RE.sub(" kilowatt hours", s)
+    s = _UNIT_AFTER_RE.sub(lambda m: " " + _UNITS[m.group(1).lower()], s)
     s = re.sub(r"(?<=\d) ?%", " percent", s)
     s = re.sub(r"(?<=\d) ?\u00b0", " degrees", s)
     s = _WHOLE_RE.sub(_say_whole, s)
@@ -156,8 +185,12 @@ def model_text(sentence: str) -> str:
     """What the voice model is given for one display sentence. Only the
     model's copy changes: the display text, the ASR reference and the hash
     that says a clip is already done stay on speak_text."""
-    s = say_numbers(_DECIMAL_RE.sub(_say_decimal, _keep_years(sentence)))
+    s = _RAND_BIG_RE.sub(_say_rand_big, _keep_years(sentence))
+    s = _RAND_RE.sub(_say_rand, s)
+    s = say_numbers(_DECIMAL_RE.sub(_say_decimal, s))
     s = s.replace(_YEAR_MARK, "")
+    if s[:1].islower() and not sentence[:1].islower():
+        s = s[0].upper() + s[1:]  # "247 rounded" starts with a word now
     return re.sub(
         # Never part of a respelling ("mah-hee-KENG").
         r"(?<![\w-])[A-Z]{3,}(?![\w-])",
@@ -236,6 +269,8 @@ _SPELLING = {
     "kilometers": "kilometres",
     "liter": "litre",
     "liters": "litres",
+    "kiloliter": "kilolitre",
+    "kiloliters": "kilolitres",
     "milliliter": "millilitre",
     "milliliters": "millilitres",
     "color": "colour",
@@ -287,6 +322,7 @@ _HEARD_AS = {
     ("2",): (("to",),),
     ("to",): (("2",),),
     ("cosines",): (("cozines",),),
+    ("vat",): (("vet",), ("viet",), ("v", "8")),
     ("a", "count"): (("account",),),
     ("b",): (("be",),),
     ("c",): (("see",), ("sea",)),
@@ -356,6 +392,7 @@ _UNITS = {
     "g": "grams",
     "kg": "kilograms",
     "ml": "millilitres",
+    "kl": "kilolitres",
     "l": "litres",
 }
 _UNITS.update({v[:-1]: v for v in list(_UNITS.values())})
@@ -451,7 +488,22 @@ def norm_words(text: str) -> list[str]:
         .replace("\u00b0", " degrees ")
         .replace("+", " plus ")
         .replace("=", " equals ")
+        .replace("\u00f7", " divided by ")
     )
+    # Money as it is said, whichever way it was written ("R18,50", "$18.50",
+    # "18 rand 50"): the number, "rand", the cents.
+    s = re.sub(
+        r"(?<![a-z])[r$] ?\d{1,3}(?:,\d{3})+(?!\d)",
+        lambda m: m.group().replace(",", ""),
+        s,
+    )
+    s = re.sub(
+        r"(?<![a-z])[r$] ?(\d+)(?:[,.](\d+))? (million|billion)\b", r"\1,\2 \3 rand", s
+    )
+    s = re.sub(r"(?<![a-z])[r$] ?(\d+)(?:[,.]00)?(?![\d,.]*\d)", r"\1 rand", s)
+    s = re.sub(r"(?<![a-z])[r$] ?(\d+)[,.](\d\d)(?!\d)", r"\1 rand \2", s)
+    s = re.sub(r"\brands\b", "rand", s)
+    s = re.sub(r"(?<=\d) ?kwh\b", " kilowatt hours", s)
     s = re.sub(r"(?<=\d)\s*x\s*(?=\d)", " times ", s)
     s = re.sub(r"(?<=\d)\s-\s(?=\d)", " minus ", s)
     s = re.sub(r"(^|[\s(=,])-\s*(?=\d)", r"\1 minus ", s)
