@@ -23,6 +23,9 @@ python3 tools/sdk_tests/ask.py comms agent --ref core=my-branch --ref agent=my-b
 - `--native agent` builds the Android code an SDK gives the apps (`<sdk>/dart/templates/android`) with the tests in
   `<sdk>/dart/test/native/android`, and runs them on two emulators, Android 14 and 16. For what only a phone does: sound,
   services, the web view, speech to text. Name no other SDK with it. What the tests note down comes back in the details.
+- `--zone Africa/Johannesburg` runs the tests as a phone in that time zone. GitHub's computers keep UTC, the server's clock,
+  so a time read in the wrong zone passes there and is two hours out in Musina. Use it when a change shows, sorts or enters
+  a time, and once more with a zone that has summer time (`America/New_York`).
 - `--tool-ref BRANCH` tries a change to this tool from a branch of this repo.
 - It waits nine minutes at most. Pick a longer run up again with `ask.py --read RUN_ID`.
 
@@ -52,6 +55,9 @@ every merge. To ask only that:
 ```bash
 python3 tools/sdk_tests/ask.py --calls --ref pay=my-branch
 ```
+
+When GitHub's line is long the command stops after nine minutes with "Still running". Ask the same again, on the same
+computer, and it goes on with the run it already started (`verify_pr.sh` too: "Run again" costs nothing). A push asks anew.
 
 The tool is `.rokct/tools/missing_calls.py` in the agent repo. Beside it stands the list of old misses, each under its queue
 item. That list only gets shorter. When it fails: merge the server part first, or take the button out.

@@ -18,9 +18,11 @@
   python3 tools/sdk_tests/ask.py comms --test test/one_press_test.dart
   python3 tools/sdk_tests/ask.py polaris --test test/render/admin_built_render_test.dart --pictures
   python3 tools/sdk_tests/ask.py agent --test test/windows_hands_real_test.dart --windows
+  python3 tools/sdk_tests/ask.py base --zone Africa/Johannesburg               (as a phone there; GitHub's computers keep UTC)
   python3 tools/sdk_tests/ask.py --server pay core --ref pay=my-branch     (server and website tests of whole repos)
   python3 tools/sdk_tests/ask.py --server pay --test wallet
-  python3 tools/sdk_tests/ask.py --calls --ref pay=my-branch       (only: does the server know every call the apps name?)
+  python3 tools/sdk_tests/ask.py --calls --ref pay=my-branch       (only: does the server know every call the apps name?
+                                                                     Still running? The same command goes on with it.)
   python3 tools/sdk_tests/ask.py --site sticks-web --ref agent=my-branch --pictures   (a website in a real browser)
   python3 tools/sdk_tests/ask.py --app paas_driver --ref zones=my-branch --pictures   (opens the phone app itself)
   python3 tools/sdk_tests/ask.py --native agent --ref agent=my-branch      (an SDK's own Kotlin, on an emulator)
@@ -34,6 +36,7 @@ Exit code 0 when every SDK passed, 1 when one failed, 2 when still running.
 
 import argparse
 import base64
+import hashlib
 import io
 import json
 import os
@@ -43,6 +46,7 @@ import sys
 import time
 import zipfile
 import zlib
+import zoneinfo
 
 REPO = "RokctAI/The-Rokct-Protocol"
 KEYS = os.path.expanduser("~/.sdk_tests")
@@ -143,6 +147,36 @@ def read(run_id, wait, short=False):
     return 0 if run["conclusion"] == "success" else 1
 
 
+def look_note(refs):
+    """Where the run that looks at these branches is remembered. It is named after their newest commits, so a push asks anew."""
+    heads = {}
+    for repo, ref in sorted(refs.items()):
+        # A pull request's merge ref moves with main, so its own newest commit names it.
+        ref = re.sub(r"^(refs/)?(pull/\d+)/merge$", r"\2/head", ref)
+        heads[repo.lower()] = json.loads(gh(f"repos/RokctAI/{repo}/commits/{ref}"))["sha"]
+    name = hashlib.sha256(json.dumps(heads, sort_keys=True).encode()).hexdigest()[:16]
+    return os.path.join(KEYS, f"look-{name}.txt")
+
+
+def unread_look(note):
+    """The run an earlier question of the last hour started and nobody has read to the end, or None."""
+    try:
+        if time.time() - os.path.getmtime(note) < 3600:
+            with open(note, encoding="utf-8") as f:
+                return f.read().strip() or None
+    except FileNotFoundError:
+        pass
+    return None
+
+
+def read_look(run_id, wait, note):
+    """Reads a look at the calls. Until it has ended it stays remembered, so that asking again goes on with the same run."""
+    code = read(run_id, wait)
+    if code != 2 and os.path.exists(note):
+        os.remove(note)
+    return code
+
+
 def nightly():
     """The newest finished run of everything on main: one line for each part that failed."""
     runs = json.loads(gh(f"repos/{REPO}/actions/workflows/{NIGHTLY}/runs?status=completed&per_page=1"))["workflow_runs"]
@@ -160,6 +194,7 @@ def main():
     ap.add_argument("--test", action="append", default=[], metavar="FILE", help="only this test file (with --server: only the test files whose path holds this word)")
     ap.add_argument("--pictures", action="store_true", help="also bring back the PNGs that render tests draw, or the website's pages")
     ap.add_argument("--windows", action="store_true", help="on a real Windows computer, not on Linux")
+    ap.add_argument("--zone", metavar="NAME", help="as a phone in this time zone, e.g. Africa/Johannesburg (default UTC)")
     ap.add_argument("--server", action="store_true", help="the server and website tests; name repos, not SDKs")
     ap.add_argument("--calls", action="store_true", help="only look whether the server knows every call the apps and websites name, and whether every app can be put together")
     ap.add_argument("--site", action="store_true", help="use a website in a real browser; name its repo, e.g. sticks-web")
@@ -177,6 +212,10 @@ def main():
         return nightly()
     if bool(a.sdks) == a.calls:
         ap.error("--calls takes no names" if a.calls else "name at least one SDK")
+    if a.zone and (a.calls or a.server or a.site or a.app or a.native):
+        ap.error("--zone goes with an SDK's app tests only")
+    if a.zone and a.zone not in zoneinfo.available_timezones():  # a wrong name would quietly run as UTC
+        ap.error(f"no time zone {a.zone}")
     refs = dict(r.split("=", 1) for r in a.ref)
     tag = os.urandom(6).hex()
     workflow = CALLS if a.calls else SERVER if a.server else SITES if a.site else PHONE if a.app or a.native else APPS
@@ -184,6 +223,12 @@ def main():
     if a.calls:
         if a.server or a.pictures or a.windows or a.test:
             ap.error("--calls takes only --ref")
+        # GitHub's line can be longer than one command may wait. Asking again must not go to the end of that line.
+        note = look_note(refs) if refs else ""  # main alone moves all day, so that is always asked anew
+        earlier = unread_look(note)
+        if earlier:
+            print(f"Run {earlier} already looks at this, going on with it.")
+            return read_look(earlier, a.wait, note)
     elif a.server:
         if a.pictures or a.windows or len(a.test) > 1:
             ap.error("--server takes no --pictures or --windows, and one --test word at most")
@@ -203,7 +248,7 @@ def main():
     else:
         inputs.update(sdks=" ".join(a.sdks), tests=" ".join(a.test), pictures="1" if a.pictures else "",
                       # Named only when asked for, so a branch from before it still runs.
-                      **({"windows": "1"} if a.windows else {}))
+                      **({"windows": "1"} if a.windows else {}), **({"zone": a.zone} if a.zone else {}))
     gh("-X", "POST", f"repos/{REPO}/actions/workflows/{workflow}/dispatches", body={"ref": a.tool_ref, "inputs": inputs})
     for _ in range(12):
         time.sleep(5)
@@ -211,6 +256,10 @@ def main():
         mine = [r["id"] for r in runs if tag in r["display_title"]]
         if mine:
             print(f"Run {mine[0]} started.")
+            if a.calls and note:
+                with open(note, "w", encoding="utf-8") as f:
+                    f.write(str(mine[0]))
+                return read_look(mine[0], a.wait, note)
             return read(mine[0], a.wait)
     print("GitHub took the request but shows no run yet.")
     return 2
