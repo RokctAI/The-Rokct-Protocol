@@ -100,7 +100,9 @@ const past = (body, address, from = { "sec-fetch-site": "same-origin" }) =>
 
 await part("switched off", async (v) => {
   await owner({ on: 0 });
-  await v.page.goto(SITE + "/", { waitUntil: "networkidle" });
+  // The page asks whether there is a chat: only after the answer does "no button" mean anything.
+  const told = v.page.waitForResponse((r) => new URL(r.url()).pathname === "/site-chat", { timeout: 60000 });
+  await v.page.goto(SITE + "/", { waitUntil: "load" }); await told; await v.page.waitForTimeout(500);
   check(!(await v.button.count()), "switched off: the site has no chat button");
   const r = await past({ do: "ask", text: "Hello?", who: ADULT }, "41.0.9.1");
   check(r.status !== 200 && !(await kept()).asked.length, "switched off: a question sent anyway asks no model", JSON.stringify(r));
