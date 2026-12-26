@@ -64,6 +64,8 @@ async function person() {
     await page.evaluate(async () => { for (let y = 0; y < document.body.scrollHeight; y += 600) { scrollTo(0, y); await new Promise((r) => setTimeout(r, 40)); } scrollTo({ top: 0, behavior: "instant" }); await document.fonts.ready; });
     await page.waitForTimeout(1200);
     check(await page.evaluate(() => [...document.querySelectorAll("[data-back-to-top=hidden]")].every((b) => getComputedStyle(b).opacity === "0")), `${name}: no arrow up at the top of the page`);
+    // The page names the address it is on; in a picture that reads as on the real site.
+    await page.evaluate(() => { const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT); while (w.nextNode()) if (w.currentNode.nodeValue.includes("localhost:3000")) w.currentNode.nodeValue = w.currentNode.nodeValue.replaceAll("localhost:3000", "supacharge.school"); });
     await page.screenshot({ path: `${OUT}/${name}-${size}.png`, fullPage: true, caret: "hide" });
     for (const width of size === "phone" ? [320, 390, 430] : [768, 1024, 1440]) {
       await page.setViewportSize({ ...SCREEN, width }); await page.waitForTimeout(150);
