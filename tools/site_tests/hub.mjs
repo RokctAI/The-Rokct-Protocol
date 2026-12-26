@@ -49,7 +49,7 @@ const fresh = () => ({
   signups: new Map(), codes: new Map(), cards: new Map([["good-card", { state: "open" }], ["ended-card", { state: "open", ended: true }], ["saved-card", { state: "saved" }], ["closed-card", { state: "ended" }], ["again-card", { state: "open", again: { cycle: "Monthly", credits: 100, credits_today: 80 } }], ["again-year", { state: "open", again: { cycle: "Yearly", credits: 100, credits_today: 100 } }], ["again-uncounted", { state: "open", again: { cycle: "Monthly" } }], ...(process.env.SHOW && existsSync(`${process.env.SHOW}/card.json`) ? [["shown", { state: "open", again: JSON.parse(readFileSync(`${process.env.SHOW}/card.json`, "utf8")) }]] : [])]),
   asks: { Boss: [ask("m-1", "Should I restart the server tonight?", [["a", "Restart at 22:00"], ["deny", "Not tonight"]])],
     Ann: [ask("m-2", "Should I send the quote for 120 rolls?", [["yes", "Send the email"], ["deny", "Don't send"]]), ask("m-3", "Which photo goes on Saturday's post?", [])] },
-  balance: null, engineDown: false, seen: [],
+  balance: null, spentSince: {}, engineDown: false, seen: [],
   // The business's credits as the Sticks server tells them (null: nothing counts them, as today), and the packs on sale.
   credits: null, packs: [], packOwner: true, orders: new Map(),
   myPlan: MY_PLAN,
@@ -152,12 +152,12 @@ const answers = {
 const whose = (h) => { const who = [...S.people.values()].find((x) => h.authorization === `token K${x.first}:S${x.first}`); if (!who) throw new No(401, "login required"); return who; };
 const staff = (h) => { if (whose(h).site) throw new No(403, "not permitted"); };
 // The Sticks server (/sticks-engine at each address): trades that token for a session, then shows what waits and takes the answer.
-function sticks(path, auth, b) {
+function sticks(path, auth, b, since) {
   if (S.engineDown) throw new No(503, "away");
   if (path === "/internal/pulsar/sign-in") { if (!/^Bearer T/.test(auth)) throw new No(401, "unauthorized"); return { token: `E${auth.slice(8)}`, expiresAt: new Date(Date.now() + 432e5).toISOString() }; }
   const open = S.asks[/^Bearer E(\w+)$/.exec(auth)?.[1]]; if (!open) throw new No(401, "unauthorized");
   const credits = { total: 1268, days: [{ date: day(-1), credits: 600 }, { date: day(0), credits: 668 }] };
-  if (path === "/internal/home") return { waiting: { count: open.length, first: open[0] ?? null }, credits, tasks: { open: 5, doing: 2 }, ...(auth === "Bearer EBoss" ? { platform: { credits, claude_spent_usd: 80 } } : {}) };
+  if (path === "/internal/home") return { waiting: { count: open.length, first: open[0] ?? null }, credits, tasks: { open: 5, doing: 2 }, ...(auth === "Bearer EBoss" ? { platform: { credits, claude_spent_usd: S.spentSince[since] ?? 80 } } : {}) };
   if (path === "/internal/waiting") return { items: open };
   if (path === "/internal/waiting/answer") { const i = open.findIndex((x) => x.message === b.message); if (i < 0) throw new No(409, "not_waiting"); open.splice(i, 1); return { answered: true }; }
   // No credits counted: no balance in the answer and no pack on sale.
@@ -194,7 +194,7 @@ http.createServer((req, res) => {
     if (S.down) return send(502, "away");
     if (S.slow) await new Promise((r) => setTimeout(r, S.slow));
     const engine = /^\/sticks-engine(\/[^?]*)/.exec(req.url)?.[1];
-    if (engine) { S.calls.push({ cmd: engine, payload: b }); try { return send(200, sticks(engine, req.headers.authorization ?? "", b)); } catch (e) { return send(e.status ?? 500, { error: e.message }); } }
+    if (engine) { S.calls.push({ cmd: engine, payload: b }); try { return send(200, sticks(engine, req.headers.authorization ?? "", b, new URL(req.url, "http://hub").searchParams.get("since"))); } catch (e) { return send(e.status ?? 500, { error: e.message }); } }
     const call = { cmd: b.cmd ?? null, host: req.headers["x-test-host"] ?? null, payload: b.payload ?? null }; S.calls.push(call);
     try { if (!answers[b.cmd]) throw new No(404, "not found"); const message = answers[b.cmd](b.payload ?? {}, req.headers); call.status = 200; send(200, { message }); }
     catch (e) { call.status = e.status ?? 500; send(call.status, { error: e.message }); }
