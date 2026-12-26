@@ -42,6 +42,7 @@ const fresh = () => ({
   asks: { Boss: [ask("m-1", "Should I restart the server tonight?", [["a", "Restart at 22:00"], ["deny", "Not tonight"]])],
     Ann: [ask("m-2", "Should I send the quote for 120 rolls?", [["yes", "Send the email"], ["deny", "Don't send"]]), ask("m-3", "Which photo goes on Saturday's post?", [])] },
   balance: null, engineDown: false, seen: [],
+  lender: process.env.LENDER ? { open: true, company: process.env.LENDER, number: "NCRCP00000" } : { open: false, company: null, number: null },
   resets: new Map(), fails: new Map(), calls: [], down: false, slow: 0, n: 0,
 });
 let S = fresh();
@@ -122,6 +123,8 @@ const answers = {
     return { features: keys, plans: Object.entries(on).map(([name, n]) => ({ name, plan_name: name, features: Object.fromEntries(keys.map((k, i) => [k, i < n])) })), tenants: [{ name: "sub-1", site_name: "sunny.usesticks.com", plan: "Pro" }],
       overrides: [{ name: "sub-1", site_name: "sunny.usesticks.com", customer: "Sunny Shop", plan: "Pro", overrides: { hands_on: "On" } }] }; },
   "control:fleet_board": (p, h) => { staff(h); return { servers: [{ name: "server-1", dockers_count: 1, sites_count: 14, red: 0 }], dockers: [{ name: "d1", docker_type: "tenant", server: "server-1", state: "running", health: "green", settings_revision_desired: 3, settings_revision_applied: 3 }] }; },
+  // Who lends on Polaris' site: with the licence in the backend the site is open, without it it isn't.
+  "api.lending.get_lender": () => S.lender,
   "api.system.my_sdks": () => ({ sdks: ["agent", "crm", "wallet"] }),
 };
 const whose = (h) => { const who = [...S.people.values()].find((x) => h.authorization === `token K${x.first}:S${x.first}`); if (!who) throw new No(401, "login required"); return who; };

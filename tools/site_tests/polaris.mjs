@@ -15,12 +15,13 @@
  */
 // Polaris's website as a visitor finds it, on a phone and on a computer. Without the lender's registration number (the
 // National Credit Regulator's) it may offer nothing: no price, no way to apply, sign up or download. polaris-web-open is
-// the same site with a made-up number, and then the number has to stand at the foot of every page.
+// the same site with a made-up number in its backend: then the number has to stand at the foot of every page, and the
+// site closes by itself when the number goes and when the backend doesn't answer.
 import fs from "node:fs";
 import { createRequire } from "node:module";
 
 const { chromium } = createRequire(process.env.TOOLS + "/package.json")("playwright");
-const { SITE, SIZE, LENDER } = process.env, OUT = `${process.env.OUT}/build/render`;
+const { SITE, SIZE, LENDER, HUB } = process.env, OUT = `${process.env.OUT}/build/render`;
 fs.mkdirSync(OUT, { recursive: true });
 let passed = 0, failed = 0;
 const check = (ok, name, extra = "") => {
@@ -38,6 +39,9 @@ const picture = async (name, whole = false) => {
   if (whole) { for (let y = 0; y < 30000; y += 600) { const end = await page.evaluate((to) => { window.scrollTo(0, to); return to > document.body.scrollHeight; }, y); if (end) break; await page.waitForTimeout(40); } await page.evaluate(() => window.scrollTo(0, 0)); await page.waitForTimeout(300); }
   await page.screenshot({ path: `${OUT}/${name}-${SIZE}.png`, fullPage: whole });
 };
+const hub = (path, body) => fetch(HUB + path, { method: "POST", body: JSON.stringify(body) }).then((r) => r.json());
+let ahead = 0; // the site asks again after a minute, so its clock is moved on by two
+const later = async () => { fs.writeFileSync(`${process.env.OUT}/clock`, String((ahead += 120e3))); await page.waitForTimeout(400); };
 const fits = async (name) => check(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), `${name} fits the screen`);
 // "You can't apply for anything here" is the page saying no, so that sentence is taken out before looking for an offer.
 const without = (words) => words.replaceAll("You can't apply for anything here at the moment.", "");
@@ -51,6 +55,16 @@ try {
     for (const path of ["/landing", "/about", "/legal", "/login"]) { await open(path); said = await text(); check(said.includes(`${LENDER}, registered credit provider NCRCP00000`), `the lender and its number stand at the foot of ${path}`, said.slice(-500)); }
     await open("/register"); check(at() === "/register", "somebody can sign up", page.url());
     await open("/landing"); await picture("landing-with-a-number", true);
+    if (await page.locator("#costs").count()) { await page.locator("#costs").scrollIntoViewIfNeeded(); await page.waitForTimeout(900); await picture("costs"); }
+    check(/never more than R1 050 or 15% of the loan/.test(said = await text()), "the limits of the law are named in full", said);
+    const kept = { open: true, company: LENDER, number: "NCRCP00000" }, isShut = async () => { await open("/landing"); said = await text(); return /Polaris isn't\s+open\s+yet\./.test(said) && !OFFER.test(without(said)); };
+    await hub("/__set", { lender: { open: false, company: null, number: null } }); await later();
+    check(await isShut(), "the site closes by itself when the licence is taken out", said);
+    await open("/register"); check(at() === "/login", "and then nobody signs up", page.url());
+    await hub("/__set", { lender: kept }); await later(); await open("/landing"); said = await text();
+    check(/Apply now/.test(said) && said.includes("NCRCP00000"), "it opens by itself when the licence is put in", said);
+    await hub("/__set", { down: true }); await later(); check(await isShut(), "it closes when the backend doesn't answer", said);
+    await hub("/__set", { down: false }); await later();
   } else {
     check(/Polaris isn't\s+open\s+yet\./.test(said), "the first page says that Polaris isn't open yet", said);
     check(!OFFER.test(without(said)), "the first page offers nothing", without(said).match(OFFER)?.[0] + " in " + said);
