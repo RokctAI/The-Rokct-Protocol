@@ -94,12 +94,8 @@
       "queue": 349
     },
     "lms_sdk": {
-      "pages": 15,
-      "queue": 351,
-      "coming": {
-        "pages": 1,
-        "pr": "agent #2540"
-      }
+      "pages": 16,
+      "queue": 351
     },
     "replay_sdk": {
       "pages": 1,
