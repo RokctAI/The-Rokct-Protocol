@@ -158,11 +158,14 @@ class TextNorm(unittest.TestCase):
             "8 percent is zero comma zero eight, never 8.",
         )
         self.assertEqual(model_text("Pi is 3,142."), "Pi is three comma one four two.")
-        for same in ("It costs R12,50.", "5, 15, 25", "Use SOH CAH TOA.", "SARS and VAT"):
+        for same in (
+            "It costs R12,50.",
+            "5, 15, 25",
+            "Use SOH CAH TOA.",
+            "SARS and VAT",
+        ):
             self.assertEqual(model_text(same), same)
-        self.assertEqual(
-            model_text("a cubed MINUS b cubed"), "a cubed minus b cubed"
-        )
+        self.assertEqual(model_text("a cubed MINUS b cubed"), "a cubed minus b cubed")
 
     def test_real_errors_count(self):
         self.assertEqual(word_errors("Let us start.", "Let's start."), 2)
