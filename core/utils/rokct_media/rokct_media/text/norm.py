@@ -284,6 +284,9 @@ _SPELLING = {
     "labeled": "labelled",
     "labeling": "labelling",
     "favorite": "favourite",
+    "flavor": "flavour",
+    "flavors": "flavours",
+    "defense": "defence",
     "honor": "honour",
     "behavior": "behaviour",
 }
@@ -349,6 +352,14 @@ _ORDINALS = {
     **{w + "th": w for w in _ONES[4:] if w not in ("five", "eight", "nine", "twelve")},
     **{w[:-1] + "ieth": w for w in _TENS[2:]},
 }
+_ORDINAL_VALUE = {
+    w: {"hundred": 100, "thousand": 1000}.get(c)
+    or (_ONES.index(c) if c in _ONES else _TENS.index(c) * 10)
+    for w, c in _ORDINALS.items()
+}
+_TENS_ORDINAL_RE = re.compile(
+    rf"\b({'|'.join(_TENS[2:])})-(first|second|third|fourth|fifth|sixth|seventh|eighth|ninth)\b"
+)
 _PLURALS = {
     **{w + ("es" if w == "six" else "s"): w for w in _ONES[2:]},
     **{w[:-1] + "ies": w for w in _TENS[2:]},
@@ -361,7 +372,9 @@ def _endings(t: list[str]) -> list[str]:
     out: list[str] = []
     for w in t:
         if w in _ORDINALS:
-            out += [_ORDINALS[w], "th"]
+            # Its number in digits, so that "... minus sixty. Second quadrant"
+            # doesn't run on into sixty-two (_TENS_ORDINAL_RE has the real ones).
+            out += [str(_ORDINAL_VALUE[w]), "th"]
         elif w in _PLURALS:
             out += [_PLURALS[w], "s"]
         elif w in _FOLD:
@@ -478,6 +491,9 @@ def _units_and_letters(t: list[str]) -> list[str]:
     return out
 
 
+_STOP = "|"
+
+
 def norm_words(text: str) -> list[str]:
     s = join_thousands(text.lower().replace("’", "'").replace("'", ""))
     s = (
@@ -508,9 +524,14 @@ def norm_words(text: str) -> list[str]:
     s = re.sub(r"(?<=\d)\s-\s(?=\d)", " minus ", s)
     s = re.sub(r"(^|[\s(=,])-\s*(?=\d)", r"\1 minus ", s)
     s = re.sub(r"(?<=\d)(?=[a-z])|(?<=[a-z])(?=\d)", " ", s)
-    s = re.sub(r"[^a-z0-9 ]", " ", s)
+    s = _TENS_ORDINAL_RE.sub(
+        lambda m: f"{_TENS.index(m[1]) * 10 + _ORDINAL_VALUE[m[2]]} th", s
+    )
+    # A new sentence starts a new number: "sine of thirty. Two solutions".
+    s = re.sub(r"[.!?;:\u2014](?=\s)", f" {_STOP} ", s)
+    s = re.sub(rf"[^a-z0-9 {_STOP}]", " ", s)
     t = [_HOMOPHONES.get(w, w) for w in (_ise(_SPELLING.get(w, w)) for w in s.split())]
-    return _units_and_letters(_digits(_endings(t)))
+    return _units_and_letters([w for w in _digits(_endings(t)) if w != _STOP])
 
 
 def heard_as(a: list[str], b: list[str]) -> list[str]:
