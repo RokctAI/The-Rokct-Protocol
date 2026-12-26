@@ -109,6 +109,9 @@ class SdkTests(unittest.TestCase):
                 run.seal("private line\n" * 500)
             self.assertNotIn("private", out.getvalue())
             self.assertEqual(ask.open_sealed(out.getvalue(), "t"), "private line\n" * 500)
+            with contextlib.redirect_stdout(out):  # a job that finds two things wrong seals each by itself
+                run.seal("the second")
+            self.assertEqual(ask.open_sealed(out.getvalue(), "t"), "private line\n" * 500 + "\n\nthe second")
 
     def test_pictures_are_sealed_and_come_back(self):
         png = b"\x89PNG private pixels" * 1000

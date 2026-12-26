@@ -140,7 +140,8 @@ class ServerTests(unittest.TestCase):
             with open(os.path.join(folder, "missing_calls_known.txt"), "w", encoding="utf-8"):
                 pass
         out = io.StringIO()
-        with contextlib.redirect_stdout(out), mock.patch.object(server, "web_pages", lambda work: 0):
+        with contextlib.redirect_stdout(out), mock.patch.object(server, "web_pages", lambda work: 0), \
+                mock.patch.object(server, "names", lambda work: 0):
             return server.calls(self.tmp.name), out.getvalue()
 
     def test_a_call_without_an_answer_fails_and_its_name_stays_private(self):
@@ -161,6 +162,21 @@ class ServerTests(unittest.TestCase):
             self.assertEqual(server.web_pages(self.work), 1)
         self.assertIn("RESULT usesticks.com's pages: failed", out.getvalue())
         self.assertNotIn("secret", out.getvalue())
+
+    def test_a_name_that_two_sdks_use_fails_and_stays_private(self):
+        for repo, sdk in (("core", "base"), ("core", "comms"), ("corporate", "corporate")):
+            self.write(f"{repo}/{sdk}/dart/manifest.json", "{}")
+            self.write(f"{repo}/{sdk}/dart/lib/{sdk}_sdk.dart", "" if sdk == "base" else "class SecretPage {}")
+        self.write("core/base/dart/templates/main.dart", "final page = SecretPage();")
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.assertEqual(server.names(self.work), 1)
+        self.assertRegex(out.getvalue(), r"RESULT names: failed, \d+ apps, 1 names that clash")
+        self.assertNotIn("Secret", out.getvalue())
+
+    def test_names_without_any_code_is_not_a_pass(self):
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(server.names(self.work), 1)
 
     def test_calls_that_all_have_an_answer_pass(self):
         code, said = self.calls("""print("9 calls named, 0 not on the server, 0 of them new")""")

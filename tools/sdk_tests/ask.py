@@ -70,13 +70,18 @@ def new_key(tag):
 
 def unseal(log, tag, word):
     """The bytes a job's log holds under word: empty when none, None when sealed for another computer."""
-    body = "".join(re.findall(rf"\b{word} ([A-Za-z0-9+/=]+)", log))
-    if not body:
-        return b""
-    done = subprocess.run(["openssl", "cms", "-decrypt", "-binary", "-inform", "DER",
-                           "-inkey", os.path.join(KEYS, f"{tag}.key"), os.path.join(KEYS, f"{tag}.pem")],
-                          input=base64.b64decode(body), capture_output=True)
-    return None if done.returncode else zlib.decompress(done.stdout)
+    out = []
+    for block in re.split(rf"\b{word}-BEGIN", log):  # a job that finds two things wrong seals each by itself
+        body = "".join(re.findall(rf"\b{word} ([A-Za-z0-9+/=]+)", block))
+        if not body:
+            continue
+        done = subprocess.run(["openssl", "cms", "-decrypt", "-binary", "-inform", "DER",
+                               "-inkey", os.path.join(KEYS, f"{tag}.key"), os.path.join(KEYS, f"{tag}.pem")],
+                              input=base64.b64decode(body), capture_output=True)
+        if done.returncode:
+            return None
+        out.append(zlib.decompress(done.stdout))
+    return b"\n\n".join(out)
 
 
 def open_sealed(log, tag):
@@ -122,7 +127,8 @@ def read(run_id, wait, short=False):
             continue
         log = gh(f"repos/{REPO}/actions/jobs/{job['id']}/logs")
         result = re.findall(r"RESULT (.*)", log)
-        print(result[-1] if result else f"{sdk}: no result ({job['conclusion']})")
+        result = list({line.split(":")[0]: line for line in result}.values())  # one job can answer several questions
+        print("\n".join(result) if result else f"{sdk}: no result ({job['conclusion']})")
         details = open_sealed(log, tag)
         if details:
             out = os.path.join(KEYS, f"{run_id}-{sdk}.txt")
