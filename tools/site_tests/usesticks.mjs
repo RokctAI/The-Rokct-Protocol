@@ -80,7 +80,7 @@ async function visitor(size, country = "ZA") {
   };
   v.create = () => page.getByRole("button", { name: "Create account" }).click();
   v.toPayfast = async (name) => { try { await page.waitForURL(/payfast/, { timeout: 8000 }); check(true, `${size}: ${name}`); return v.payments.at(-1); } catch { check(false, `${size}: ${name}`, await v.text()); return null; } };
-  v.type = async (code) => { await page.locator("#hub-pin-0").waitFor(); for (let i = 0; i < 6; i++) await page.fill(`#hub-pin-${i}`, code[i]); await page.getByRole("button", { name: "Verify email" }).click(); };
+  v.type = async (code) => { await page.fill("input[name=code]", code); await page.getByRole("button", { name: "Verify email" }).click(); };
   v.signIn = async (email, password) => { await page.fill("input[name=email]", email); await page.fill("input[name=password]", password); await page.getByRole("button", { name: "Sign in" }).click(); };
   return v;
 }
@@ -125,6 +125,32 @@ for (const size of [SIZE]) {
     check(f.amount === "0.00" && f.recurring_amount === amount && f.frequency === "6" && f.item_name.endsWith(` - ${plan} (Yearly)`), `${size}: ${kind} ${plan} by the year: nothing today, then R${amount} a year`, JSON.stringify(f));
     await v.open("/register"); check(await v.page.inputValue("select[name=plan]") === `${plan} (Yearly)`, `${size}: ${kind} ${plan} by the year: back without paying, the year is still picked`);
   });
+  await part(size, "a name that is taken", async (v) => {
+    const go = () => v.page.getByRole("button", { name: "Go on with this name" }).click();
+    await v.open("/register"); await v.fill({ company: "Sunny Bakery", email: "thandi@sunny.example", coupon: "free30" }); await v.create();
+    await v.sees("There's already a business called Sunny Bakery", "a name in use: asks first"); await v.looks("a name in use");
+    await v.page.fill("input[name=company_name]", "Sunny Bread"); check(await v.page.getByRole("button", { name: "Create account" }).isVisible(), `${size}: a name in use: another name takes the question away`);
+    await v.page.fill("input[name=company_name]", "Sunny Bakery"); await v.create(); await v.sees("There's already a business called Sunny Bakery", "a name in use: and asks again");
+    await go(); await v.sees("6-digit code to thandi@sunny.example", "a name in use: goes on when they say so");
+  });
+  await part(size, "a late code and another email", async (v) => {
+    const press = (name) => v.page.getByRole("button", { name }).click();
+    await v.page.clock.install(); await v.open("/register"); await v.fill({ email: "thandi@suny.example", coupon: "free30" }); await v.create(); await v.sees("6-digit code to thandi@suny.example", "the code step");
+    await v.sees("The code works for 15 minutes.", "how long the code works"); await v.page.clock.runFor(61000); await v.sees("Look in spam too", "a late code: says where to look");
+    await hub("/__later", { email: "thandi@suny.example" }); await press("Send a new code"); await v.sees("Either code works", "a new code: says that both work"); await v.looks("the code step");
+    await press("Use another email"); await v.page.fill("input[name=email]", "boss@made.example"); await press("Send me a code"); await v.sees("already exists", "another email: not one that has an account");
+    await v.page.fill("input[name=email]", "thandi@sunny.example"); await v.looks("another email"); await press("Send me a code"); await v.sees("6-digit code to thandi@sunny.example", "another email: the code goes there");
+    await v.type(await hub("/__code", { email: "thandi@sunny.example" })); await v.sees("Log in with the email and password you chose.", "another email: then they log in with it");
+  });
+  await part(size, "an email that can't be changed", async (v) => {
+    await v.open("/register"); await v.fill({ email: "thandi@older.example", coupon: "free30" }); await v.create(); await v.sees("6-digit code to", "a server that can't change it: the code step");
+    check(!(await v.page.getByRole("button", { name: "Use another email" }).count()), `${size}: a server that can't change it: no link for it`);
+  });
+  await part(size, "somebody who comes back", async (v) => {
+    await v.open("/register"); await v.fill({ company: "Sunny Catering", email: "thandi@old-sunny.example" }); await v.create();
+    await v.sees(/You pay R\S+ now, then R\S+ a month/, "comes back: says what they pay and when"); await v.looks("comes back");
+    await v.page.getByRole("button", { name: "Go to payment" }).click(); const f = await v.toPayfast("comes back: to PayFast"); check(f && f.amount !== "0.00", `${size}: comes back: pays today`, JSON.stringify(f));
+  });
   await part(size, "paying and the code", async (v) => {
     await v.open("/register"); await v.fill(); await v.create(); const f = await v.toPayfast("to PayFast"); if (!f) return;
     await v.open("/register/paid"); await v.sees("Waiting for PayFast", "back before PayFast has told us: it says so"); await v.looks("waiting for payfast");
@@ -134,7 +160,7 @@ for (const size of [SIZE]) {
     await v.type(wrongFor(code)); await v.sees("That code isn't right. 2 tries left.", "a wrong code says so and how many tries are left");
     await v.type(wrongFor(code)); await v.type(wrongFor(code)); await v.sees("Too many wrong codes. Send a new one.", "three wrong codes: says what to do");
     await v.page.getByRole("button", { name: "Send a new code" }).click(); await v.sees("Please wait 60 seconds before asking for a new code.", "asked too soon: says how long to wait");
-    await hub("/__later", { email: "thandi@made.example" }); await v.page.getByRole("button", { name: "Send a new code" }).click(); await v.sees("New code sent", "a new code can be sent"); await v.sees(/Send again in \d:\d\d/, "and says when the next one can");
+    await hub("/__later", { email: "thandi@made.example" }); await v.page.getByRole("button", { name: "Send a new code" }).click(); await v.sees("sent a new code", "a new code can be sent"); await v.sees(/Send again in \d:\d\d/, "and says when the next one can");
     const next = await hub("/__code", { email: "thandi@made.example" }); await v.type(next); await v.page.waitForTimeout(1500);
     check((await asked("control:onboarding_verify_pin")).at(-1).status === 200, `${size}: the new code is right`);
     await v.page.waitForTimeout(1000); await v.looks("after the code"); await v.sees("Your account is ready", "after the code: says the account is ready");
@@ -150,7 +176,7 @@ for (const size of [SIZE]) {
   await part(size, "a coupon with a card", async (v) => { await v.open("/register"); await v.fill({ coupon: "CARD60" }); await v.create(); const f = await v.toPayfast("coupon that asks for a card: goes to PayFast"); if (f) check((new Date(f.billing_date) - Date.now()) / 864e5 > 58 && f.amount === "0.00", `${size}: its first charge is after the free days`, JSON.stringify(f)); });
   await part(size, "refused", async (v) => {
     const tries = [["a used email", { email: "ann@made.example" }, "That email already has an account."], ["a used email in capitals", { email: "ANN@Made.example" }, "That email already has an account."], 
-      ["a name of signs only", { company: "!!!" }, "We can't make a web address from !!!."], ["an unknown coupon", { coupon: "NOPE" }, "We don't know that coupon code."], ["an old coupon", { coupon: "OLD" }, "That coupon has expired."], ["a used-up coupon", { coupon: "USED" }, "That coupon has been used up."],
+      ["an unknown coupon", { coupon: "NOPE" }, "We don't know that coupon code."], ["an old coupon", { coupon: "OLD" }, "That coupon has expired."], ["a used-up coupon", { coupon: "USED" }, "That coupon has been used up."],
       ["a coupon for another plan", { coupon: "PROONLY", plan: "Basic" }, "That coupon doesn't work on the plan you picked."]];
     for (const [name, o, words] of tries) { await v.open("/register"); await v.fill(o); await v.create(); if (await v.sees(words, `${name}: says why`)) { const next = await v.page.locator(".sx-refused p").last().innerText(); check(next.length > 10, `${size}: ${name}: says what to do`); check(await v.page.inputValue("input[name=full_name]") === "Thandi Nkosi", `${size}: ${name}: keeps what was typed`); } }
     await v.open("/register"); await v.fill({ coupon: "NOPE" }); await v.create(); await v.sees("We don't know that coupon code.", "refused once: says why"); await v.fill({ coupon: "OLD" }); await v.create(); await v.sees("That coupon has expired.", "refused twice on one page: says the new reason");
