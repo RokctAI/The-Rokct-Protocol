@@ -325,6 +325,28 @@ for (const size of [SIZE]) {
     const plain = await browser.newContext({ viewport: SIZES[size], javaScriptEnabled: false }), page = await plain.newPage(); await page.goto(SITE + "/"); const foot = await page.locator(".foot").innerText(); await page.locator(".foot").screenshot({ path: `${OUT}/help-address-without-scripts-${size}.png` }); await plain.close();
     check(foot.includes("help at usesticks.com"), `${size}: without scripts the foot says "help at usesticks.com"`, foot);
   });
+  // Two routes draw /funding, and Next asked twice when it was asked by the address people see (agent queue item 556).
+  for (const lang of ["en", "af"]) await part(size, `the funding filters, ${lang}`, async (v) => {
+    if (lang !== "en") await v.ctx.addCookies([{ name: "rk-lang", value: lang, url: SITE }]);
+    const p = v.page, cards = p.locator("#tenders .fund-card"), where = `${size}: funding filters, ${lang}`, twice = [];
+    p.on("request", (r) => { const u = new URL(r.url()); if (u.searchParams.has("_rsc") && u.pathname === "/funding") twice.push(u.search); });
+    const bar = async () => { if (!(await p.locator("#tenders .fund-filter button").isVisible())) await p.locator("label[for=fund-f-tenders]").click(); };
+    const after = async (name, press, count, address) => {
+      twice.length = 0; const far = await p.evaluate(() => scrollY); await press();
+      await p.waitForFunction((n) => document.querySelectorAll("#tenders .fund-card").length === n, count, { timeout: 8000 }).catch(() => {}); await p.waitForTimeout(500);
+      const [n, at, moved] = [await cards.count(), v.at() + new URL(p.url()).hash, Math.abs(await p.evaluate(() => scrollY) - far)];
+      check(n === count, `${where}: ${name}: the right cards at the first press`, `${n}, not ${count}`);
+      check(at === `/funding${address}#tenders`, `${where}: ${name}: the address people see`, at);
+      check(!twice.length, `${where}: ${name}: the page is asked for once`, twice.join(" "));
+      check(moved < 200, `${where}: ${name}: the page doesn't jump`, String(moved));
+    };
+    await v.open("/funding"); const all = await cards.count(), apply = async () => { await bar(); await p.selectOption("select[name=tenders_place]", "Limpopo"); await p.locator("#tenders .fund-filter button").click(); };
+    check(all > 1, `${where}: there is something to filter`, String(all));
+    await after("Apply", apply, 1, "?tenders_place=Limpopo"); await after("Apply again", async () => { await bar(); await p.locator("#tenders .fund-filter button").click(); }, 1, "?tenders_place=Limpopo");
+    await after("the chip", () => p.locator("#tenders .fund-pick").click(), all, "");
+    await after("Apply once more", apply, 1, "?tenders_place=Limpopo"); await bar(); await after("Clear", () => p.locator("#tenders .fund-clear").click(), all, "");
+    await p.goBack(); await p.locator("#tenders .fund-pick").waitFor(); check(await cards.count() === 1 && v.at() === "/funding?tenders_place=Limpopo", `${where}: Back brings the filter back`, v.at());
+  });
   await part(size, "from another country", async (v) => { await v.open("/"); await v.sees(/Pro\s+£\s?20/, "a visitor in Britain sees pounds"); await v.open("/register"); await v.fill({ kind: "Personal", plan: "Pro" }); const t = await v.text(); check(/rand|\bZAR\b|R 450/.test(t), `${size}: from another country: says that it is charged in rand`, t); }, "GB");
 }
 // Ray 2026-12-23: "Hide emails everywhere then so all sites have it hidden to bots". A program that collects addresses for
