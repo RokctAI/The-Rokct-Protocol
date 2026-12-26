@@ -189,6 +189,8 @@ def model_text(sentence: str) -> str:
     s = _RAND_RE.sub(_say_rand, s)
     s = say_numbers(_DECIMAL_RE.sub(_say_decimal, s))
     s = s.replace(_YEAR_MARK, "")
+    # The letter y came out as "e", "v" or "your" ("the rule e equals 2 x").
+    s = re.sub(r"(?<![\w'-])[yY](?![\w'-])", "why", s)
     if s[:1].islower() and not sentence[:1].islower():
         s = s[0].upper() + s[1:]  # "247 rounded" starts with a word now
     return re.sub(
@@ -482,6 +484,8 @@ def _units_and_letters(t: list[str]) -> list[str]:
     out: list[str] = []
     for k, w in enumerate(t):
         before = t[k - 1] if k else ""
+        if w == "why" and len(before) == 1 and before.isalpha():
+            w = "y"  # "b why" is the letters b y, joined below
         if w in _UNITS and (len(w) > 2 or before.isdigit()):
             out.append(_UNITS[w])
         elif len(w) == 1 and w.isalpha() and len(before) == 1 and before.isalpha():
@@ -504,6 +508,9 @@ def norm_words(text: str) -> list[str]:
         .replace("\u00b0", " degrees ")
         .replace("+", " plus ")
         .replace("=", " equals ")
+        .replace("\u03b1", " alpha ")
+        .replace("\u03b2", " beta ")
+        .replace("\u03b8", " theta ")
         .replace("\u00f7", " divided by ")
     )
     # Money as it is said, whichever way it was written ("R18,50", "$18.50",
