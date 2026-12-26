@@ -315,6 +315,8 @@ def test(sdk, work, args):
     pictures = env.get("PICTURES") == "1"
     if pictures:
         env.update({flag: "1" for flag in PICTURE_FLAGS}, RENDER_FONT_DIR=os.path.join(work, *FACES))
+    if env.get("ZONE"):  # a phone in this time zone; GitHub's computers keep UTC
+        env["TZ"] = env["ZONE"]
     code = quiet(["flutter", "test", "--file-reporter", f"json:{results}", *args], folder, env)
     if pictures:
         seal_pictures(sdk, folder)
