@@ -166,6 +166,18 @@ if (OPEN) {
     await guest.menu(); await guest.press("Log out"); await guest.lands("/login", "the owner logs out");
     await mum.open(LESSONS + "/plan"); check(!/The next month starts on/.test(await mum.text()), "and nothing more is taken from the parent", await mum.text());
   });
+  // Ray 2026-12-26, "Yes, email me": a pupil asks for a person in a lesson's chat, or writes about danger.
+  await part("a pupil asks for help in a lesson", guest, async () => {
+    const HELP = LESSONS + "/help", before = (await mails()).length; await fetch(HUB + "/__help"); const sent = (await mails()).slice(before);
+    check(sent.length === 2 && sent.every((m) => String(m.to) === "owner@acme.io"), "the owner alone gets one email for each pupil", JSON.stringify(sent.map((m) => [m.to, m.subject])));
+    check(!/Thabo|thabo|uncle|Zoe|real person/.test(JSON.stringify(sent)), "and none says who it is or what they wrote");
+    const post = await guest.ctx.newPage(); for (const [n, m] of sent.entries()) { await post.setContent(m.message); await post.screenshot({ path: `${OUT}/help-email-${n + 1}-${size}.png`, fullPage: true }); } await post.close();
+    await kid.open(HELP); await kid.sees("This can't be shown.", "a pupil can't open the page"); check(!/uncle/.test(await kid.text()), "and reads nothing of it");
+    await guest.logIn("owner@acme.io", "a-long-secret-1"); await guest.lands(LESSONS, "the owner logs in"); await guest.open(HELP);
+    await guest.sees("Thabo Mokoena", "and reads who it is"); await guest.sees("my uncle hits me", "and what they wrote"); await guest.sees("10111", "and whom to call"); await guest.looks("help");
+    await guest.press("I've seen to it"); await guest.sees("Seen to", "and marks it as seen to"); await guest.looks("help-seen-to");
+    await guest.open(LESSONS); await guest.menu(); await guest.press("Log out"); await guest.lands("/login", "the owner logs out");
+  });
   await part("the parent's page", mum, async () => {
     await mum.open(LESSONS + "/children"); await mum.sees("Lindiwe", "and sees the pupil"); await mum.sees(/sessions this week/, "and their week"); await mum.looks("parents-page");
     await mum.press("Take back my yes"); await m.getByText("Lindiwe Mokoena").waitFor({ state: "detached" }); await kid.open(LESSONS); await kid.sees("Ask a parent or guardian", "taking the yes back closes the lessons");
