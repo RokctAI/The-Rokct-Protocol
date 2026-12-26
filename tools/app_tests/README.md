@@ -25,7 +25,7 @@ Every app is also opened each night on main (`ask.py --nightly` says what came o
 
 What is in it:
 
-- `apps.py`: puts an app together, builds it, prints the answer. A new app: add its repo to `APPS`.
+- `apps.py`: puts an app together, builds it, prints the answer. A new app: add its repo to `APPS` in `../sdk_tests/run.py`.
 - `open_app.py`: opens one APK on an emulator and judges it. Needs only Python and adb, so a release can use it on its own file.
 - `open_test.dart`: goes into the app for "steps" and looks at each page from the inside. The steps themselves are the tour's
   (`tour/app.tour.yaml` in the app, `templates/tour/` in the SDKs), so a new page in the tour is tested too.

@@ -65,6 +65,12 @@ class Numbers(unittest.TestCase):
         # Takes measured before this was recorded count as before.
         self.assertEqual(pick([c], near_miss=2)[1], 3)
 
+    def test_a_short_sentence_may_be_fewer_words_off(self):
+        c = {"err": 2, "f0": 102.0, "res": 0.9, "swings": 0, "tail_db": -50.0}
+        self.assertEqual(pick([dict(c, n_words=7)], near_miss=2)[1], 0)
+        self.assertEqual(pick([dict(c, n_words=7, err=1)], near_miss=2)[1], 3)
+        self.assertEqual(pick([dict(c, n_words=12)], near_miss=2)[1], 3)
+
     def test_final_gate(self):
         m = {"f0": 106.87, "res": 0.8936, "err": 0, "tail_db": -44.59}
         self.assertEqual(

@@ -56,6 +56,9 @@ SDKS = {
     "delivery": "zones/delivery", "map": "zones/map", "weather": "zones/weather", "zones": "zones/zones",
 }
 REPOS = sorted({folder.split("/")[0] for folder in SDKS.values()})
+# The app repos that have a release, then the two that will get one. A new app: add its repo here.
+APPS = ("sticks", "paas_customer", "paas_driver", "paas_manager", "polaris", "radio", "supacharge", "minilauncher",
+        "pitchassist", "BetAssist")
 SEALED_MAX = 400_000  # bytes of detail kept, before compression
 PICTURES_MAX = 12_000_000  # bytes of pictures sent back
 # What the render tests ask for before they draw. The faces are the public ones in RokctAI/sticks.
@@ -108,7 +111,7 @@ def fetch(work):
     env = dict(os.environ, GIT_CONFIG_COUNT="1", GIT_TERMINAL_PROMPT="0",
                GIT_CONFIG_KEY_0="http.https://github.com/.extraheader",
                GIT_CONFIG_VALUE_0=f"AUTHORIZATION: basic {basic}")
-    unknown = set(refs) - set(REPOS)
+    unknown = set(refs) - set(REPOS) - set(APPS)  # an app's branch is for the look whether every app fits (server.py)
     if unknown:
         sys.exit("refs names a repo this run does not use. Known: " + " ".join(REPOS))
     if any(not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._/-]*", str(ref)) for ref in refs.values()):

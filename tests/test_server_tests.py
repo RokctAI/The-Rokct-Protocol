@@ -18,7 +18,9 @@ Run:  python tests/test_server_tests.py
 
 import contextlib
 import io
+import json
 import os
+import shutil
 import sys
 import tempfile
 import textwrap
@@ -141,7 +143,7 @@ class ServerTests(unittest.TestCase):
                 pass
         out = io.StringIO()
         with contextlib.redirect_stdout(out), mock.patch.object(server, "web_pages", lambda work: 0), \
-                mock.patch.object(server, "names", lambda work: 0):
+                mock.patch.object(server, "names", lambda work: 0), mock.patch.object(server, "fits", lambda work: 0):
             return server.calls(self.tmp.name), out.getvalue()
 
     def test_a_call_without_an_answer_fails_and_its_name_stays_private(self):
@@ -173,6 +175,35 @@ class ServerTests(unittest.TestCase):
             self.assertEqual(server.names(self.work), 1)
         self.assertRegex(out.getvalue(), r"RESULT names: failed, \d+ apps, 1 names that clash")
         self.assertNotIn("Secret", out.getvalue())
+
+    def test_an_app_that_does_not_fit_fails_and_the_reason_stays_private(self):
+        out, broken = io.StringIO(), os.path.join(self.work + "_apps", "radio", ".rokct", "config", "app_type")
+        with contextlib.redirect_stdout(out):
+            self.assertEqual(server.fits(self.work), 1)
+            self.assertIn("not fetched", out.getvalue())
+            os.makedirs(os.path.dirname(broken))
+            self.addCleanup(shutil.rmtree, self.work + "_apps")
+            with open(broken, "w", encoding="utf-8") as f:
+                f.write("secret-kind-of-app")
+            self.assertEqual(server.fits(self.work), 1)
+        self.assertRegex(out.getvalue(), r"RESULT apps: failed, 1 apps, 1 can't be put together: radio\n")
+        self.assertNotIn("secret", out.getvalue())
+
+    def test_the_app_repos_stand_beside_the_sdks_and_not_among_them(self):
+        seen = []
+
+        def fetch(work):
+            seen.append((work, list(server.run.REPOS), json.loads(os.environ["REFS"])))
+            os.makedirs(work)
+        self.write("core/base/dart/manifest.json", "{}")
+        self.addCleanup(shutil.rmtree, self.work + "_apps", True)
+        refs = json.dumps({"core": "a", "polaris": "b"})
+        with mock.patch.object(server.run, "fetch", fetch), mock.patch.object(server.run, "REPOS", []), \
+                mock.patch.dict(os.environ, {"REFS": refs}):
+            server.fetch_apps(self.work)
+        self.assertEqual(seen, [(self.work + "_apps", list(server.run.APPS), {"polaris": "b"})])
+        self.assertTrue(os.path.isfile(os.path.join(self.work + "_apps", "core", "base", "dart", "manifest.json")))
+        self.assertFalse(os.path.exists(os.path.join(self.work, "polaris")))
 
     def test_names_without_any_code_is_not_a_pass(self):
         with contextlib.redirect_stdout(io.StringIO()):
