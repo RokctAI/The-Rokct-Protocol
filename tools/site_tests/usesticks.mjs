@@ -290,6 +290,36 @@ for (const size of [SIZE]) {
     await v.page.locator("a.sx-reset-done").click(); await v.lands("/login", "forgotten password: on to the sign-in, not signed in by itself"); await v.signIn("ann@made.example", "right-password"); await v.sees("That email and password don't match.", "forgotten password: the old one no longer works");
     await v.signIn("ann@made.example", "New-pass-22"); await v.lands("/handson", "forgotten password: the new one signs in");
   });
+  await part(size, "the people of a business", async (v) => {
+    const press = (name) => v.page.getByRole("button", { name, exact: true }).click(), sent = async (cmd) => (await asked(`api.sticks.${cmd}`)).length;
+    await v.open("/login"); await v.signIn("ann@made.example", "right-password"); await v.lands("/handson", "people: the owner signs in");
+    if (size === "phone") { await v.page.locator(".panel-bar").getByRole("button", { name: "Business" }).click(); await v.page.getByRole("dialog", { name: "Business" }).getByRole("link", { name: "People" }).click(); } else await v.page.locator("aside").getByRole("link", { name: "People" }).click(); await v.lands("/handson/people", "people: the menu opens the page"); await v.sees("Who can sign in to Sunny", "people: it names the business");
+    await v.sees("You, the owner", "people: the owner"); await v.sees("Works with Naledi", "people: a person and their Stick"); await v.sees(/lerato@made\.example\s+Hasn't answered\. The link stops on \d+ \w+\./, "people: who was invited"); await v.looks("people of a business");
+    await press("Add a person"); await v.looks("add a person"); await press("Send the link"); await v.sees("Type their email first.", "people: no email, nothing sent"); check(await sent("invite_person") === 0, `${size}: people: and the server isn't asked`);
+    await v.page.fill("input[name=email]", "sipho"); await press("Send the link"); await v.sees("That doesn't look like an email address.", "people: a wrong email says so"); await v.page.fill("input[name=email]", "ann@made.example"); await press("Send the link"); await v.sees("Somebody already signs in with this email", "people: a taken email says so");
+    await v.page.fill("input[name=email]", "zola@made.example"); await press("Send the link"); await v.sees("The link is on its way to zola@made.example.", "people: a link goes out"); await v.sees(/zola@made\.example\s+Hasn't answered/, "people: and stands under Invited"); check(!(await v.page.locator("input[name=email]").count()), `${size}: people: the form is closed again`);
+    await v.page.locator(".people-row", { hasText: "zola@made.example" }).getByRole("button", { name: "Take back" }).click(); await v.sees("The link to zola@made.example no longer works.", "people: an invite is taken back"); check(await v.page.locator(".people-row", { hasText: "zola@made.example" }).count() === 0, `${size}: people: and is gone from the list`);
+    await v.page.locator("button.people-row", { hasText: "Sipho Dube" }).click(); await v.sees("Take Sipho Dube off Sunny?", "people: a tap on a person asks first"); await v.sees("Naledi stops working with them. Everything they did stays.", "people: and says what happens"); await v.looks("take a person off");
+    await press("Keep Sipho"); check(await sent("take_off_person") === 0, `${size}: people: Keep changes nothing`); await v.page.locator("button.people-row", { hasText: "Sipho Dube" }).click(); await press("Take Sipho off"); await v.sees("Sipho can no longer sign in to Sunny.", "people: taken off"); check(await v.page.locator(".people-row", { hasText: "Sipho Dube" }).count() === 0, `${size}: people: and is gone from the list`);
+    await v.ctx.clearCookies(); await v.open("/handson/people"); await v.lands("/login", "people: signed out: asks to sign in");
+  });
+  await part(size, "people, for somebody who isn't the owner", async (v) => {
+    await hub("/", { cmd: "api.user.accept_invite", payload: { key: "sunny.made-up-secret", name: "Lerato Moloi", password: "Lerato-pass-1" } });
+    await v.open("/login"); await v.signIn("lerato@made.example", "Lerato-pass-1"); await v.lands("/handson", "a member signs in"); await v.page.waitForTimeout(800); check(await v.page.locator("a[href='/handson/people']").count() === 0, `${size}: a member has no People in the menu`);
+    await v.open("/handson/people"); await v.sees("Only the owner of a business manages its people.", "a member who types the address reads why"); check(!/Sipho|ann@made/.test(await v.text()), `${size}: and sees nobody`);
+  });
+  await part(size, "a new person's link", async (v) => {
+    const link = "/join?key=sunny.made-up-secret", box = (n) => v.page.locator(`input[name=${n}]`), save = () => v.page.getByRole("button", { name: "Save and sign in" }).click(), sent = async () => (await asked("api.user.accept_invite")).length;
+    await v.open(link); await v.sees("Choose your password", "new person: the link opens"); await v.sees("You sign in to Sunny with lerato@made.example and this password.", "new person: it names the business and the email");
+    check(await v.page.locator("meta[name=referrer]").getAttribute("content") === "no-referrer", `${size}: new person: the link is told to no other site`);
+    await box("name").fill("Lerato Moloi"); await box("password").fill("short"); await save(); await v.page.waitForTimeout(300); check(await sent() === 0, `${size}: new person: a short password isn't sent`);
+    await box("password").fill("Lerato-pass-1"); await v.looks("a new person chooses a password"); await hub("/__set", { slow: 500 }); await v.page.getByRole("button", { name: "Save and sign in" }).dblclick(); await v.lands("/handson", "new person: signed in at once");
+    await hub("/__set", { slow: 0 }); check(await sent() === 1, `${size}: new person: pressed twice, let in once`);
+    await v.ctx.clearCookies(); await v.open(link); await v.sees("This link opens nothing", "new person: the same link a second time opens nothing"); await v.looks("a used link");
+    await v.page.locator("a.sx-reset-done").click(); await v.lands("/login", "new person: and it leads to the sign-in"); await v.signIn("lerato@made.example", "Lerato-pass-1"); await v.lands("/handson", "new person: signs in with the chosen password");
+    await v.ctx.clearCookies(); await v.open("/join?key=sunny.guessed"); await v.sees("This link opens nothing", "new person: a guessed link opens nothing"); await v.open("/join"); await v.sees("This link opens nothing", "new person: no key opens nothing");
+    await hub("/__set", { down: true }); await v.open(link); await v.sees("Something went wrong on our side", "new person: platform away says so");
+  });
   await part(size, "a forgotten password, the platform's own people", async (v) => {
     await v.open("/forgot-password"); if (!(await v.page.locator("input[name=email]").count())) return;
     await v.page.fill("input[name=email]", "nobody@made.example"); await v.page.getByRole("button", { name: "Send me a code" }).click(); await v.sees("If that email has an account", "forgotten password: an email nobody has gets the same answer");
@@ -341,7 +371,7 @@ await part(SIZE, "a tender's contact", async (v) => {
 });
 if (SIZE === "computer") await part(SIZE, "every link", async (v) => {
   const shown = [], scripts = new Set();
-  const seen = new Map(["/", "/login", "/register", "/card", "/card/done", "/register/paid", "/funding", "/blog", "/link-workspace", "/forgot-password"].map((p) => [p, "typed"])), todo = [...seen.keys()], bad = [];
+  const seen = new Map(["/", "/login", "/register", "/card", "/card/done", "/register/paid", "/funding", "/blog", "/link-workspace", "/forgot-password", "/join"].map((p) => [p, "typed"])), todo = [...seen.keys()], bad = [];
   while (todo.length) { const path = todo.shift(); const r = await v.ctx.request.get(SITE + path, { maxRedirects: 0 }); if (r.status() >= 400) { bad.push(`${path} from ${seen.get(path)}: ${r.status()}`); continue; } if (r.status() >= 300 || !(r.headers()["content-type"] ?? "").includes("html")) continue;
     const html = await r.text(); for (const a of plain(html)) shown.push(`${path}: ${a}`); for (const m of html.matchAll(/\/_next\/static\/[^"'\\ ]+\.js/g)) scripts.add(m[0]);
     const ids = new Set([...html.matchAll(/ id="([^"]+)"/g)].map((m) => m[1])); for (const m of html.replace(/<script[\s\S]*?<\/script>/g, "").matchAll(/<a [^>]*href="([^"]*)"/g)) { const h = m[1].replace(/&amp;/g, "&"); if (/^(https?|mailto|tel):/.test(h)) continue; if (h === "" || h === "#") bad.push(`an empty link on ${path}`); else if (h[0] === "#") ids.has(h.slice(1)) || bad.push(`${h} on ${path}`); else { const u = h.split("#")[0] || "/"; if (!seen.has(u) && seen.size < 150) { seen.set(u, path); todo.push(u); } } } }
