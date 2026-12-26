@@ -26,6 +26,7 @@ python3 tools/sdk_tests/ask.py comms agent --ref core=my-branch --ref agent=my-b
 - `--zone Africa/Johannesburg` runs the tests as a phone in that time zone. GitHub's computers keep UTC, the server's clock,
   so a time read in the wrong zone passes there and is two hours out in Musina. Use it when a change shows, sorts or enters
   a time, and once more with a zone that has summer time (`America/New_York`).
+  The nightly run uses `Africa/Johannesburg`.
 - `--tool-ref BRANCH` tries a change to this tool from a branch of this repo.
 - It waits nine minutes at most. Pick a longer run up again with `ask.py --read RUN_ID`.
 
