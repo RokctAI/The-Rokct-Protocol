@@ -31,7 +31,7 @@ const check = (ok, name, extra = "") => {
 const browser = await chromium.launch();
 const page = await (await browser.newContext({ viewport: SIZE === "phone" ? { width: 390, height: 844 } : { width: 1440, height: 900 }, colorScheme: "dark" })).newPage();
 const errors = [];
-page.on("pageerror", (e) => errors.push(e.message));
+page.on("pageerror", (e) => errors.push(`${page.url().replace(SITE, "")}: ${e.message}`));
 const open = async (path) => { const answer = await page.goto(SITE + path, { waitUntil: "load" }); await page.waitForTimeout(700); return answer.status(); };
 const text = () => page.locator("body").innerText();
 const at = () => new URL(page.url()).pathname;
