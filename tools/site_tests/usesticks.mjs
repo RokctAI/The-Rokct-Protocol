@@ -331,8 +331,8 @@ for (const size of [SIZE]) {
     const p = v.page, cards = p.locator("#tenders .fund-card"), where = `${size}: funding filters, ${lang}`, twice = [];
     p.on("request", (r) => { const u = new URL(r.url()); if (u.searchParams.has("_rsc") && u.pathname === "/funding") twice.push(u.search); });
     const bar = async () => { if (!(await p.locator("#tenders .fund-filter button").isVisible())) await p.locator("label[for=fund-f-tenders]").click(); };
-    const after = async (name, press, count, address) => {
-      twice.length = 0; const far = await p.evaluate(() => scrollY); await press();
+    const after = async (name, button, count, address) => {
+      await button.scrollIntoViewIfNeeded(); await p.waitForTimeout(200); twice.length = 0; const far = await p.evaluate(() => scrollY); await button.click();
       await p.waitForFunction((n) => document.querySelectorAll("#tenders .fund-card").length === n, count, { timeout: 8000 }).catch(() => {}); await p.waitForTimeout(500);
       const [n, at, moved] = [await cards.count(), v.at() + new URL(p.url()).hash, Math.abs(await p.evaluate(() => scrollY) - far)];
       check(n === count, `${where}: ${name}: the right cards at the first press`, `${n}, not ${count}`);
@@ -340,11 +340,13 @@ for (const size of [SIZE]) {
       check(!twice.length, `${where}: ${name}: the page is asked for once`, twice.join(" "));
       check(moved < 200, `${where}: ${name}: the page doesn't jump`, String(moved));
     };
-    await v.open("/funding"); const all = await cards.count(), apply = async () => { await bar(); await p.selectOption("select[name=tenders_place]", "Limpopo"); await p.locator("#tenders .fund-filter button").click(); };
-    check(all > 1, `${where}: there is something to filter`, String(all));
-    await after("Apply", apply, 1, "?tenders_place=Limpopo"); await after("Apply again", async () => { await bar(); await p.locator("#tenders .fund-filter button").click(); }, 1, "?tenders_place=Limpopo");
-    await after("the chip", () => p.locator("#tenders .fund-pick").click(), all, "");
-    await after("Apply once more", apply, 1, "?tenders_place=Limpopo"); await bar(); await after("Clear", () => p.locator("#tenders .fund-clear").click(), all, "");
+    // The plain page is made while the site is built, with the real list; with anything in the address it has the made-up one.
+    await v.open("/funding?tenders=7"); const all = await cards.count(), go = p.locator("#tenders .fund-filter button");
+    const limpopo = async () => { await bar(); await p.selectOption("select[name=tenders_place]", "Limpopo"); };
+    check(all > 1, `${where}: there is something to filter`, String(all)); await v.open("/funding");
+    await limpopo(); await after("Apply", go, 1, "?tenders_place=Limpopo"); await bar(); await after("Apply again", go, 1, "?tenders_place=Limpopo");
+    await after("the chip", p.locator("#tenders .fund-pick"), all, "");
+    await limpopo(); await after("Apply once more", go, 1, "?tenders_place=Limpopo"); await bar(); await after("Clear", p.locator("#tenders .fund-clear"), all, "");
     await p.goBack(); await p.locator("#tenders .fund-pick").waitFor(); check(await cards.count() === 1 && v.at() === "/funding?tenders_place=Limpopo", `${where}: Back brings the filter back`, v.at());
   });
   await part(size, "from another country", async (v) => { await v.open("/"); await v.sees(/Pro\s+£\s?20/, "a visitor in Britain sees pounds"); await v.open("/register"); await v.fill({ kind: "Personal", plan: "Pro" }); const t = await v.text(); check(/rand|\bZAR\b|R 450/.test(t), `${size}: from another country: says that it is charged in rand`, t); }, "GB");
