@@ -24,6 +24,7 @@ python3 tools/sdk_tests/ask.py --site sticks-web --ref agent=my-branch --ref Use
 What is in it:
 
 - `usesticks.mjs`: the visits, for sticks-web. Each check has a name that says what should be true.
+- `polaris.mjs`: the visits, for polaris-web: it offers nothing without a registration number. `polaris-web-open` builds it with a made-up one.
 - `known.json`: checks that fail today, by the start of their name, with where the mending waits. The nightly run fails when
   one of them passes: take the line out then. Never put a new failure in it without an item on the agent queue.
 - `hub.mjs`: the made-up platform. Its answers are shaped as the real server gives them. When a call a website makes changes on
