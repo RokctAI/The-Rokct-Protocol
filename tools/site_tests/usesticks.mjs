@@ -92,6 +92,30 @@ async function part(size, name, run, country) {
 }
 const wrongFor = (code) => (code === "111111" ? "222222" : "111111");
 
+// The front page's opening, frame by frame on a clock of its own, and the frames with drawings in them.
+{
+  const size = SIZE, ctx = await browser.newContext({ viewport: SIZES[size], locale: "en-ZA", timezoneId: "Africa/Johannesburg", colorScheme: "light", reducedMotion: "no-preference" });
+  await ctx.route((u) => !["localhost"].includes(u.hostname), (r) => r.abort());
+  await ctx.addInitScript(() => {
+    let now = 0, next = 1; const q = new Map();
+    performance.now = () => now;
+    window.requestAnimationFrame = (f) => { q.set(next, f); return next++; };
+    window.cancelAnimationFrame = (n) => q.delete(n);
+    window.__step = (ms) => { now += ms; const all = [...q.values()]; q.clear(); all.forEach((f) => f(now)); };
+  });
+  const p = await ctx.newPage(), errors = []; p.on("pageerror", (e) => errors.push(e.message)); p.on("console", (m) => m.type() === "error" && errors.push(m.text()));
+  const answer = await p.goto(SITE + "/", { waitUntil: "networkidle" }); const bytes = (await answer.body()).length;
+  await p.waitForTimeout(1500);
+  const art = await p.locator(".hero-art").boundingBox(), w = SIZES[size].width, h = SIZES[size].height;
+  const x = Math.max(0, Math.round(art.x - 140)), y = Math.max(0, Math.round(art.y - 20));
+  const clip = { x, y, width: Math.min(w, Math.round(art.x + art.width + 60)) - x, height: Math.min(h, Math.round(art.y + art.height + 130)) - y };
+  await p.screenshot({ path: `${OUT}/hero-page-${size}-${clip.x}-${clip.y}.png` });
+  for (let i = 0; i < 142; i++) { await p.evaluate(() => window.__step(1000 / 15)); await p.waitForTimeout(15); await p.screenshot({ path: `${OUT}/hero-frame-${String(i).padStart(3, "0")}-${size}.png`, clip }); }
+  await p.screenshot({ path: `${OUT}/hero-rest-${size}.png` });
+  check(!errors.length, `${size}: the front page's opening plays with no error`, errors.join("; ")); console.log(`front page: ${bytes} bytes`);
+  await ctx.close();
+}
+
 for (const size of [SIZE]) {
   await part(size, "prices", async (v) => {
     await v.open("/"); const home = await v.text();
