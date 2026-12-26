@@ -218,6 +218,7 @@ SINGLE_ANSWER_MARKERS = (
     "@rokct-sdk-hero-form-start",
     "@rokct-sdk-plans-query-start",
     "@rokct-sdk-site-metadata-start",
+    "@rokct-sdk-site-chat-start",
 )
 
 
