@@ -26,6 +26,7 @@ import yaml
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 sys.path[:0] = [os.path.join(ROOT, "tools", "app_tests")]
 import apps  # noqa: E402
+import fits  # noqa: E402
 import open_app  # noqa: E402
 
 JAVA = """--------- beginning of crash
@@ -112,6 +113,21 @@ class AppTests(unittest.TestCase):
                 self.assertIn(app, apps.APPS)
                 for where in faults.values():
                     self.assertRegex(where, "queue")
+
+    def test_an_app_that_does_not_fit_says_why(self):
+        with tempfile.TemporaryDirectory() as work:
+            os.makedirs(os.path.join(work, "radio", ".rokct"))
+            with open(os.path.join(work, "radio", ".rokct", "x.log"), "w", encoding="utf-8") as f:
+                f.write("the real reason")
+
+            def fit(code):
+                with mock.patch.object(fits.apps, "compose", return_value=[sys.executable, "-c", code]):
+                    return fits.fit(work, "radio")
+            self.assertIsNone(fit("print('[!] a warning')"))
+            why = fit("print('a long story'); print('[!] Compose FAILED: old'); print('    - the file'); raise SystemExit(1)")
+            self.assertEqual(why, "[!] Compose FAILED: old\n    - the file")
+            self.assertIn("the real reason", fit("raise SystemExit('Installer failed. Error log written to: .rokct/x.log')"))
+            self.assertIn("token: None", fit("import os; raise SystemExit('token: ' + str(os.environ.get('GH_TOKEN')))"))
 
     def test_an_app_that_opens(self):
         self.assertEqual(open_app.as_installed(FakePhone()), [])

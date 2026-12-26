@@ -62,6 +62,18 @@ The same look answers `names` too. An app's main.dart sees all its SDKs at once,
 the app stops building while the tests of both SDKs pass (21 December 2026, Polaris and Minilauncher). `same_names.py` reads the
 code of every app's SDKs and names such a pair before the merge. When it fails: give the newer one another name.
 
+## Can every app still be put together?
+
+The same look answers `apps`. Each app repo keeps its own copies of some of the SDKs' native files, and the composer stops when
+one of them is older than the SDK's, so a new line in core's `MainActivity.kt` can keep six apps from being released
+(24 December 2026). `../app_tests/fits.py` composes every app with the branches you named, without building it. When it fails,
+the details say per app which file and what to do: make a branch in each app, ask again with it, and merge the apps' branches
+right after the SDK's:
+
+```bash
+python3 tools/sdk_tests/ask.py --calls --ref core=my-branch --ref polaris=my-branch --ref radio=my-branch
+```
+
 ## A website in a real browser
 
 ```bash

@@ -161,7 +161,7 @@ def main():
     ap.add_argument("--pictures", action="store_true", help="also bring back the PNGs that render tests draw, or the website's pages")
     ap.add_argument("--windows", action="store_true", help="on a real Windows computer, not on Linux")
     ap.add_argument("--server", action="store_true", help="the server and website tests; name repos, not SDKs")
-    ap.add_argument("--calls", action="store_true", help="only look whether the server knows every call the apps and websites name")
+    ap.add_argument("--calls", action="store_true", help="only look whether the server knows every call the apps and websites name, and whether every app can be put together")
     ap.add_argument("--site", action="store_true", help="use a website in a real browser; name its repo, e.g. sticks-web")
     ap.add_argument("--app", action="store_true", help="open the phone app on an emulator; name its repo, e.g. paas_driver, or all")
     ap.add_argument("--native", action="store_true", help="an SDK's own Android code (dart/test/native/android), on an emulator")

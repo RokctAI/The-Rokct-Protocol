@@ -38,9 +38,7 @@ PROTOCOL = os.path.dirname(os.path.dirname(HERE))
 sys.path[:0] = [HERE, os.path.join(HERE, os.pardir, "sdk_tests")]
 import run  # noqa: E402
 
-# The app repos that have a release, then the two that will get one. A new app: add its repo here.
-APPS = ("sticks", "paas_customer", "paas_driver", "paas_manager", "polaris", "radio", "supacharge", "minilauncher",
-        "pitchassist", "BetAssist")
+APPS = run.APPS
 TOOLS = "shared-workflows"  # its tour script turns an app's guided tour into the steps of open_test.dart
 APK = {"steps": "app-debug.apk", "installed": "app-release.apk"}
 SITE = "https://made-up.invalid"
@@ -141,13 +139,18 @@ def tour_of(folder, app, composer):
     return path
 
 
-def put_together(work, app):
-    """Composes the app from the SDK copies beside it. Returns its Dart package name, or None when that fails."""
-    folder = os.path.join(work, app)
+def compose(folder):
+    """Makes an app's folder ready to be composed from the SDK copies beside it, and returns the command that does it."""
     kind = read(folder, ".rokct", "config", "app_type").strip()
     composer = os.path.join(PROTOCOL, "core", "utils", "flutter", "composer", f"{kind}.json")
     shutil.copyfile(composer, os.path.join(folder, "composer.json"))
-    if run.quiet([sys.executable, os.path.join(PROTOCOL, "core", "skills", ".rok", "flutter", "scripts", "compose.py")], folder):
+    return [sys.executable, os.path.join(PROTOCOL, "core", "skills", ".rok", "flutter", "scripts", "compose.py")]
+
+
+def put_together(work, app):
+    """Composes the app from the SDK copies beside it. Returns its Dart package name, or None when that fails."""
+    folder = os.path.join(work, app)
+    if run.quiet(compose(folder), folder):
         run.say(f"RESULT {app}: not opened, its parts don't fit together")
         return None
     package, app_id = namespace(folder)
