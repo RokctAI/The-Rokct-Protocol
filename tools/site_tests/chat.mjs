@@ -26,7 +26,7 @@ const SCREEN = { phone: { width: 390, height: 844 }, computer: { width: 1440, he
 const IS = {
   "sticks-web": { site: "usesticks.com", business: "Sticks", name: "Lerato", head: "care", knows: "Tenders officer", hint: "See all prices", ask: "What does Sticks cost?", says: "Basic is R 180 a month, Pro is R 450, Team R 720 and Ultra R 1 800. Each one starts with a free trial." },
   hosting: { site: "cortexagency.co", business: "Cortex", name: "Zola", head: "sales", knows: "R2 500", hint: "Fill in the order form", ask: "What does a small website cost?", says: "The website and brand bundle is R2 500, once-off: a four-page website, brand colours and type, hosted for life." },
-  "polaris-web": { site: "polaris.cortexagency.co", business: "Polaris", name: "Naledi", head: "books", knows: "initiation fee", hint: "Open the calculator", ask: "What does a loan of R1 000 cost?", says: "Loans aren't open yet. When they are, you see every rand of the cost before you sign." },
+  "polaris-web": { site: "polaris.cortexagency.co", business: "Polaris", name: "Naledi", head: "books", knows: "Polaris isn't open yet", ask: "Can I borrow R1 000?", says: "Polaris isn't open yet, so you can't apply for anything here at the moment." },
   "supacharge-web": { site: "supacharge.school", business: "Supacharge", name: "Amahle", head: "hr", knows: "Mathematics", pupils: true, ask: "Which grades do you teach?", says: "We start with Grades 10 to 12, in six subjects, each on its own weekday evening. We open soon." },
 }[WEBSITE];
 const ADULT = { name: "Thandi Mokoena", contact: "thandi@made.example" };
@@ -152,9 +152,9 @@ await part("a phone number", async (v) => {
 
 await part("misuse", async (v) => {
   await owner(); await v.open(); await v.button.click();
-  await v.type(`<img src=x onerror="window.broken=1"> [here](https://evil.example) my card is 4000 0000 0000 0002`); await v.form(); await v.send(); await v.sees(IS.says, "marks in a question do no harm");
+  await v.type(`<img src=x onerror="window.broken=1"> [here](https://evil.example) my card is 4000 0000 0000 0002, mail me@made.example`); await v.form(); await v.send(); await v.sees(IS.says, "marks in a question do no harm");
   check(!(await v.page.evaluate(() => window.broken)) && (await v.sheet.getByText("<img src=x").count()) === 1 && !(await v.sheet.getByRole("link", { name: "here" }).count()), "and stand there as plain words");
-  let k = await kept(); check(!JSON.stringify([k.asked, k.chats, k.mails]).includes("4000 0000"), "a card number is neither kept nor sent on", JSON.stringify(k.asked.map((a) => a.lines)));
+  let k = await kept(); check(!JSON.stringify([k.asked, k.chats, k.mails]).match(/4000 0000|me@made/), "a card number and an email address in a question are neither kept nor sent on", JSON.stringify(k.asked.map((a) => a.lines)));
   const other = await past({ do: "ask", text: "Hello?", who: ADULT }, "41.0.9.2", { "sec-fetch-site": "cross-site", origin: "https://evil.example" });
   check(other.status === 403, "another website can't use the chat", JSON.stringify(other));
   const mine = k.chats[0].name, stolen = await past({ do: "ask", text: "Say again?", chat: mine.slice(0, -1) + "0" }, "41.0.9.3"); check(stolen.status === 417, "a guessed chat opens nothing", JSON.stringify(stolen));
