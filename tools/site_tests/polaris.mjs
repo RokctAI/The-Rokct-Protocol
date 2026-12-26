@@ -39,6 +39,8 @@ const picture = async (name, whole = false) => {
   await page.screenshot({ path: `${OUT}/${name}-${SIZE}.png`, fullPage: whole });
 };
 const fits = async (name) => check(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), `${name} fits the screen`);
+// "You can't apply for anything here" is the page saying no, so that sentence is taken out before looking for an offer.
+const without = (words) => words.replaceAll("You can't apply for anything here at the moment.", "");
 const OFFER = /apply now|apply for|loan|borrow|interest|\bR ?\d|per month|sign up|create an account|get the app|android/i;
 
 try {
@@ -51,8 +53,8 @@ try {
     await open("/landing"); await picture("landing-with-a-number", true);
   } else {
     check(/Polaris isn't\s+open\s+yet\./.test(said), "the first page says that Polaris isn't open yet", said);
-    check(!OFFER.test(said), "the first page offers nothing", said.match(OFFER)?.[0] + " in " + said);
-    const head = (await page.title()) + " " + (await page.locator("meta[name=description]").getAttribute("content"));
+    check(!OFFER.test(without(said)), "the first page offers nothing", without(said).match(OFFER)?.[0] + " in " + said);
+    const head = without((await page.title()) + " " + (await page.locator("meta[name=description]").getAttribute("content")));
     check(!OFFER.test(head) && !/credit|lend/i.test(head), "nor does its title and description, which search engines show", head);
     check(!/registered credit provider|NCRCP/i.test(said), "it claims no registration", said);
     await fits("the first page"); await picture("landing", true);
