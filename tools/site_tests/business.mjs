@@ -193,6 +193,17 @@ await part("the other business", a, async () => {
   await a.open("/handson/customers/Baobab%20Lodge/edit"); await a.sees("It isn't there any more.", "nor a customer's form");
   await a.open("/handson/tasks"); await a.sees("You have no tasks here yet.", "nor her tasks"); await a.looks("empty-tasks");
   await a.open("/handson/invoices"); await a.sees("You have no invoices here yet.", "an empty list says so"); await a.looks("empty-invoices");
+  // A business's first quote asks which number to start at (agent queue item 1080). The words are looked for only once pay has them.
+  const q = a.page;
+  await a.open("/handson/quotes/new"); await q.getByRole("combobox", { name: "Customer" }).fill("Harbour Hotel"); await q.getByRole("option", { name: /new customer/ }).click();
+  await q.getByRole("combobox", { name: "What for" }).fill("Coffee beans"); await q.fill("#price-0", "240"); await q.keyboard.press("Tab");
+  if (await q.getByText("Which number should your quotes start at?").count()) {
+    await a.sees("Your first one is QUO-0001.", "the first quote says which number it gets"); await a.looks("first-number");
+    await q.getByText("Go on from my old numbers", { exact: true }).click(); await q.fill("#number", "Q/17"); await a.press("Save as a draft"); await a.at("/handson/quotes/new", "a number that can't be one is refused");
+    await q.fill("#number", "Q-0417"); await a.looks("first-number-older"); await a.press("Save as a draft");
+    await a.at("/handson/quotes/Q-0417", "the first quote goes on from their old numbers");
+    await a.open("/handson/quotes/new"); check(!(await q.getByText("Which number should your quotes start at?").count()), "and it is asked once");
+  }
 });
 await a.ctx.close();
 const s = await person();
