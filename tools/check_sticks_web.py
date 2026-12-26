@@ -20,7 +20,9 @@ SDK repo (tools/sdk_tests fetches them). The site's list is core/utils/nextjs/co
 
 - an SDK has a Next.js half and is neither in "sdks" nor in "not_on_the_site" (only Ray's word puts one there);
 - an SDK's pages that are not on the site are not the number that "waiting" gives, each with its item on the agent queue:
-  a new page goes on the site (the SDK's app_type.sticks block) or is counted there, and one that joined is taken off;
+  a new page goes on the site (the SDK's app_type.sticks block) or is counted there, and one that joined is taken off. The page and its count stand in two repos, so the count comes
+  first, as "coming" with the pull request that brings the pages: until that is merged both numbers are right. Whoever
+  merges it adds "coming" to "pages" then;
 - the list names an SDK that isn't there any more.
 """
 
@@ -67,8 +69,11 @@ def problems(work, template):
     for name in sorted(set(listed) & set(found)):
         left = len(not_shown(found[name], listed[name].get("own_block_only")))
         said = (waiting.get(name) or {}).get("pages", 0)
-        if left > said:
-            out.append(f"{name}: {left - said} page(s) are not on usesticks.com and nobody said so. Put them in its app_type.sticks "
+        coming = (waiting.get(name) or {}).get("coming") or {}
+        if coming and not coming.get("pr"):
+            out.append(f"{name}: coming in sticks_web.json doesn't name its pull request")
+        if left > said + coming.get("pages", 0):
+            out.append(f"{name}: {left - said - coming.get('pages', 0)} page(s) are not on usesticks.com and nobody said so. Put them in its app_type.sticks "
                        "block, or count them under waiting in sticks_web.json with their queue item")
         elif left < said:
             out.append(f"{name}: only {left} page(s) still wait, and waiting in sticks_web.json says {said}")
