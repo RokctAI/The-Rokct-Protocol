@@ -56,6 +56,9 @@ every merge. To ask only that:
 python3 tools/sdk_tests/ask.py --calls --ref pay=my-branch
 ```
 
+When GitHub's line is long the command stops after nine minutes with "Still running". Ask the same again, on the same
+computer, and it goes on with the run it already started (`verify_pr.sh` too: "Run again" costs nothing). A push asks anew.
+
 The tool is `.rokct/tools/missing_calls.py` in the agent repo. Beside it stands the list of old misses, each under its queue
 item. That list only gets shorter. When it fails: merge the server part first, or take the button out.
 

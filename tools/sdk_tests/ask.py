@@ -21,7 +21,8 @@
   python3 tools/sdk_tests/ask.py base --zone Africa/Johannesburg               (as a phone there; GitHub's computers keep UTC)
   python3 tools/sdk_tests/ask.py --server pay core --ref pay=my-branch     (server and website tests of whole repos)
   python3 tools/sdk_tests/ask.py --server pay --test wallet
-  python3 tools/sdk_tests/ask.py --calls --ref pay=my-branch       (only: does the server know every call the apps name?)
+  python3 tools/sdk_tests/ask.py --calls --ref pay=my-branch       (only: does the server know every call the apps name?
+                                                                     Still running? The same command goes on with it.)
   python3 tools/sdk_tests/ask.py --site sticks-web --ref agent=my-branch --pictures   (a website in a real browser)
   python3 tools/sdk_tests/ask.py --app paas_driver --ref zones=my-branch --pictures   (opens the phone app itself)
   python3 tools/sdk_tests/ask.py --native agent --ref agent=my-branch      (an SDK's own Kotlin, on an emulator)
@@ -35,6 +36,7 @@ Exit code 0 when every SDK passed, 1 when one failed, 2 when still running.
 
 import argparse
 import base64
+import hashlib
 import io
 import json
 import os
@@ -145,6 +147,36 @@ def read(run_id, wait, short=False):
     return 0 if run["conclusion"] == "success" else 1
 
 
+def look_note(refs):
+    """Where the run that looks at these branches is remembered. It is named after their newest commits, so a push asks anew."""
+    heads = {}
+    for repo, ref in sorted(refs.items()):
+        # A pull request's merge ref moves with main, so its own newest commit names it.
+        ref = re.sub(r"^(refs/)?(pull/\d+)/merge$", r"\2/head", ref)
+        heads[repo.lower()] = json.loads(gh(f"repos/RokctAI/{repo}/commits/{ref}"))["sha"]
+    name = hashlib.sha256(json.dumps(heads, sort_keys=True).encode()).hexdigest()[:16]
+    return os.path.join(KEYS, f"look-{name}.txt")
+
+
+def unread_look(note):
+    """The run an earlier question of the last hour started and nobody has read to the end, or None."""
+    try:
+        if time.time() - os.path.getmtime(note) < 3600:
+            with open(note, encoding="utf-8") as f:
+                return f.read().strip() or None
+    except FileNotFoundError:
+        pass
+    return None
+
+
+def read_look(run_id, wait, note):
+    """Reads a look at the calls. Until it has ended it stays remembered, so that asking again goes on with the same run."""
+    code = read(run_id, wait)
+    if code != 2 and os.path.exists(note):
+        os.remove(note)
+    return code
+
+
 def nightly():
     """The newest finished run of everything on main: one line for each part that failed."""
     runs = json.loads(gh(f"repos/{REPO}/actions/workflows/{NIGHTLY}/runs?status=completed&per_page=1"))["workflow_runs"]
@@ -191,6 +223,12 @@ def main():
     if a.calls:
         if a.server or a.pictures or a.windows or a.test:
             ap.error("--calls takes only --ref")
+        # GitHub's line can be longer than one command may wait. Asking again must not go to the end of that line.
+        note = look_note(refs) if refs else ""  # main alone moves all day, so that is always asked anew
+        earlier = unread_look(note)
+        if earlier:
+            print(f"Run {earlier} already looks at this, going on with it.")
+            return read_look(earlier, a.wait, note)
     elif a.server:
         if a.pictures or a.windows or len(a.test) > 1:
             ap.error("--server takes no --pictures or --windows, and one --test word at most")
@@ -218,6 +256,10 @@ def main():
         mine = [r["id"] for r in runs if tag in r["display_title"]]
         if mine:
             print(f"Run {mine[0]} started.")
+            if a.calls and note:
+                with open(note, "w", encoding="utf-8") as f:
+                    f.write(str(mine[0]))
+                return read_look(mine[0], a.wait, note)
             return read(mine[0], a.wait)
     print("GitHub took the request but shows no run yet.")
     return 2
