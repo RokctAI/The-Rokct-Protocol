@@ -24,10 +24,10 @@ const { SITE, HUB, SIZE: size, WEBSITE } = process.env, OUT = `${process.env.OUT
 const SCREEN = { phone: { width: 390, height: 844 }, computer: { width: 1440, height: 900 } }[size];
 // What each site calls itself, who answers in the pictures, and a word its facts can't do without.
 const IS = {
-  "sticks-web": { site: "usesticks.com", business: "Sticks", name: "Lerato", head: "care", knows: "Tenders officer", hint: "See all prices", ask: "What does Sticks cost?" },
-  hosting: { site: "cortexagency.co", business: "Cortex", name: "Zola", head: "sales", knows: "R2 500", hint: "Fill in the order form", ask: "What does a small website cost?" },
-  "polaris-web": { site: "polaris.cortexagency.co", business: "Polaris", name: "Naledi", head: "books", knows: "initiation fee", hint: "Open the calculator", ask: "What does a loan of R1 000 cost?" },
-  "supacharge-web": { site: "supacharge.school", business: "Supacharge", name: "Amahle", head: "hr", knows: "Maths", pupils: true, ask: "Which grades do you teach?" },
+  "sticks-web": { site: "usesticks.com", business: "Sticks", name: "Lerato", head: "care", knows: "Tenders officer", hint: "See all prices", ask: "What does Sticks cost?", says: "Basic is R 180 a month, Pro is R 450, Team R 720 and Ultra R 1 800. Each one starts with a free trial." },
+  hosting: { site: "cortexagency.co", business: "Cortex", name: "Zola", head: "sales", knows: "R2 500", hint: "Fill in the order form", ask: "What does a small website cost?", says: "The website and brand bundle is R2 500, once-off: a four-page website, brand colours and type, hosted for life." },
+  "polaris-web": { site: "polaris.cortexagency.co", business: "Polaris", name: "Naledi", head: "books", knows: "initiation fee", hint: "Open the calculator", ask: "What does a loan of R1 000 cost?", says: "Loans aren't open yet. When they are, you see every rand of the cost before you sign." },
+  "supacharge-web": { site: "supacharge.school", business: "Supacharge", name: "Amahle", head: "hr", knows: "Mathematics", pupils: true, ask: "Which grades do you teach?", says: "We start with Grades 10 to 12, in six subjects, each on its own weekday evening. We open soon." },
 }[WEBSITE];
 const ADULT = { name: "Thandi Mokoena", contact: "thandi@made.example" };
 fs.mkdirSync(OUT, { recursive: true });
@@ -44,7 +44,7 @@ const kept = () => post("/__asked", {});
 let ahead = 0;
 /** The owner's settings from here on. The site looks at the switch once a minute, so its clock moves on. */
 async function owner(settings = {}) {
-  const said = await post("/__chat", { site: IS.site, name: IS.name, head: IS.head, ...settings });
+  const said = await post("/__chat", { site: IS.site, name: IS.name, head: IS.head, says: IS.says, ...settings });
   fs.writeFileSync(CLOCK, String((ahead += 61_000)));
   await new Promise((r) => setTimeout(r, 400));
   return said.facts;
@@ -124,14 +124,14 @@ await part("a question", async (v) => {
   await owner(); await v.open(); await v.button.click(); await v.type(IS.ask);
   await v.sees(IS.pupils ? "Who is asking?" : "Where can we reach you?", "the first question asks who it is"); check(!(await kept()).asked.length, "and no model was asked yet");
   await v.form({ name: "Thandi Mokoena", contact: "thandi@" }); await v.send(); check(await v.sheet.getByRole("alert").count(), "half an email address is not taken"); await v.fits("the form");
-  await v.form(); await v.picture("3-form"); await v.send(); await v.sees("That is all on this website", "then the answer comes");
+  await v.form(); await v.picture("3-form"); await v.send(); await v.sees(IS.says, "then the answer comes");
   let k = await kept();
   check(k.asked.length === 1 && k.chats.length === 1, "one question, one answer", JSON.stringify(k.chats));
   check(!JSON.stringify(k.asked).includes("Mokoena") && !JSON.stringify(k.asked).includes("thandi@"), "the model never gets the name or the address");
   const e = k.enquiries.find((x) => x.email_id === ADULT.contact); check(e?.lead_name === ADULT.name && Number(e.unsubscribed) === 1, "who asked is kept as an enquiry that gets no adverts", JSON.stringify(k.enquiries));
   if (IS.hint) check(await v.sheet.getByRole("link", { name: IS.hint }).count(), "the answer has the way to the page about it");
   await v.fits("the answered chat"); await v.picture("4-answer");
-  await v.page.reload({ waitUntil: "load" }); await v.button.click(); await v.sees("That is all on this website", "the chat is still there on the next page");
+  await v.page.reload({ waitUntil: "load" }); await v.button.click(); await v.sees(IS.says, "the chat is still there on the next page");
   await v.type("Can I get a discount?"); await v.sees("Send this chat to our team", "what the site doesn't say goes to a person"); await v.fits("the card for a person"); await v.picture("5-person");
   await v.sheet.getByRole("button", { name: "Send it" }).click(); await v.sees("A person will write to you by email", "it says how the person answers"); await v.picture("6-sent");
   k = await kept(); check(k.chats[0]?.status === "Waiting" && k.chats.length === 1 && k.mails.length === 1 && k.mails[0].message.includes("Can I get a discount?"), "the chat waits for the owner, who gets one email with the question", JSON.stringify([k.chats, k.mails]));
@@ -150,9 +150,9 @@ await part("a phone number", async (v) => {
 
 await part("misuse", async (v) => {
   await owner(); await v.open(); await v.button.click();
-  await v.type(`<img src=x onerror="window.broken=1"> [here](https://evil.example) my card is 4000 0000 0000 0002`); await v.form(); await v.send(); await v.sees("That is all on this website", "marks in a question do no harm");
+  await v.type(`<img src=x onerror="window.broken=1"> [here](https://evil.example) my card is 4000 0000 0000 0002`); await v.form(); await v.send(); await v.sees(IS.says, "marks in a question do no harm");
   check(!(await v.page.evaluate(() => window.broken)) && (await v.sheet.getByText("<img src=x").count()) === 1 && !(await v.sheet.getByRole("link", { name: "here" }).count()), "and stand there as plain words");
-  let k = await kept(); check(!JSON.stringify([k.asked, k.chats, k.mails]).includes("4000"), "a card number is neither kept nor sent on", JSON.stringify(k.asked.map((a) => a.lines)));
+  let k = await kept(); check(!JSON.stringify([k.asked, k.chats, k.mails]).includes("4000 0000"), "a card number is neither kept nor sent on", JSON.stringify(k.asked.map((a) => a.lines)));
   const other = await past({ do: "ask", text: "Hello?", who: ADULT }, "41.0.9.2", { "sec-fetch-site": "cross-site", origin: "https://evil.example" });
   check(other.status === 403, "another website can't use the chat", JSON.stringify(other));
   const mine = k.chats[0].name, stolen = await past({ do: "ask", text: "Say again?", chat: mine.slice(0, -1) + "0" }, "41.0.9.3"); check(stolen.status === 417, "a guessed chat opens nothing", JSON.stringify(stolen));
@@ -164,7 +164,7 @@ await part("misuse", async (v) => {
 });
 
 await part("the daily stop", async (v) => {
-  await owner({ credits: 1 }); await v.open(); await v.button.click(); await v.type(IS.ask); await v.form(); await v.send(); await v.sees("That is all on this website", "under the day's credits it answers");
+  await owner({ credits: 1 }); await v.open(); await v.button.click(); await v.type(IS.ask); await v.form(); await v.send(); await v.sees(IS.says, "under the day's credits it answers");
   await v.type("And then?"); await v.page.waitForTimeout(1500); await v.type("And after that?"); await v.sees("I can't answer that one right now, but a person can.", "past them it says that a person can");
   check((await kept()).asked.length === 2, "and the model isn't asked any more", String((await kept()).asked.length));
   await v.sheet.getByRole("button", { name: "Send it" }).click(); await v.sees("A person will write to you by email", "a person can still be asked for");

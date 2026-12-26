@@ -150,7 +150,7 @@ def answer(asked, size, done, out, private):
     lines = done.stdout.splitlines()
     for line in lines:
         if re.match(r"(FAIL|known|FIXED) ", line):
-            run.say(line.split("  ")[0] if private else line)
+            run.say(re.match(r"\w+ +.*?(?=  |$)", line)[0] if private else line)
     if private and done.returncode:
         with open(os.path.join(out, "site.log"), encoding="utf-8") as said:
             run.seal(done.stdout + done.stderr + "\n--- the site and the server ---\n" + said.read()[-60000:])
