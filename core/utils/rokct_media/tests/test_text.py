@@ -30,6 +30,7 @@ from rokct_media.text import pronounce as P
 from rokct_media.text.norm import (
     TAIL_PAD,
     model_text,
+    maths_match,
     norm_words,
     numbers_match,
     speak_text,
@@ -155,14 +156,72 @@ class TextNorm(unittest.TestCase):
     def test_model_text(self):
         self.assertEqual(
             model_text("8 percent is 0,08, never 8."),
-            "8 percent is zero comma zero eight, never 8.",
+            "eight percent is zero comma zero eight, never eight.",
         )
         self.assertEqual(model_text("Pi is 3,142."), "Pi is three comma one four two.")
-        for same in ("It costs R12,50.", "5, 15, 25", "Use SOH CAH TOA.", "SARS and VAT"):
+        for same in ("It costs R12,50.", "Use SOH CAH TOA.", "SARS and VAT"):
             self.assertEqual(model_text(same), same)
-        self.assertEqual(
-            model_text("a cubed MINUS b cubed"), "a cubed minus b cubed"
-        )
+        self.assertEqual(model_text("a cubed MINUS b cubed"), "a cubed minus b cubed")
+
+    def test_numbers_are_given_to_the_model_in_words(self):
+        for shown, said in (
+            ("Take 3; 7; 11; 15.", "Take three, seven, eleven, fifteen."),
+            (
+                "T1 is 120 000 and S 10 is 8 000.",
+                "T one is one hundred and twenty thousand and S ten is eight thousand.",
+            ),
+            (
+                "5000 + 150 = 5150",
+                "five thousand plus one hundred and fifty equals five thousand one hundred and fifty",
+            ),
+            ("36 \u2212 72 is it", "thirty six minus seventy two is it"),
+            ("25% at 90\u00b0", "twenty five percent at ninety degrees"),
+        ):
+            self.assertEqual(model_text(shown), said)
+            self.assertEqual(word_errors(shown, said), 0, shown)
+        for same in (
+            "In 1994 and 2010 it rained.",
+            "R120 at 12:30",
+            "COVID-19",
+            "the 25th, 3/4 and 2x",
+            "takes over in 3... 2... 1...",
+        ):
+            self.assertEqual(model_text(same), same)
+
+    def test_ordinals_plurals_and_round_numbers(self):
+        for said, heard in (
+            ("sixteen x to the eighth", "16x to the 8th"),
+            ("the twenty-fifth term", "the 25th term"),
+            ("two to the tenth", "2 to the 10th"),
+            ("three twos make 6", "3 2s make 6"),
+            ("three threes are 9", "3 3's are 9"),
+            ("grew eightfold", "grew 8-fold"),
+            ("her hundred and twenty rand", "her 120 rand"),
+            ("Twenty times 127", "20 x 127"),
+            ("sine 60 degrees", "sine 60\u00b0"),
+            ("a surd is not a third", "a cert is not a 3rd"),
+            ("times tan 25", "times 10 25"),
+        ):
+            self.assertEqual(word_errors(said, heard), 0, heard)
+        for said, heard in (
+            ("to the eighth", "to the 6th"),
+            ("the twenty-fifth", "the 24th"),
+            ("surd form", "third form"),
+            ("15; 28; 45", "15, 28 for 5"),
+            ("times ten", "times tan"),
+        ):
+            self.assertGreater(word_errors(said, heard), 0, heard)
+
+    def test_maths_match(self):
+        self.assertTrue(maths_match("two faces, x plus 3", "two phases, X plus 3"))
+        for said, heard in (
+            ("the answer is x plus 3", "the answer is x minus 3"),
+            ("it is not a term", "it is a term"),
+            ("so n is 7", "so m is 7"),
+            ("use the sine rule", "use the cosine rule"),
+            ("Eighteen over six is 3.", "18 over 6 is 3 point"),
+        ):
+            self.assertFalse(maths_match(said, heard), heard)
 
     def test_real_errors_count(self):
         self.assertEqual(word_errors("Let us start.", "Let's start."), 2)
@@ -180,7 +239,8 @@ class ModelTextOnly(unittest.TestCase):
         )
         self.assertEqual(f["sentences"], ["The product 0,08 times 3, MINUS one."])
         self.assertEqual(
-            f["render_text"], ["The product zero comma zero eight times 3, minus one."]
+            f["render_text"],
+            ["The product zero comma zero eight times three, minus one."],
         )
 
 

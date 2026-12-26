@@ -110,8 +110,8 @@ def pick(
 ) -> tuple[dict | None, int]:
     """(best take, tier) — tier 1 strict pass, tier 2 word-exact only, 0 none.
     With near_miss > 0 and no word-exact take, tier 3: a take the ASR heard
-    at most near_miss words off that has every number right and passes every
-    other take check. It is
+    at most near_miss words off (fewer for a short sentence) that has every
+    number, sign and letter right and passes every other take check. It is
     flagged for a human listen (the ASR mishears subject words such as
     "formulae" on takes that sound right)."""
     lo, hi = f0_range(target, tolerance)
@@ -132,7 +132,8 @@ def pick(
     near = [
         c
         for c in clean
-        if 0 < c["err"] <= near_miss
+        # Two words off is a lot for "T2 is a times r": one per five said.
+        if 0 < c["err"] <= min(near_miss, max(1, (c.get("n_words") or 99) // 5))
         and c.get("numbers_ok", True)
         and lo <= c["f0"] <= hi
         and c["res"] >= sim_min

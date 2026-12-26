@@ -29,7 +29,8 @@ Lifted from factory voice_batch/textnorm.py (2026-11-20) and ahead of it since
 * speak_text: punctuation-only changes for the TTS prompt (a spaced hyphen
   or dash is a pause, never "minus"; a colon is a comma). Words never change.
 * model_text: speak_text plus what the model can't read off the page: a
-  decimal ("0,08") is written out and a shouted word ("MINUS") is lower case.
+  number ("0,08", "3; 7; 11", "120 000") is written out, a sum's signs are
+  words and a shouted word ("MINUS") is lower case.
 * tts_prompt: what the model is actually given for one sentence - the
   sentence plus TAIL_PAD, so the model does not stop on the last phoneme;
   a closing countdown's "1..." becomes "1.".
@@ -37,6 +38,7 @@ Lifted from factory voice_batch/textnorm.py (2026-11-20) and ahead of it since
   spelled letters, a few spelling variants and ASR homophones are
   normalised; everything else must match exactly.
 * numbers_match: both texts say the same digits in the same order.
+* maths_match: and the same minus, plus, times, not, sine and so on.
 """
 
 from __future__ import annotations
@@ -57,11 +59,14 @@ SHORT_WORDS = 3
 
 def render_sentences(text: str) -> list[str]:
     """split_sentences, with each short sentence joined to the one before
-    it (the first one to the one after it)."""
+    it (the first one to the one after it). One that starts with "Minus"
+    joins the one before it too: as the first word, the model babbled it."""
     out: list[str] = []
     for s in split_sentences(text):
         if out and (
-            len(s.split()) <= SHORT_WORDS or len(out[-1].split()) <= SHORT_WORDS
+            len(s.split()) <= SHORT_WORDS
+            or len(out[-1].split()) <= SHORT_WORDS
+            or s.lower().startswith("minus ")
         ):
             out[-1] = f"{out[-1]} {s}"
         else:
@@ -95,16 +100,64 @@ _EMPHASIS = frozenset(
 _DECIMAL_RE = re.compile(r"(?<![\w,.])(\d+),(\d+)(?!\d|[,.]\d)")
 
 
+# A whole number on its own: not part of a decimal, a fraction, a time, money
+# ("R120"), a code ("COVID-19", "2x") or a countdown ("3... 2...").
+_WHOLE_RE = re.compile(r"(?<![\w,.\-/:$])(\d{1,12})(?![\w/:\u2060]|[,.]\d|\.\.\.)")
+# "T1", "S 10" is one letter and a number; the letter keeps its place.
+_INDEX_RE = re.compile(r"(?<![\w-])([A-QS-Za-z])(\d{1,4})(?![\w/:]|[,.]\d)")
+_SIGNS = (("=", "equals"), ("+", "plus"), ("\u2212", "minus"), ("\u00d7", "times"))
+_UNIT_AFTER_RE = re.compile(r"(?<=\d) ?(mm|cm|km|kg|ml)\b")
+
+
+def _say_whole(m: re.Match) -> str:
+    """The number in words. A bare four-digit number from 1500 to 2099 may be
+    a year, which the model reads well as it stands (thousands are printed
+    with a space, "1 652", and joined before this)."""
+    d = m.group(1)
+    if d != "0" and d.startswith("0"):
+        return d
+    return _n2w(int(d))
+
+
+def say_numbers(sentence: str) -> str:
+    """Numbers and signs in words. Given digits, above all a list ("3; 7; 11;
+    15"), the model babbled on every seed: 53 of the 71 sentences that kept
+    Maths pieces from passing in December 2026 had one."""
+    s = _INDEX_RE.sub(r"\1 \2", sentence)
+    s = _UNIT_AFTER_RE.sub(lambda m: " " + _UNITS[m.group(1)], s)
+    s = re.sub(r"(?<=\d) ?%", " percent", s)
+    s = re.sub(r"(?<=\d) ?\u00b0", " degrees", s)
+    s = _WHOLE_RE.sub(_say_whole, s)
+    for sign, word in _SIGNS:
+        s = re.sub(rf"(?<=\s){re.escape(sign)}(?=\s)", word, s)
+    return re.sub(r";(?=\s)", ",", s)
+
+
 def _say_decimal(m: re.Match) -> str:
     digits = " ".join(_ONES[int(d)] for d in m.group(2))
     return f"{_n2w(int(m.group(1)))} comma {digits}"
+
+
+_YEAR_MARK = "\u2060"
+
+
+def _keep_years(sentence: str) -> str:
+    """speak_text, with each number that may be a year marked so that
+    say_numbers leaves it: 1500 to 2099 printed without a space."""
+    marked = re.sub(
+        r"(?<![\w,.\-/:$])(?<!\d[ \u00a0\u202f])(1[5-9]\d\d|20\d\d)(?![\w/:]|[,.]\d|[ \u00a0\u202f]\d{3}(?!\d))",
+        rf"\1{_YEAR_MARK}",
+        sentence,
+    )
+    return speak_text(marked)
 
 
 def model_text(sentence: str) -> str:
     """What the voice model is given for one display sentence. Only the
     model's copy changes: the display text, the ASR reference and the hash
     that says a clip is already done stay on speak_text."""
-    s = _DECIMAL_RE.sub(_say_decimal, speak_text(sentence))
+    s = say_numbers(_DECIMAL_RE.sub(_say_decimal, _keep_years(sentence)))
+    s = s.replace(_YEAR_MARK, "")
     return re.sub(
         # Never part of a respelling ("mah-hee-KENG").
         r"(?<![\w-])[A-Z]{3,}(?![\w-])",
@@ -189,6 +242,15 @@ _SPELLING = {
     "colors": "colours",
     "center": "centre",
     "centers": "centres",
+    "neighbor": "neighbour",
+    "neighbors": "neighbours",
+    "modeling": "modelling",
+    "modeled": "modelled",
+    "labeled": "labelled",
+    "labeling": "labelling",
+    "favorite": "favourite",
+    "honor": "honour",
+    "behavior": "behaviour",
 }
 
 # Homophones the ASR model writes for a correctly spoken word (a sentence-
@@ -204,7 +266,84 @@ _HOMOPHONES = {
     "cos": "cosine",
     "nought": "zero",
     "naught": "zero",
+    "plane": "plain",
+    "planes": "plains",
+    "route": "root",
+    "routes": "roots",
+    "site": "sight",
+    "sites": "sights",
+    "wear": "where",
+    "desserts": "deserts",
+    "too": "to",
 }
+
+# What the ASR writes for a word it doesn't know, said right. Only counts where
+# the script has that word (heard_as): on its own "cert" is not "surd".
+_HEARD_AS = {
+    ("surd",): (("cert",), ("serd",), ("sird",), ("sert",)),
+    ("surds",): (("certs",), ("serds",), ("sirds",), ("serts",)),
+    ("tan",): (("1", "0"), ("ten",)),
+    ("4",): (("for",),),
+    ("2",): (("to",),),
+    ("to",): (("2",),),
+    ("cosines",): (("cozines",),),
+    ("a", "count"): (("account",),),
+    ("b",): (("be",),),
+    ("c",): (("see",), ("sea",)),
+    ("n",): (("in",), ("an",), ("and",)),
+    ("r",): (("are",), ("our",)),
+    ("t",): (("tea",),),
+    ("x",): (("ex",),),
+    ("y",): (("why",),),
+}
+
+# Ordinals and plural numbers, as a number and its ending: the ASR writes
+# "4th", "25th", "2s" and "8-fold" for "fourth", "twenty-fifth", "twos" and
+# "eightfold".
+_ORDINALS = {
+    "first": "one",
+    "second": "two",
+    "third": "three",
+    "fifth": "five",
+    "eighth": "eight",
+    "ninth": "nine",
+    "twelfth": "twelve",
+    "hundredth": "hundred",
+    "thousandth": "thousand",
+    **{w + "th": w for w in _ONES[4:] if w not in ("five", "eight", "nine", "twelve")},
+    **{w[:-1] + "ieth": w for w in _TENS[2:]},
+}
+_PLURALS = {
+    **{w + ("es" if w == "six" else "s"): w for w in _ONES[2:]},
+    **{w[:-1] + "ies": w for w in _TENS[2:]},
+}
+_FOLD = {w + "fold": w for w in _ONES[2:]}
+_BIG = ("hundred", "thousand", "million", "billion")
+
+
+def _endings(t: list[str]) -> list[str]:
+    out: list[str] = []
+    for w in t:
+        if w in _ORDINALS:
+            out += [_ORDINALS[w], "th"]
+        elif w in _PLURALS:
+            out += [_PLURALS[w], "s"]
+        elif w in _FOLD:
+            out += [_FOLD[w], "fold"]
+        elif w in ("st", "nd", "rd") and out and _is_number(out[-1]):
+            out.append("th")
+        else:
+            out.append(w)
+    # "her hundred and twenty rand", "a thousand": the ASR writes 120, 1000.
+    full: list[str] = []
+    for w in out:
+        if w in _BIG and (not full or not (_is_number(full[-1]) or full[-1] in _BIG)):
+            if full and full[-1] == "a":
+                full.pop()
+            full.append("one")
+        full.append(w)
+    return full
+
 
 # Units the ASR shortens after a number ("16 cm"). One letter only counts as a
 # unit straight after a digit; both sides fold, so "2m" in algebra still
@@ -309,21 +448,70 @@ def norm_words(text: str) -> list[str]:
         .replace("²", " squared ")
         .replace("−", "-")
         .replace("%", " percent ")
+        .replace("\u00b0", " degrees ")
+        .replace("+", " plus ")
+        .replace("=", " equals ")
     )
+    s = re.sub(r"(?<=\d)\s*x\s*(?=\d)", " times ", s)
+    s = re.sub(r"(?<=\d)\s-\s(?=\d)", " minus ", s)
     s = re.sub(r"(^|[\s(=,])-\s*(?=\d)", r"\1 minus ", s)
     s = re.sub(r"(?<=\d)(?=[a-z])|(?<=[a-z])(?=\d)", " ", s)
     s = re.sub(r"[^a-z0-9 ]", " ", s)
     t = [_HOMOPHONES.get(w, w) for w in (_ise(_SPELLING.get(w, w)) for w in s.split())]
-    return _units_and_letters(_digits(t))
+    return _units_and_letters(_digits(_endings(t)))
+
+
+def heard_as(a: list[str], b: list[str]) -> list[str]:
+    """b (the ASR's words) with each _HEARD_AS spelling put back to the
+    script's word, only where the script has that word."""
+    if a == b:
+        return b
+    out: list[str] = []
+    sm = difflib.SequenceMatcher(None, a, b, autojunk=False)
+    for op, i1, i2, j1, j2 in sm.get_opcodes():
+        said, heard = tuple(a[i1:i2]), tuple(b[j1:j2])
+        same = op == "replace" and heard in _HEARD_AS.get(said, ())
+        if same and said[0].isdigit():
+            # "28 for 5" is not 28; 45: a digit of a longer number stays.
+            same = not any(w.isdigit() for w in a[max(0, i1 - 1) : i1] + a[i2 : i2 + 1])
+        out += said if same else heard
+    return out
+
+
+def _only(reference: str, hypothesis: str, keep) -> bool:
+    a = norm_words(reference)
+    b = heard_as(a, norm_words(hypothesis))
+    return [w for w in a if keep(w)] == [w for w in b if keep(w)]
 
 
 def numbers_match(reference: str, hypothesis: str) -> bool:
     """The same digits in the same order. A near miss may be a misheard
     subject word; it may not be another number."""
-    a, b = (
-        [w for w in norm_words(t) if w.isdigit()] for t in (reference, hypothesis)
+    return _only(reference, hypothesis, str.isdigit)
+
+
+# One of these changed or lost makes a sum wrong.
+_MATHS_WORDS = frozenset(
+    "minus plus times over divided equals squared cubed root negative positive "
+    "not no never greater less sine cosine tan tangent cosecant secant cotangent".split()
+)
+
+
+def _sign_or_letter(w: str) -> bool:
+    return w in _MATHS_WORDS or (len(w) == 1 and w.isalpha() and w not in "ais")
+
+
+def maths_match(reference: str, hypothesis: str) -> bool:
+    """The same numbers, signs, functions, letters ("n", "x") and "not"s, and
+    nothing said after the end (the model runs on: "is 3 point")."""
+    a = norm_words(reference)
+    b = heard_as(a, norm_words(hypothesis))
+    ops = difflib.SequenceMatcher(None, a, b, autojunk=False).get_opcodes()
+    return (
+        numbers_match(reference, hypothesis)
+        and _only(reference, hypothesis, _sign_or_letter)
+        and not (ops and ops[-1][0] == "insert")
     )
-    return a == b
 
 
 # -ize/-ise (organizing, summarize, organization): the ASR writes American,
@@ -347,7 +535,8 @@ def _compounds(a: list[str], b: list[str]) -> list[str]:
 
 
 def word_errors(reference: str, hypothesis: str) -> int:
-    a, b = norm_words(reference), norm_words(hypothesis)
+    a = norm_words(reference)
+    b = heard_as(a, norm_words(hypothesis))
     b = _compounds(a, b)
     a = _compounds(b, a)
     sm = difflib.SequenceMatcher(None, a, b, autojunk=False)
