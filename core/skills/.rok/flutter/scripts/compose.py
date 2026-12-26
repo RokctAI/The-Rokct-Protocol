@@ -30,7 +30,7 @@ FETCH_MAX_DELAY_SECONDS = 30
 FETCH_TIMEOUT_SECONDS = 30
 
 # Pinned by tools/gen_protocol_lock.py - do not edit these constants by hand.
-PROTOCOL_REF = "94ffe5c8811ecf9d3730845d7b0005fecec2c40a"
+PROTOCOL_REF = "16a273374ca5b27b150b8db607a5e87326b69d4e"
 COMPOSER_PATH = "core/utils/flutter/sdk_composer.py"
 INSTALLER_BASE_PATH = "core/utils/flutter/sdk_installer_base.py"
 GITHUB_RAW_BASE = (
