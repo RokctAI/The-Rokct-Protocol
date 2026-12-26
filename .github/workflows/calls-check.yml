@@ -4,6 +4,8 @@
 # whose call the server doesn't have does nothing, or its page stays empty.
 # Every run of the app and server tests asks it too, and so does
 # RokctAI/shared-workflows verify_pr.sh before a pull request is merged.
+# It also puts every phone app together, without building it: a change to an
+# SDK's native template stops the apps that keep a copy of it.
 # Start it alone with `python3 tools/sdk_tests/ask.py --calls`.
 #
 # This log is public and the code is not: only counts are printed here, and
@@ -61,7 +63,9 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.MONOREPO_PAT }}
           REFS: ${{ inputs.refs }}
-        run: python3 tools/sdk_tests/server.py fetch "$RUNNER_TEMP/work"
+        run: |
+          python3 tools/sdk_tests/server.py fetch "$RUNNER_TEMP/work"
+          python3 tools/sdk_tests/server.py fetch-apps "$RUNNER_TEMP/work"
       - name: Install what the server code asks for
         run: python3 tools/sdk_tests/server.py needs "$RUNNER_TEMP/work"
       - name: Compare
