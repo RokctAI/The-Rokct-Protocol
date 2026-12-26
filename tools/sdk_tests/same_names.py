@@ -31,19 +31,48 @@ import os
 import re
 import sys
 
-PROFILES = os.path.join(os.path.dirname(os.path.abspath(__file__)), os.pardir, os.pardir, "core", "utils", "flutter", "composer")
+PROFILES = os.path.join(
+    os.path.dirname(os.path.abspath(__file__)),
+    os.pardir,
+    os.pardir,
+    "core",
+    "utils",
+    "flutter",
+    "composer",
+)
 # What the composer copies out of a manifest into main.dart: see update_wiring_imports in sdk_installer_base.py.
 WIRED = ("app_routes", "embedded_widgets", "di_hooks", "boot_hooks", "brand_hook")
 
 # Strings go before comments, so that "https://..." is no comment. What stands in ${...} inside a string is code.
-NOISE = re.compile(r"""r?('''|\"\"\").*?\1|r'[^'\n]*'|r"[^"\n]*"|'(?:\\.|[^'\\\n])*'|"(?:\\.|[^"\\\n])*"|//[^\n]*|/\*.*?\*/""", re.S)
+NOISE = re.compile(
+    r"""r?('''|\"\"\").*?\1|r'[^'\n]*'|r"[^"\n]*"|'(?:\\.|[^'\\\n])*'|"(?:\\.|[^"\\\n])*"|//[^\n]*|/\*.*?\*/""",
+    re.S,
+)
 DIRECTIVE = re.compile(r"^\s*(import|export)\s+'([^']+)'([^;]*);", re.M)
 DECLARED = re.compile(
     r"^(?:@\w+(?:\([^\n]*\))?\s+)*(?:(?:abstract|sealed|base|interface|final|mixin|external)\s+)*"
     r"(?:(?:class|mixin|enum|extension\s+type(?:\s+const)?|extension|typedef)\s+(\w+)"
     r"|(?:late\s+)?(?:const|final|var)\s+(?:[\w.]+(?:<[^=;]*>)?\??\s+)?(\w+)\s*="
-    r"|(?:late\s+)?(?:[\w.]+(?:<[^=;(]*>)?\??\s+)(?:get\s+)?(\w+)\s*(?:<[^(]*>)?\s*(?:\(|=>|=|;))", re.M)
-WORDS = {"class", "if", "for", "while", "switch", "return", "import", "export", "part", "library", "on", "with", "extends", "of", "Function"}
+    r"|(?:late\s+)?(?:[\w.]+(?:<[^=;(]*>)?\??\s+)(?:get\s+)?(\w+)\s*(?:<[^(]*>)?\s*(?:\(|=>|=|;))",
+    re.M,
+)
+WORDS = {
+    "class",
+    "if",
+    "for",
+    "while",
+    "switch",
+    "return",
+    "import",
+    "export",
+    "part",
+    "library",
+    "on",
+    "with",
+    "extends",
+    "of",
+    "Function",
+}
 
 
 INSIDE = re.compile(r"\$\{([^}]*)\}|\$(\w+)")
@@ -51,9 +80,15 @@ INSIDE = re.compile(r"\$\{([^}]*)\}|\$(\w+)")
 
 def quiet(text):
     """The code without its comments and strings; what stands in a string's ${...} is code and stays."""
+
     def left(found):
         said = found.group(0)
-        return " " if said[0] == "/" else " '' " + " ".join(a or b for a, b in INSIDE.findall(said))
+        return (
+            " "
+            if said[0] == "/"
+            else " '' " + " ".join(a or b for a, b in INSIDE.findall(said))
+        )
+
     return NOISE.sub(left, text)
 
 
@@ -67,7 +102,9 @@ def read(path):
 
 
 def shown(names, rest):
-    for how, listed in re.findall(r"\b(show|hide)\s+([\w\s,$]+?)(?=\bshow\b|\bhide\b|$)", rest):
+    for how, listed in re.findall(
+        r"\b(show|hide)\s+([\w\s,$]+?)(?=\bshow\b|\bhide\b|$)", rest
+    ):
         listed = set(re.findall(r"[\w$]+", listed))
         names = {n: at for n, at in names.items() if (n in listed) == (how == "show")}
     return names
@@ -93,9 +130,17 @@ class Code:
 
     def file(self, address, beside=None):
         if address.startswith("package:"):
-            package, _, rest = address[len("package:"):].partition("/")
-            return os.path.join(self.roots[package], "lib", rest) if package in self.roots else None
-        return None if ":" in address or beside is None else os.path.normpath(os.path.join(os.path.dirname(beside), address))
+            package, _, rest = address[len("package:") :].partition("/")
+            return (
+                os.path.join(self.roots[package], "lib", rest)
+                if package in self.roots
+                else None
+            )
+        return (
+            None
+            if ":" in address or beside is None
+            else os.path.normpath(os.path.join(os.path.dirname(beside), address))
+        )
 
     def names(self, path):
         """{name: the file that makes it} for whoever imports path."""
@@ -105,7 +150,14 @@ class Code:
         out = dict.fromkeys(declared(path), path)
         text = read(path)
         for part in re.findall(r"^\s*part\s+'([^']+)'\s*;", text, re.M):
-            out.update(dict.fromkeys(declared(os.path.normpath(os.path.join(os.path.dirname(path), part))), path))
+            out.update(
+                dict.fromkeys(
+                    declared(
+                        os.path.normpath(os.path.join(os.path.dirname(path), part))
+                    ),
+                    path,
+                )
+            )
         for what, address, rest in DIRECTIVE.findall(text):
             target = self.file(address, path) if what == "export" else None
             if target:
@@ -118,7 +170,11 @@ class Code:
         """[(name, one address, the other)] for the names that text uses and that two of its imports make."""
         seen, twice = {}, {}
         for what, address, rest in DIRECTIVE.findall(text):
-            target = self.file(address, path) if what == "import" and not re.search(r"\bas\s+\w+", rest) else None
+            target = (
+                self.file(address, path)
+                if what == "import" and not re.search(r"\bas\s+\w+", rest)
+                else None
+            )
             if target:
                 for name, at in shown(self.names(target), rest).items():
                     if seen.setdefault(name, (at, address))[0] != at:
@@ -147,41 +203,60 @@ def main_file(roots, manifests):
                 take(inside)
         elif isinstance(value, str):
             lines.append(value)
+
     for manifest in manifests:
         for key in WIRED:
             take(manifest.get(key))
-    return "\n".join([*sorted(imports), read(os.path.join(roots.get("base_sdk", ""), "templates", "main.dart")), *lines])
+    return "\n".join(
+        [
+            *sorted(imports),
+            read(os.path.join(roots.get("base_sdk", ""), "templates", "main.dart")),
+            *lines,
+        ]
+    )
 
 
 def look(work):
     """(apps looked at, {(where, name, one, other): apps})"""
     found, apps = {}, 0
     for profile in sorted(glob.glob(os.path.join(PROFILES, "*.json"))):
-        app = os.path.basename(profile)[:-len(".json")]
+        app = os.path.basename(profile)[: -len(".json")]
         roots = {}
         for sdk in json.loads(read(profile)).get("sdks", []):
             folder = os.path.normpath(os.path.join(work, "app", sdk.get("path") or ""))
-            if sdk.get("enabled", True) and os.path.isfile(os.path.join(folder, "manifest.json")):
+            if sdk.get("enabled", True) and os.path.isfile(
+                os.path.join(folder, "manifest.json")
+            ):
                 roots[sdk["name"]] = folder
         if not roots:
             continue
         apps += 1
         code = Code(roots)
-        manifests = [json.loads(read(os.path.join(folder, "manifest.json"))) for folder in roots.values()]
+        manifests = [
+            json.loads(read(os.path.join(folder, "manifest.json")))
+            for folder in roots.values()
+        ]
         for clash in code.clashes(main_file(roots, manifests)):
             found.setdefault(("main.dart", *clash), []).append(app)
         for name, folder in roots.items():
             for part in ("lib", "templates"):
-                for path in glob.glob(os.path.join(folder, part, "**", "*.dart"), recursive=True):
+                for path in glob.glob(
+                    os.path.join(folder, part, "**", "*.dart"), recursive=True
+                ):
                     for clash in code.clashes(read(path), path):
-                        found.setdefault((os.path.relpath(path, work).replace(os.sep, "/"), *clash), []).append(app)
+                        found.setdefault(
+                            (os.path.relpath(path, work).replace(os.sep, "/"), *clash),
+                            [],
+                        ).append(app)
     return apps, found
 
 
 def main():
     apps, found = look(os.path.abspath(sys.argv[1]))
     for (where, name, one, other), used in sorted(found.items()):
-        print(f"{where}: '{name}' comes from both {one} and {other} (apps: {', '.join(used)})")
+        print(
+            f"{where}: '{name}' comes from both {one} and {other} (apps: {', '.join(used)})"
+        )
     print(f"{apps} apps, {len(found)} names that clash")
     return 1 if found or not apps else 0
 

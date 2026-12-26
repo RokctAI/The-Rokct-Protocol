@@ -32,12 +32,30 @@ import run  # noqa: E402
 EVENTS = [
     {"type": "suite", "suite": {"id": 0, "path": "test/a_test.dart"}},
     {"type": "testStart", "test": {"id": 1, "suiteID": 0, "name": "adds"}},
-    {"type": "testDone", "testID": 1, "result": "success", "skipped": False, "hidden": False},
+    {
+        "type": "testDone",
+        "testID": 1,
+        "result": "success",
+        "skipped": False,
+        "hidden": False,
+    },
     {"type": "testStart", "test": {"id": 2, "suiteID": 0, "name": "loading"}},
-    {"type": "testDone", "testID": 2, "result": "success", "skipped": False, "hidden": True},
+    {
+        "type": "testDone",
+        "testID": 2,
+        "result": "success",
+        "skipped": False,
+        "hidden": True,
+    },
     {"type": "testStart", "test": {"id": 3, "suiteID": 0, "name": "private name"}},
     {"type": "error", "testID": 3, "error": "private line", "stackTrace": "x.dart 1:1"},
-    {"type": "testDone", "testID": 3, "result": "failure", "skipped": False, "hidden": False},
+    {
+        "type": "testDone",
+        "testID": 3,
+        "result": "failure",
+        "skipped": False,
+        "hidden": False,
+    },
     {"type": "done", "success": False},
 ]
 
@@ -48,7 +66,20 @@ class SdkTests(unittest.TestCase):
             hub = os.path.join(d, "hub")
 
             def git(*args):
-                subprocess.run(["git", "-C", hub, "-c", "user.name=t", "-c", "user.email=t@t", *args], check=True, capture_output=True)
+                subprocess.run(
+                    [
+                        "git",
+                        "-C",
+                        hub,
+                        "-c",
+                        "user.name=t",
+                        "-c",
+                        "user.email=t@t",
+                        *args,
+                    ],
+                    check=True,
+                    capture_output=True,
+                )
 
             def put(name, text):
                 with open(os.path.join(hub, name), "w", encoding="utf-8") as f:
@@ -68,9 +99,15 @@ class SdkTests(unittest.TestCase):
             good, clash = os.path.join(d, "good"), os.path.join(d, "clash")
             os.makedirs(good)
             os.makedirs(clash)
-            self.assertTrue(run.fetch_merged(good, "file://" + hub, "refs/pull/1/merge", None))
-            self.assertEqual({"old", "both", "from_the_pr"}, set(os.listdir(good)) - {".git"})
-            self.assertFalse(run.fetch_merged(clash, "file://" + hub, "refs/pull/2/merge", None))
+            self.assertTrue(
+                run.fetch_merged(good, "file://" + hub, "refs/pull/1/merge", None)
+            )
+            self.assertEqual(
+                {"old", "both", "from_the_pr"}, set(os.listdir(good)) - {".git"}
+            )
+            self.assertFalse(
+                run.fetch_merged(clash, "file://" + hub, "refs/pull/2/merge", None)
+            )
 
     def test_counts_and_failures(self):
         with tempfile.TemporaryDirectory() as d:
@@ -89,16 +126,27 @@ class SdkTests(unittest.TestCase):
             os.makedirs(services)
             path = os.path.join(services, "tr_keys.dart")
             with open(path, "w", encoding="utf-8") as f:
-                f.write("class TrKeys {\n  // @sdk-tr-keys-start\n  // @sdk-tr-keys-end\n"
-                        "  static const String send = 'send';\n}\n")
+                f.write(
+                    "class TrKeys {\n  // @sdk-tr-keys-start\n  // @sdk-tr-keys-end\n"
+                    "  static const String send = 'send';\n}\n"
+                )
             with open(os.path.join(d, "manifest.json"), "w", encoding="utf-8") as f:
-                json.dump({"tr_keys": {"send": "other", "a": "it's"}, "app_type": {"driver": {"tr_keys": {"b": "b"}}}}, f)
+                json.dump(
+                    {
+                        "tr_keys": {"send": "other", "a": "it's"},
+                        "app_type": {"driver": {"tr_keys": {"b": "b"}}},
+                    },
+                    f,
+                )
             for _ in range(2):  # a second run changes nothing
                 run.add_words(os.path.join(d, "base"), [d])
             with open(path, encoding="utf-8") as f:
-                self.assertEqual(f.read(), "class TrKeys {\n  // @sdk-tr-keys-start\n"
-                                 "  static const String a = 'it\\'s';\n  static const String b = 'b';\n"
-                                 "  // @sdk-tr-keys-end\n  static const String send = 'send';\n}\n")
+                self.assertEqual(
+                    f.read(),
+                    "class TrKeys {\n  // @sdk-tr-keys-start\n"
+                    "  static const String a = 'it\\'s';\n  static const String b = 'b';\n"
+                    "  // @sdk-tr-keys-end\n  static const String send = 'send';\n}\n",
+                )
 
     def test_details_are_sealed(self):
         with tempfile.TemporaryDirectory() as d:
@@ -108,10 +156,17 @@ class SdkTests(unittest.TestCase):
             with contextlib.redirect_stdout(out):
                 run.seal("private line\n" * 500)
             self.assertNotIn("private", out.getvalue())
-            self.assertEqual(ask.open_sealed(out.getvalue(), "t"), "private line\n" * 500)
-            with contextlib.redirect_stdout(out):  # a job that finds two things wrong seals each by itself
+            self.assertEqual(
+                ask.open_sealed(out.getvalue(), "t"), "private line\n" * 500
+            )
+            with contextlib.redirect_stdout(
+                out
+            ):  # a job that finds two things wrong seals each by itself
                 run.seal("the second")
-            self.assertEqual(ask.open_sealed(out.getvalue(), "t"), "private line\n" * 500 + "\n\nthe second")
+            self.assertEqual(
+                ask.open_sealed(out.getvalue(), "t"),
+                "private line\n" * 500 + "\n\nthe second",
+            )
 
     def test_pictures_are_sealed_and_come_back(self):
         png = b"\x89PNG private pixels" * 1000
@@ -128,7 +183,10 @@ class SdkTests(unittest.TestCase):
                 run.seal("private line")
             self.assertNotIn("private", out.getvalue())
             self.assertNotIn("list.png", out.getvalue())
-            self.assertEqual(ask.save_pictures(out.getvalue(), "p", os.path.join(d, "back")), ["list.png"])
+            self.assertEqual(
+                ask.save_pictures(out.getvalue(), "p", os.path.join(d, "back")),
+                ["list.png"],
+            )
             with open(os.path.join(d, "back", "list.png"), "rb") as f:
                 self.assertEqual(f.read(), png)
             self.assertEqual(ask.open_sealed(out.getvalue(), "p"), "private line")

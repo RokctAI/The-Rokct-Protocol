@@ -40,11 +40,16 @@ import with_sdks  # noqa: E402
 
 # What can be asked for: the website's repo, its test here, and whether it talks to the real server (of core, with two
 # made-up businesses) instead of the made-up platform. That one needs every SDK repo, so a website's own checks leave it out.
-SITES = {"sticks-web": ("sticks-web", "usesticks", False), "sticks-web-business": ("sticks-web", "business", True)}
+SITES = {
+    "sticks-web": ("sticks-web", "usesticks", False),
+    "sticks-web-business": ("sticks-web", "business", True),
+}
 # A website whose test stands with its SDK: the file in the site's copy of it. It starts the site itself, with what it needs.
 OWN = {"hosting": ".rokct/cache/hosting/tests/site_visits.mjs"}
 SITES.update({name: (name, "", False) for name in OWN})
-run.REPOS = sorted({*run.REPOS, "control"})  # the app tests don't use it; a website's platform pages come from it
+run.REPOS = sorted(
+    {*run.REPOS, "control"}
+)  # the app tests don't use it; a website's platform pages come from it
 SIZES = ("phone", "computer")
 SITE, HUB = "http://localhost:3000", "http://127.0.0.1:8899"
 
@@ -63,11 +68,15 @@ def plan(wanted):
 def fetch(work, asked):
     site, _, real = SITES[asked]
     known = set(run.REPOS) | set(server_tests.REPOS)
-    others = sorted((set(refs()) | (set(server_tests.REPOS) if real else set())) - {site})
+    others = sorted(
+        (set(refs()) | (set(server_tests.REPOS) if real else set())) - {site}
+    )
     if set(others) - known:
         sys.exit("refs names a repo no website uses. Known: " + " ".join(sorted(known)))
     run.REPOS = [site] + [r for r in others if r in known]
-    os.environ["REFS"] = json.dumps({r: ref for r, ref in refs().items() if r in run.REPOS})
+    os.environ["REFS"] = json.dumps(
+        {r: ref for r, ref in refs().items() if r in run.REPOS}
+    )
     run.fetch(work)
 
 
@@ -83,11 +92,29 @@ def wait_for(url, seconds):
 
 def server_parts(work, env, log):
     """The real server with two made-up businesses, on the port the made-up platform would have."""
-    if run.quiet([sys.executable, os.path.join(HERE, os.pardir, "sdk_tests", "server.py"), "needs", work], work):
+    if run.quiet(
+        [
+            sys.executable,
+            os.path.join(HERE, os.pardir, "sdk_tests", "server.py"),
+            "needs",
+            work,
+        ],
+        work,
+    ):
         raise SystemExit("the server's own packages didn't install")
-    env = dict(env, PULSAR_SDK_ROOT=work, PULSAR_PLUGINS_ROOT=os.path.join(work, "plugins"))
-    return subprocess.Popen([sys.executable, os.path.join(work, "core", "pulsar", "tests", "site_server.py"), env["HUB_PORT"]],
-                            env=env, stdout=log, stderr=log)
+    env = dict(
+        env, PULSAR_SDK_ROOT=work, PULSAR_PLUGINS_ROOT=os.path.join(work, "plugins")
+    )
+    return subprocess.Popen(
+        [
+            sys.executable,
+            os.path.join(work, "core", "pulsar", "tests", "site_server.py"),
+            env["HUB_PORT"],
+        ],
+        env=env,
+        stdout=log,
+        stderr=log,
+    )
 
 
 def test(work, asked, size):
@@ -100,32 +127,79 @@ def test(work, asked, size):
     if asked in OWN and not os.path.exists(os.path.join(folder, OWN[asked])):
         run.say(f"RESULT {asked}-{size}: the site has no test of its own yet")
         return 0
-    for cmd in (["npm", "ci", "--no-audit", "--no-fund"], ["bash", "scripts/compose.sh"], ["npm", "run", "build"]):
+    for cmd in (
+        ["npm", "ci", "--no-audit", "--no-fund"],
+        ["bash", "scripts/compose.sh"],
+        ["npm", "run", "build"],
+    ):
         if run.quiet(cmd, folder):
-            run.say(f"RESULT {asked}-{size}: the site doesn't build ({' '.join(cmd[:3])})")
+            run.say(
+                f"RESULT {asked}-{size}: the site doesn't build ({' '.join(cmd[:3])})"
+            )
             log = "".join(run.LOG)[-60000:]
             run.seal(log) if sdks or real else run.say(log[-6000:])
             return 1
-    env = dict(os.environ, SITE=SITE, HUB=HUB, HUB_PORT=HUB.rsplit(":", 1)[-1], OUT=out, SIZE=size)
+    env = dict(
+        os.environ,
+        SITE=SITE,
+        HUB=HUB,
+        HUB_PORT=HUB.rsplit(":", 1)[-1],
+        OUT=out,
+        SIZE=size,
+    )
     env.pop("SEAL_CERT", None)
     if asked in OWN:
         open(os.path.join(out, "site.log"), "a", encoding="utf-8").close()
-        done = subprocess.run(["node", os.path.join(folder, OWN[asked])], env=dict(env, FOLDER=folder), capture_output=True, text=True, timeout=900)
+        done = subprocess.run(
+            ["node", os.path.join(folder, OWN[asked])],
+            env=dict(env, FOLDER=folder),
+            capture_output=True,
+            text=True,
+            timeout=900,
+        )
         return answer(asked, size, done, out, bool(sdks))
-    server = dict(env, AUTH_SECRET=secrets.token_hex(32), AUTH_TRUST_HOST="true", AUTH_URL=SITE, TEST_HUB=HUB,
-                  ROKCT_ADMIN_API_KEY="k", ROKCT_ADMIN_API_SECRET="s", ROKCT_BASE_URL="https://platform.usesticks.com",
-                  NODE_OPTIONS="--import " + os.path.join(HERE, "to_hub.mjs"))
+    server = dict(
+        env,
+        AUTH_SECRET=secrets.token_hex(32),
+        AUTH_TRUST_HOST="true",
+        AUTH_URL=SITE,
+        TEST_HUB=HUB,
+        ROKCT_ADMIN_API_KEY="k",
+        ROKCT_ADMIN_API_SECRET="s",
+        ROKCT_BASE_URL="https://platform.usesticks.com",
+        NODE_OPTIONS="--import " + os.path.join(HERE, "to_hub.mjs"),
+    )
     with open(os.path.join(out, "site.log"), "w", encoding="utf-8") as log:
-        up = [server_parts(work, env, log) if real else subprocess.Popen(["node", os.path.join(HERE, "hub.mjs")], env=env, stdout=log, stderr=log),
-              subprocess.Popen(["node", "node_modules/next/dist/bin/next", "start", "-p", "3000"], cwd=folder, env=server, stdout=log, stderr=log)]
+        up = [
+            server_parts(work, env, log)
+            if real
+            else subprocess.Popen(
+                ["node", os.path.join(HERE, "hub.mjs")], env=env, stdout=log, stderr=log
+            ),
+            subprocess.Popen(
+                ["node", "node_modules/next/dist/bin/next", "start", "-p", "3000"],
+                cwd=folder,
+                env=server,
+                stdout=log,
+                stderr=log,
+            ),
+        ]
         try:
-            if not wait_for(SITE + "/robots.txt", 60) or (real and not wait_for(HUB + "/__mails", 120)):
+            if not wait_for(SITE + "/robots.txt", 60) or (
+                real and not wait_for(HUB + "/__mails", 120)
+            ):
                 run.say(f"RESULT {asked}-{size}: the site didn't start")
                 log.flush()
                 with open(log.name, encoding="utf-8") as said:
                     run.seal(said.read()[-60000:])
                 return 1
-            done = subprocess.run(["node", os.path.join(HERE, visits + ".mjs")], env=env, capture_output=True, text=True, timeout=1500)
+            done = subprocess.run(
+                ["node", os.path.join(HERE, visits + ".mjs")],
+                env=env,
+                capture_output=True,
+                text=True,
+                timeout=1500,
+            )
         finally:
             for p in up:
                 p.terminate()
@@ -141,13 +215,20 @@ def answer(asked, size, done, out, private):
             run.say(line.split("  ")[0] if private else line)
     if private and done.returncode:
         with open(os.path.join(out, "site.log"), encoding="utf-8") as said:
-            run.seal(done.stdout + done.stderr + "\n--- the site and the server ---\n" + said.read()[-60000:])
+            run.seal(
+                done.stdout
+                + done.stderr
+                + "\n--- the site and the server ---\n"
+                + said.read()[-60000:]
+            )
     if done.stderr and not private:
         run.say(done.stderr[-4000:])
     if os.environ.get("PICTURES") == "1":
         run.seal_pictures(f"{asked}-{size}", out)
     said = [line for line in lines if line.startswith("RESULT ")]
-    run.say(f"RESULT {asked}-{size}: {said[-1][7:] if said else 'the test stopped half way'}")
+    run.say(
+        f"RESULT {asked}-{size}: {said[-1][7:] if said else 'the test stopped half way'}"
+    )
     return done.returncode
 
 

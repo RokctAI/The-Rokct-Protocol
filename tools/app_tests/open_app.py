@@ -60,17 +60,28 @@ def adb(*args, timeout=60, raw=False):
     except subprocess.TimeoutExpired:
         raise EmulatorBroke(args[0]) from None
     text = (done.stdout + done.stderr).decode("utf-8", "replace")
-    if done.returncode and re.search(r"device offline|no devices|device '.*' not found|closed", text):
+    if done.returncode and re.search(
+        r"device offline|no devices|device '.*' not found|closed", text
+    ):
         raise EmulatorBroke(text.strip()[:200])
     return done.stdout if raw else text.replace("\r", "")
 
 
 def package_of(apk):
-    sdk = os.environ.get("ANDROID_HOME") or os.environ.get("ANDROID_SDK_ROOT") or "/usr/local/lib/android/sdk"
+    sdk = (
+        os.environ.get("ANDROID_HOME")
+        or os.environ.get("ANDROID_SDK_ROOT")
+        or "/usr/local/lib/android/sdk"
+    )
     tools = sorted(glob.glob(os.path.join(sdk, "build-tools", "*", "aapt2")))
     if not tools:
         sys.exit("No aapt2 on this computer")
-    return subprocess.run([tools[-1], "dump", "packagename", apk], capture_output=True, text=True, check=True).stdout.strip()
+    return subprocess.run(
+        [tools[-1], "dump", "packagename", apk],
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout.strip()
 
 
 def blocked_by_google(apk):
@@ -78,8 +89,15 @@ def blocked_by_google(apk):
     with zipfile.ZipFile(apk) as z:
         manifest = z.read("AndroidManifest.xml")
     # The packed manifest keeps its words whole, in one of these two encodings.
-    asks = [what for name, what in GOOGLE_BLOCKS.items() if any(name.encode(e) in manifest for e in ("utf-16-le", "utf-8"))]
-    return [f"download: Google blocks it on people's phones, because it can ask to {what}" for what in asks]
+    asks = [
+        what
+        for name, what in GOOGLE_BLOCKS.items()
+        if any(name.encode(e) in manifest for e in ("utf-16-le", "utf-8"))
+    ]
+    return [
+        f"download: Google blocks it on people's phones, because it can ask to {what}"
+        for what in asks
+    ]
 
 
 # ---- what the phone says -------------------------------------------------------------------------------------------
@@ -87,7 +105,10 @@ def blocked_by_google(apk):
 
 def crash_in(log, package):
     """Why the app closed, from Android's crash log, or ''. Only the kind of error: the rest can quote code."""
-    java = re.search(rf"FATAL EXCEPTION.*\n.*Process: {re.escape(package)}\b.*\n[^\n]*?((?:\w+\.)+\w*(?:Exception|Error))", log)
+    java = re.search(
+        rf"FATAL EXCEPTION.*\n.*Process: {re.escape(package)}\b.*\n[^\n]*?((?:\w+\.)+\w*(?:Exception|Error))",
+        log,
+    )
     if java:
         return java.group(1).rsplit(".", 1)[-1]
     if re.search(rf"FATAL EXCEPTION.*\n.*Process: {re.escape(package)}\b", log):
@@ -98,24 +119,30 @@ def crash_in(log, package):
 
 def errors_in(log):
     """How many errors the app caught itself (base_sdk's main.dart writes them), each kind once."""
-    return len(set(re.findall(r"Uncaught (?:Flutter|platform) error: ([^\n]{0,160})", log)))
+    return len(
+        set(re.findall(r"Uncaught (?:Flutter|platform) error: ([^\n]{0,160})", log))
+    )
 
 
 def words_on(dump):
     """The words and named buttons on the page, from Android's own reading of it (what a screen reader hears)."""
     found = re.findall(r'(?:text|content-desc)="([^"]*)"', dump)
-    return [w for w in (re.sub(r"&#\d+;|&\w+;|\s+", " ", f).strip() for f in found) if w]
+    return [
+        w for w in (re.sub(r"&#\d+;|&\w+;|\s+", " ", f).strip() for f in found) if w
+    ]
 
 
 def opening(words):
     """Whether the app still shows its opening picture: nothing to read yet, or only the line at its foot."""
-    return words is not None and (not words or re.search(r"\bfrom rokct$", " ".join(words), re.I) is not None)
+    return words is not None and (
+        not words or re.search(r"\bfrom rokct$", " ".join(words), re.I) is not None
+    )
 
 
 def ink(raw):
     """How much of the page differs from its most common colour, 0 to 1. raw is what adb's screencap writes."""
     wide, high = struct.unpack("<II", raw[:8])
-    pixels = raw[len(raw) - wide * high * 4:]
+    pixels = raw[len(raw) - wide * high * 4 :]
     counts = {}
     seen = 0
     for y in range(int(high * EDGE), int(high * (1 - EDGE)), 6):
@@ -131,21 +158,33 @@ def ink(raw):
 def png(raw):
     """The same picture as a small PNG, every second pixel."""
     wide, high = struct.unpack("<II", raw[:8])
-    pixels = memoryview(raw)[len(raw) - wide * high * 4:]
+    pixels = memoryview(raw)[len(raw) - wide * high * 4 :]
     lines = bytearray()
     for y in range(0, high, 2):
         lines.append(0)
-        row = pixels[y * wide * 4:(y + 1) * wide * 4]
+        row = pixels[y * wide * 4 : (y + 1) * wide * 4]
         line = bytearray(len(range(0, wide, 2)) * 3)
         for part in range(3):
             line[part::3] = row[part::8]
         lines += line
 
     def chunk(kind, data):
-        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
+        return (
+            struct.pack(">I", len(data))
+            + kind
+            + data
+            + struct.pack(">I", zlib.crc32(kind + data))
+        )
 
-    head = struct.pack(">IIBBBBB", len(range(0, wide, 2)), len(range(0, high, 2)), 8, 2, 0, 0, 0)
-    return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", head) + chunk(b"IDAT", zlib.compress(bytes(lines), 6)) + chunk(b"IEND", b"")
+    head = struct.pack(
+        ">IIBBBBB", len(range(0, wide, 2)), len(range(0, high, 2)), 8, 2, 0, 0, 0
+    )
+    return (
+        b"\x89PNG\r\n\x1a\n"
+        + chunk(b"IHDR", head)
+        + chunk(b"IDAT", zlib.compress(bytes(lines), 6))
+        + chunk(b"IEND", b"")
+    )
 
 
 # ---- one opening ---------------------------------------------------------------------------------------------------
@@ -165,7 +204,9 @@ class Phone:
             raise EmulatorBroke("no picture")
         if self.out:
             self.shots += 1
-            with open(os.path.join(self.out, f"{self.shots:02d}-{name}.png"), "wb") as f:
+            with open(
+                os.path.join(self.out, f"{self.shots:02d}-{name}.png"), "wb"
+            ) as f:
                 f.write(png(raw))
         return raw
 
@@ -176,7 +217,11 @@ class Phone:
             adb("shell", "uiautomator", "dump", "/sdcard/page.xml", timeout=90)
             page = adb("shell", "cat", "/sdcard/page.xml")
             if "<hierarchy" in page:
-                mine = "".join(re.findall(rf'<node[^>]*package="{re.escape(self.package)}"[^>]*>', page))
+                mine = "".join(
+                    re.findall(
+                        rf'<node[^>]*package="{re.escape(self.package)}"[^>]*>', page
+                    )
+                )
                 return words_on(mine)
             time.sleep(4)
         return None
@@ -185,7 +230,16 @@ class Phone:
         adb("shell", "am", "force-stop", self.package)
         adb("shell", "setprop", "debug.apptest.again", "1" if again else "0")
         adb("logcat", "-b", "all", "-c")
-        main = adb("shell", "cmd", "package", "resolve-activity", "--brief", "-c", "android.intent.category.LAUNCHER", self.package)
+        main = adb(
+            "shell",
+            "cmd",
+            "package",
+            "resolve-activity",
+            "--brief",
+            "-c",
+            "android.intent.category.LAUNCHER",
+            self.package,
+        )
         activity = main.split()[-1] if "/" in main else f"{self.package}/.MainActivity"
         adb("shell", "am", "start", "-n", activity, timeout=120)
         time.sleep(4)
@@ -201,7 +255,12 @@ class Phone:
             return "it closed itself"
         if now != pid:
             return "it closed itself and started again"
-        for hangs in set(re.findall(r"Application Not Responding: ([\w.]+)", adb("shell", "dumpsys", "window", "windows"))):
+        for hangs in set(
+            re.findall(
+                r"Application Not Responding: ([\w.]+)",
+                adb("shell", "dumpsys", "window", "windows"),
+            )
+        ):
             if hangs == self.package:
                 return "it hangs"
             # Another app of a slow emulator, mostly its home screen: its message would cover the page.
@@ -211,12 +270,20 @@ class Phone:
     def keep_log(self, name):
         log = adb("logcat", "-d", timeout=120)
         if self.out:
-            with open(os.path.join(self.out, f"{name}.log"), "w", encoding="utf-8") as f:
-                f.write(log[-3_000_000:] + "\n--- crash log ---\n" + adb("logcat", "-b", "crash", "-d"))
+            with open(
+                os.path.join(self.out, f"{name}.log"), "w", encoding="utf-8"
+            ) as f:
+                f.write(
+                    log[-3_000_000:]
+                    + "\n--- crash log ---\n"
+                    + adb("logcat", "-b", "crash", "-d")
+                )
         return log
 
 
-CANNOT_DRAW = re.compile(r"can.t (load|show)|problem loading|couldn.t (load|add)", re.I)  # what a home screen writes in its place
+CANNOT_DRAW = re.compile(
+    r"can.t (load|show)|problem loading|couldn.t (load|add)", re.I
+)  # what a home screen writes in its place
 
 
 def widgets_of(package, dump):
@@ -226,7 +293,9 @@ def widgets_of(package, dump):
 
 
 def middle_of(node):
-    left, top, right, bottom = map(int, re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', node).groups())
+    left, top, right, bottom = map(
+        int, re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', node).groups()
+    )
     return str((left + right) // 2), str((top + bottom) // 2)
 
 
@@ -247,7 +316,15 @@ def add_widgets(phone):
             adb("shell", "setprop", "debug.apptest.widget", "wait")
             adb("shell", "input", "keyevent", "KEYCODE_HOME")
             time.sleep(6)
-            adb("shell", "monkey", "-p", phone.package, "-c", "android.intent.category.LAUNCHER", "1")
+            adb(
+                "shell",
+                "monkey",
+                "-p",
+                phone.package,
+                "-c",
+                "android.intent.category.LAUNCHER",
+                "1",
+            )
             time.sleep(4)
             adb("shell", "setprop", "debug.apptest.widget", name)
             end = time.time() + 40
@@ -257,12 +334,19 @@ def add_widgets(phone):
                 button = re.search(r'<node[^>]*text="Add (?:to|auto)[^"]*"[^>]*>', page)
             if button:
                 break
-        said = re.search(rf"APPTEST ?: WIDGET {re.escape(name)} (\w+)", adb("logcat", "-d", "-s", "APPTEST:I"))
+        said = re.search(
+            rf"APPTEST ?: WIDGET {re.escape(name)} (\w+)",
+            adb("logcat", "-d", "-s", "APPTEST:I"),
+        )
         if not button:
             phone.picture(f"widget-{short}-not-offered")
             why = f"the app said {said.group(1)}" if said else "the app said nothing"
-            print(f"widget {short}: not tried, the phone did not offer to add it ({why})")
-            print(f"  on the page: {[w for w in re.findall(r'text="([^"]+)"', page)][:12] or 'it could not be read'}")
+            print(
+                f"widget {short}: not tried, the phone did not offer to add it ({why})"
+            )
+            print(
+                f"  on the page: {[w for w in re.findall(r'text="([^"]+)"', page)][:12] or 'it could not be read'}"
+            )
             continue
         adb("shell", "input", "tap", *middle_of(button.group(0)))
         time.sleep(4)
@@ -277,7 +361,9 @@ def add_widgets(phone):
             if wait:
                 adb("shell", "input", "tap", *middle_of(wait.group(0)))
                 continue
-            adb("shell", "input", "swipe", "900", "1000", "100", "1000", "200")  # it may be on the next page
+            adb(
+                "shell", "input", "swipe", "900", "1000", "100", "1000", "200"
+            )  # it may be on the next page
         phone.picture(f"widget-{short}")
         if f'resource-id="{phone.package}:id/' in page:
             print(f"widget {short}: on the home screen")
@@ -294,7 +380,9 @@ def as_installed(phone):
     """Opens the app and looks at it from outside only, as for a build that people download."""
     pid = phone.start()
     if not pid:
-        return [f"start: {crash_in(adb('logcat', '-b', 'crash', '-d'), phone.package) or 'it does not start'}"]
+        return [
+            f"start: {crash_in(adb('logcat', '-b', 'crash', '-d'), phone.package) or 'it does not start'}"
+        ]
     end = time.time() + WATCH
     while time.time() < end:
         why = phone.closed(pid)
@@ -314,7 +402,9 @@ def as_installed(phone):
         return ["first page: it is empty"]
     if opening(words):
         return ["first page: it never got past its opening picture"]
-    print(f"first page: {len(words) if words is not None else 'some'} words and buttons")
+    print(
+        f"first page: {len(words) if words is not None else 'some'} words and buttons"
+    )
     return []
 
 
@@ -323,9 +413,13 @@ def with_steps(phone, again):
     pid = phone.start(again)
     wrong, seen, heard, began = [], 0, time.time(), time.time()
     if not pid:
-        return [f"start: {crash_in(adb('logcat', '-b', 'crash', '-d'), phone.package) or 'it does not start'}"], 0
+        return [
+            f"start: {crash_in(adb('logcat', '-b', 'crash', '-d'), phone.package) or 'it does not start'}"
+        ], 0
     while True:
-        said = re.findall(r"APPTEST ?: (\S+) (\S+) ?(.*)", adb("logcat", "-d", "-s", "APPTEST:I"))
+        said = re.findall(
+            r"APPTEST ?: (\S+) (\S+) ?(.*)", adb("logcat", "-d", "-s", "APPTEST:I")
+        )
         for kind, key, rest in said[seen:]:
             seen += 1
             heard = time.time()
@@ -341,15 +435,24 @@ def with_steps(phone, again):
             return [*wrong, f"after {last}: {why}"], 0
         if time.time() - heard > SILENCE or time.time() - began > LIMIT:
             phone.picture("stuck")
-            return [*wrong, f"after {said[-1][1] if said else 'start'}: it got stuck"], 0
+            return [
+                *wrong,
+                f"after {said[-1][1] if said else 'start'}: it got stuck",
+            ], 0
         time.sleep(1)
 
 
 def main():
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     ap.add_argument("apk")
-    ap.add_argument("--steps", action="store_true", help="the APK is built from open_test.dart")
-    ap.add_argument("--out", default="", help="folder for the pictures and the app's log")
+    ap.add_argument(
+        "--steps", action="store_true", help="the APK is built from open_test.dart"
+    )
+    ap.add_argument(
+        "--out", default="", help="folder for the pictures and the app's log"
+    )
     a = ap.parse_args()
     if a.out:
         os.makedirs(a.out, exist_ok=True)
@@ -357,7 +460,14 @@ def main():
     package = package_of(a.apk)
     phone = Phone(package, a.out)
     adb("wait-for-device", timeout=300)
-    adb("shell", "settings", "put", "secure", "immersive_mode_confirmations", "confirmed")
+    adb(
+        "shell",
+        "settings",
+        "put",
+        "secure",
+        "immersive_mode_confirmations",
+        "confirmed",
+    )
     adb("uninstall", package)
     # -g: Android's own questions (notifications, place) would cover the page.
     said = adb("install", "-g", a.apk, timeout=600)

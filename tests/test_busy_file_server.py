@@ -44,7 +44,13 @@ class Clock:
     def open(self, req, timeout=None):
         self.asked += 1
         if self.now < self.busy:
-            raise urllib.error.HTTPError(req.full_url, self.code, "Backend.max_conn reached", http.client.HTTPMessage(), None)
+            raise urllib.error.HTTPError(
+                req.full_url,
+                self.code,
+                "Backend.max_conn reached",
+                http.client.HTTPMessage(),
+                None,
+            )
         answer = io.BytesIO(b"here it is")
         answer.status = 200
         return answer
@@ -53,27 +59,39 @@ class Clock:
 class BusyFileServer(unittest.TestCase):
     def play(self, path, clock, call):
         module = load(path)
-        with mock.patch.object(module.time, "sleep", clock.sleep), mock.patch.object(
-            module.urllib.request, "urlopen", clock.open
-        ), contextlib.redirect_stderr(io.StringIO()):
+        with (
+            mock.patch.object(module.time, "sleep", clock.sleep),
+            mock.patch.object(module.urllib.request, "urlopen", clock.open),
+            contextlib.redirect_stderr(io.StringIO()),
+        ):
             return call(module)
 
     def test_setting_up_waits_out_a_busy_minute(self):
         for profile in ("web", "local"):
             with self.subTest(profile):
-                got = self.play(f"profiles/{profile}/initiate.py", Clock(60), lambda m: m.fetch_url("https://files.test/a"))
+                got = self.play(
+                    f"profiles/{profile}/initiate.py",
+                    Clock(60),
+                    lambda m: m.fetch_url("https://files.test/a"),
+                )
                 self.assertEqual(got, b"here it is")
 
     def test_a_file_that_is_not_there_fails_at_once(self):
         for profile in ("web", "local"):
             clock = Clock(60, 404)
             with self.subTest(profile), self.assertRaises(urllib.error.HTTPError):
-                self.play(f"profiles/{profile}/initiate.py", clock, lambda m: m.fetch_url("https://files.test/a"))
+                self.play(
+                    f"profiles/{profile}/initiate.py",
+                    clock,
+                    lambda m: m.fetch_url("https://files.test/a"),
+                )
             self.assertEqual(clock.asked, 1)
 
     def test_the_composer_waits_out_a_busy_minute(self):
         def fetch(module):
-            module.EXPECTED_SHA256 = {"a.py": module.hashlib.sha256(b"here it is").hexdigest()}
+            module.EXPECTED_SHA256 = {
+                "a.py": module.hashlib.sha256(b"here it is").hexdigest()
+            }
             return module.fetch_script("a.py")
 
         got = self.play("core/skills/.rok/flutter/scripts/compose.py", Clock(60), fetch)
@@ -82,7 +100,11 @@ class BusyFileServer(unittest.TestCase):
     def test_it_gives_up_within_two_minutes(self):
         clock = Clock(10**6)
         with self.assertRaises(urllib.error.HTTPError):
-            self.play("profiles/web/initiate.py", clock, lambda m: m.fetch_url("https://files.test/a"))
+            self.play(
+                "profiles/web/initiate.py",
+                clock,
+                lambda m: m.fetch_url("https://files.test/a"),
+            )
         self.assertLessEqual(clock.now, 120)
 
 
