@@ -113,7 +113,14 @@ const wrongFor = (code) => (code === "111111" ? "222222" : "111111");
   for (let i = 0; i < 142; i++) { await p.evaluate(() => window.__step(1000 / 15)); await p.waitForTimeout(15); await p.screenshot({ path: `${OUT}/hero-frame-${String(i).padStart(3, "0")}-${size}.png`, clip }); }
   await p.screenshot({ path: `${OUT}/hero-rest-${size}.png` });
   check(!errors.length, `${size}: the front page's opening plays with no error`, errors.join("; ")); console.log(`front page: ${bytes} bytes`);
-  await ctx.close();
+  // Then the cards and the other frames with drawings, as a visitor who asked for less motion sees them.
+  const still = await browser.newContext({ viewport: SIZES[size], locale: "en-ZA", timezoneId: "Africa/Johannesburg", colorScheme: "light", reducedMotion: "reduce" });
+  await still.route((u) => !["localhost"].includes(u.hostname), (r) => r.abort());
+  const s = await still.newPage(); await s.goto(SITE + "/", { waitUntil: "networkidle" });
+  for (const [name, sel] of [["roles", "#does"], ["pain", "section:has(#pain-h)"], ["feed", "#feed"], ["try", "section:has(#try-h)"], ["rules", "section:has(#rules-h)"]]) {
+    await s.locator(sel).first().scrollIntoViewIfNeeded(); await s.waitForTimeout(400); await s.locator(sel).first().screenshot({ path: `${OUT}/part-${name}-${size}.png` });
+  }
+  await ctx.close(); await still.close(); await browser.close(); process.exit(0);
 }
 
 for (const size of [SIZE]) {
