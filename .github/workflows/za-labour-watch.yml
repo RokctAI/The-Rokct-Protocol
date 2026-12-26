@@ -1,0 +1,48 @@
+# Copyright 2026 ROKCT INTELLIGENCE (PTY) LTD
+
+# A look at the South African figures our payroll uses (RokctAI/pay
+# hrms/pulsar/src/pulsar_hrms/hr/data): SARS's official interest rate, the tax
+# tables of a new tax year, and the BCEA earnings threshold. Every Monday, and
+# every day around 1 March, because SARS publishes the new tables after the
+# Budget in late February and a payslip after February is refused without them.
+#
+# It opens a DRAFT pull request in pay for a new figure and changes nothing
+# itself (tools/za_watch.py). Red means that a person must look: a page of SARS
+# could not be read, or shows another figure than the one in use.
+
+name: ZA Payroll Figures Watch
+
+permissions:
+  contents: read
+
+on:
+  schedule:
+    - cron: '0 5 * * 1'
+    - cron: '0 5 20-29 2 *'
+    - cron: '0 5 1-10 3 *'
+  workflow_dispatch:
+
+concurrency:
+  group: za-labour-watch
+  cancel-in-progress: false
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: '3.13'
+      - name: The tool that reads SARS's PDF
+        run: command -v pdftotext || { sudo apt-get update -qq && sudo apt-get install -y -qq poppler-utils; }
+      - name: Look, and open a draft for what is new
+        env:
+          GH_TOKEN: ${{ secrets.MONOREPO_PAT }}
+        run: |
+          if [ -z "$GH_TOKEN" ]; then echo "::error::MONOREPO_PAT is not available"; exit 1; fi
+          git clone -q --depth 1 "https://x-access-token:${GH_TOKEN}@github.com/RokctAI/pay.git" pay
+          python3 tools/za_watch.py pay

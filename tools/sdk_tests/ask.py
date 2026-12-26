@@ -34,6 +34,7 @@ Exit code 0 when every SDK passed, 1 when one failed, 2 when still running.
 
 import argparse
 import base64
+import calendar
 import io
 import json
 import os
@@ -48,6 +49,7 @@ REPO = "RokctAI/The-Rokct-Protocol"
 KEYS = os.path.expanduser("~/.sdk_tests")
 APPS, SERVER, SITES = "sdk-tests.yml", "server-tests.yml", "site-tests.yml"
 NIGHTLY, CALLS, PHONE = "nightly-tests.yml", "calls-check.yml", "app-tests.yml"
+WATCH = "za-labour-watch.yml"
 
 
 def gh(*args, body=None):
@@ -137,8 +139,17 @@ def read(run_id, wait, short=False):
     return 0 if run["conclusion"] == "success" else 1
 
 
+def payroll_watch():
+    """One line when nobody watches the payroll figures: the last look failed, or there was none for nine days."""
+    runs = json.loads(gh(f"repos/{REPO}/actions/workflows/{WATCH}/runs?status=completed&per_page=1"))["workflow_runs"]
+    old = not runs or time.time() - calendar.timegm(time.strptime(runs[0]["created_at"], "%Y-%m-%dT%H:%M:%SZ")) > 9 * 86400
+    if old or runs[0]["conclusion"] != "success":
+        print("South African payroll figures: " + ("no look at the official pages for nine days" if old else f"the last look needs a person, {runs[0]['html_url']}"))
+
+
 def nightly():
     """The newest finished run of everything on main: one line for each part that failed."""
+    payroll_watch()
     runs = json.loads(gh(f"repos/{REPO}/actions/workflows/{NIGHTLY}/runs?status=completed&per_page=1"))["workflow_runs"]
     if not runs:
         print("No night has run yet.")
