@@ -24,11 +24,13 @@ Exit code 0: it opened. 1: it didn't. 3: the emulator broke, which says nothing 
 
 import argparse
 import glob
+import io
 import os
 import re
 import struct
 import subprocess
 import sys
+import tarfile
 import time
 import zipfile
 import zlib
@@ -345,6 +347,58 @@ def with_steps(phone, again):
         time.sleep(1)
 
 
+# Android copies an app's own files to the person's Google account every night, unless the app says no. What an app keeps on
+# the phone (chats, lessons, a sign-in) is not ours to hand on, so our apps let it copy one empty mark and nothing else
+# (core base/dart/templates/android, res/xml/backup_rules.xml). One file of each kind is put in the app here, to see it stay.
+PLANTED = {
+    "files/sticks_chats/planted.json": "a chat",
+    "files/planted.txt": "a file",
+    "app_flutter/planted.txt": "a document",
+    "databases/planted.db": "a database",
+    "shared_prefs/planted.xml": "a setting",
+}
+LOCAL = "com.android.localtransport/.LocalTransport"  # Android's own stand-in for the Google account: it keeps the copy here
+
+
+def goes_along(names):
+    """What of PLANTED is in a copy, by the names in it (apps/PACKAGE/KIND/PATH)."""
+    kinds = {"files": "f", "app_flutter": "r/app_flutter", "databases": "db", "shared_prefs": "sp"}
+    found = {n.split("/", 2)[-1] for n in names}
+    return [what for path, what in PLANTED.items() if kinds[path.split("/", 1)[0]] + "/" + path.split("/", 1)[1] in found]
+
+
+def copied_to_google(phone):
+    """What of the app Android would copy to the person's Google account."""
+    adb("root")
+    adb("wait-for-device")
+    time.sleep(2)
+    if adb("shell", "id", "-u").strip() != "0":
+        print("backup: not tried, this phone lets nobody look")
+        return []
+    home = f"/data/data/{phone.package}"
+    owner = adb("shell", "stat", "-c", "%u", home).strip()
+    for path in PLANTED:
+        adb("shell", f"mkdir -p {home}/{os.path.dirname(path)} && echo '<map />' > {home}/{path}")
+        adb("shell", f"chown -R {owner}:{owner} {home}/{path.split('/', 1)[0]}")
+    adb("shell", "restorecon", "-R", home)
+    adb("shell", "bmgr", "enable", "true")
+    adb("shell", "bmgr", "transport", LOCAL)
+    said = adb("shell", "bmgr", "backupnow", phone.package, timeout=180)
+    kept = adb("shell", f"find /data/data/{LOCAL.split('/')[0]} -type f -name {phone.package}").split()
+    result = re.search(rf"Package {re.escape(phone.package)} with result: ([^\n]+)", said)
+    if not kept:
+        print(f"backup: nothing was copied ({result.group(1).strip() if result else 'Android said nothing'})")
+        return []
+    try:
+        with tarfile.open(fileobj=io.BytesIO(adb("exec-out", "cat", kept[0], raw=True))) as copy:
+            names = [m.name for m in copy if m.isfile()]
+    except tarfile.TarError:
+        print("backup: the copy could not be read")
+        return []
+    print(f"backup: {len(names)} files in the copy")
+    return [f"backup: {what} on the phone goes to the person's Google account" for what in goes_along(names)]
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("apk")
@@ -381,7 +435,7 @@ def main():
     else:
         wrong = as_installed(phone)
         print(f"{errors_in(phone.keep_log('as-installed'))} errors it caught itself")
-    wrong += blocked
+    wrong += blocked + copied_to_google(phone)
     for line in wrong:
         print("WRONG " + line)
     return 1 if wrong else 0
