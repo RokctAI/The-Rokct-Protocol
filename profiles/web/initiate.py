@@ -185,9 +185,12 @@ def verify_pinned(rel_posix, data):
 
 
 # Bounded retry for transient network failures (connection resets, timeouts,
-# 429/5xx): 4 attempts with 2s/4s/8s backoff. Definitive HTTP errors such as
-# 404 or 401/403 still fail fast - retrying cannot fix those.
-FETCH_ATTEMPTS = 4
+# 429/5xx): 7 attempts, 2s/4s/8s/16s/30s/30s apart, a minute and a half in all.
+# GitHub's file server can be busy for a minute ("503 Backend.max_conn reached"
+# stopped the Sticks 1.2.53 build twice on 2026-12-26). Definitive HTTP errors
+# such as 404 or 401/403 still fail fast - retrying cannot fix those.
+FETCH_ATTEMPTS = 7
+FETCH_MAX_DELAY_SECONDS = 30
 TRANSIENT_HTTP_CODES = (429, 500, 502, 503, 504)
 
 
@@ -220,7 +223,7 @@ def fetch_url(url):
                 e.fetch_attempts = attempt
                 raise
             err = e
-        delay = 2**attempt
+        delay = min(2**attempt, FETCH_MAX_DELAY_SECONDS)
         print(
             f"[init] Transient error fetching {url} (attempt {attempt}/{FETCH_ATTEMPTS}): {err} - retrying in {delay}s",
             file=sys.stderr,
