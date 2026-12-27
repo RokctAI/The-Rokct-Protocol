@@ -191,7 +191,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("sdks", nargs="*", help='SDK names (repo names with --server), or "all"')
     ap.add_argument("--ref", action="append", default=[], metavar="REPO=REF", help="test this branch, not main")
-    ap.add_argument("--test", action="append", default=[], metavar="FILE", help="only this test file (with --server: only the test files whose path holds this word)")
+    ap.add_argument("--test", action="append", default=[], metavar="FILE", help="only this test file (with --server: only the test files whose path holds this word; with --site: only the pictures whose name holds it)")
     ap.add_argument("--pictures", action="store_true", help="also bring back the PNGs that render tests draw, or the website's pages")
     ap.add_argument("--windows", action="store_true", help="on a real Windows computer, not on Linux")
     ap.add_argument("--zone", metavar="NAME", help="as a phone in this time zone, e.g. Africa/Johannesburg (default UTC)")
@@ -234,9 +234,9 @@ def main():
             ap.error("--server takes no --pictures or --windows, and one --test word at most")
         inputs.update(repos=" ".join(a.sdks), word="".join(a.test))
     elif a.site:
-        if a.windows or a.test:
-            ap.error("--site takes no --test or --windows")
-        inputs.update(sites=" ".join(a.sdks), pictures="1" if a.pictures else "")
+        if a.windows or len(a.test) > 1:
+            ap.error("--site takes no --windows, and one --test word at most: the pictures with that word in their name")
+        inputs.update(sites=" ".join(a.sdks), pictures=("".join(a.test) or "1") if a.pictures else "")
     elif a.native:
         if a.windows or a.test or a.pictures or len(a.sdks) > 1:
             ap.error("--native takes one SDK and --ref")

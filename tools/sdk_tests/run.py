@@ -244,13 +244,13 @@ def seal(text):
     send(raw, "SEALED")
 
 
-def seal_pictures(sdk, folder):
-    """Sends back every PNG the tests drew under build/render."""
+def seal_pictures(sdk, folder, word=""):
+    """Sends back every PNG the tests drew under build/render, or those with word in their name."""
     found = sorted(os.path.join(at, name) for at, _, names in os.walk(os.path.join(folder, "build", "render"))
-                   for name in names if name.endswith(".png"))
+                   for name in names if name.endswith(".png") and word in name)
     say(f"{sdk}: {len(found)} pictures drawn")
     if sum(map(os.path.getsize, found)) > PICTURES_MAX:
-        say("They are too big to send back. Ask for fewer test files.")
+        say("They are too big to send back. Ask for fewer test files, or for a website's pages by a word (--test).")
     elif found and (os.environ.get("SEAL_CERT") or "").strip():
         box = io.BytesIO()
         with zipfile.ZipFile(box, "w") as z:
