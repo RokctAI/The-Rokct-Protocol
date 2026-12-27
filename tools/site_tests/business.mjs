@@ -83,6 +83,7 @@ async function part(name, v, run) {
   v.errors.length = 0;
 }
 const records = (process.env.SITE_SDKS ?? "").split(" ").includes("hrms_sdk") ? ["bills", "bookings", "enquiries", "problems", "stock", "websites"] : [];
+const bank = fs.existsSync(`${process.env.SITE_FOLDER}/app/handson/business/bank-account.tsx`);
 // The day n days from now in South Africa, where the made-up businesses are.
 const day = (n) => new Date(Date.now() + n * 864e5 + 72e5).toISOString().slice(0, 10);
 
@@ -239,6 +240,19 @@ if (await t.signIn(THANDI)) {
     await t.sees("R2,300.00", "saved again, the server says the same total"); await t.sees("Before VAT", "with the VAT apart"); check(!/before you added your VAT number/.test(await t.text()), "and the warning is gone");
     await t.open("/handson/business"); await t.press("We're not registered any more"); await t.picture("business-off"); await t.press("Take the number off"); await t.sees("have no VAT on them from now on", "the number can be taken off"); await t.sees("none yet", "and is gone");
   });
+  if (bank) await part("where customers pay", t, async () => {
+    await t.open("/handson/business"); await t.sees("Without it your invoices can't say how to pay.", "a business without a bank account reads what that means"); await t.looks("business-bank-none");
+    check((await p.inputValue("#bank-name")) === "Sunny Bakery", "the business's own name is filled in");
+    await t.press("Send me a code"); await t.sees("Fill in the name on the account", "an empty form says what is missing");
+    await p.fill("#bank-bank", "Made Up Bank"); await p.fill("#bank-number", "123"); await t.press("Send me a code"); await t.sees("That isn't an account number.", "a number that can't be one is refused");
+    await p.fill("#bank-number", "0001 112 223"); await p.fill("#bank-branch", "100200"); await t.press("Send me a code");
+    await t.sees("Is this number right?", "the number is shown once more"); await t.sees(THANDI, "with where the code went"); await t.looks("business-bank-code");
+    const code = /<b>(\d{6})<\/b>/.exec((await mails()).at(-1).message)[1];
+    await p.fill("#bank-code", code === "111111" ? "222222" : "111111"); await t.press("Put it on my invoices"); await t.sees("That isn't the code we sent you.", "a wrong code changes nothing");
+    await p.fill("#bank-code", code); await t.press("Put it on my invoices"); await t.sees("say to pay into this account from now on", "the right one puts it on the invoices");
+    await t.sees("0001112223", "and the owner sees the whole number"); await t.looks("business-bank");
+    check(/There was none before\./.test((await mails()).at(-1).message), "the owner hears about it by email");
+  });
 }
 // Somebody else's: the other business, a shopper, a bookkeeper, and nobody.
 const a = await person();
@@ -267,7 +281,7 @@ const s = await person();
 await part("a shopper", s, async () => { if (!(await s.signIn("shopper@sunny.example"))) return; for (const path of ["customers", "invoices", "business", ...records]) { await s.open(`/handson/${path}`); await s.sees("You don't have the rights for this page.", `a shopper can't open the ${path}`); check(!/Riverside|Green Gate/.test(await s.page.content()), `and nothing of the ${path} is in the page`); } });
 await s.ctx.close();
 const b = await person();
-await part("a bookkeeper", b, async () => { if (!(await b.signIn("books@sunny.example"))) return; await b.open("/handson/invoices"); await b.sees("Riverside Coffee", "a bookkeeper works with the invoices"); await b.open("/handson/business"); await b.sees("Only the owner of the business can change the VAT number.", "but doesn't change the VAT number"); check(!(await b.page.locator("#vat-number").count()), "and finds no box for it"); });
+await part("a bookkeeper", b, async () => { if (!(await b.signIn("books@sunny.example"))) return; await b.open("/handson/invoices"); await b.sees("Riverside Coffee", "a bookkeeper works with the invoices"); await b.open("/handson/business"); await b.sees("Only the owner of the business can change the VAT number.", "but doesn't change the VAT number"); check(!(await b.page.locator("#vat-number").count()), "and finds no box for it"); if (!bank) return; await b.sees("ends in 2223", "sees which bank account customers pay into"); check(!/0001112223/.test(await b.page.content()) && !(await b.page.getByRole("button", { name: "Change the bank account" }).count()), "but not its number, and can't change it"); });
 await b.ctx.close();
 const n = await person();
 await part("nobody", n, async () => { for (const path of ["customers", "quotes/new", "tasks", "business", ...records, ...(records.length ? ["leave"] : []), `invoices/${encodeURIComponent(invoice)}`]) { await n.open(`/handson/${path}`); check(new URL(n.page.url()).pathname === "/login", `signed out, /handson/${path.split("/")[0]} asks to sign in`, n.page.url()); } });

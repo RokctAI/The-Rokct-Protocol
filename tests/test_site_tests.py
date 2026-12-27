@@ -46,6 +46,16 @@ class SiteTests(unittest.TestCase):
             for name, where in checks.items():
                 self.assertRegex(where, "queue", name)
 
+    def test_the_first_paper_is_printed_by_the_servers_own_printer(self):
+        with tempfile.TemporaryDirectory() as work:
+            os.makedirs(os.path.join(work, "core", "pulsar", "pulsar"))
+            printed = os.path.join(work, "printed")
+            for name, text in (("__init__.py", ""), ("print_pdf.py", f"def get_pdf(html, timeout):\n    open({printed!r}, 'w').write(html)\n")):
+                with open(os.path.join(work, "core", "pulsar", "pulsar", name), "w", encoding="utf-8") as f:
+                    f.write(text)
+            self.assertGreater(sites.first_paper(work), 0)
+            self.assertTrue(os.path.isfile(printed))
+
     def test_a_site_whose_sdk_has_no_visits_yet_is_not_built(self):
         with tempfile.TemporaryDirectory() as tmp, mock.patch.object(sites.run, "quiet") as build, mock.patch.object(sites.run, "say") as say:
             os.makedirs(os.path.join(tmp, "hosting"))
