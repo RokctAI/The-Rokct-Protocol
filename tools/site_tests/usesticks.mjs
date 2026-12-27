@@ -45,7 +45,7 @@ const scrollsAnswer = () => {
   }
 };
 async function visitor(size, country = "ZA") {
-  const ctx = await browser.newContext({ viewport: SIZES[size], locale: "en-ZA", timezoneId: country === "GB" ? "Europe/London" : "Africa/Johannesburg", colorScheme: "light", reducedMotion: "reduce", extraHTTPHeaders: { "x-vercel-ip-country": country } });
+  const ctx = await browser.newContext({ viewport: SIZES[size], locale: "en-ZA", timezoneId: { GB: "Europe/London", KE: "Africa/Nairobi" }[country] ?? "Africa/Johannesburg", colorScheme: "light", reducedMotion: "reduce", extraHTTPHeaders: { "x-vercel-ip-country": country } });
   await ctx.addInitScript(scrollsAnswer); const page = await ctx.newPage(); page.setDefaultTimeout(10000);
   const v = { ctx, page, size, errors: [], payments: [] };
   page.on("pageerror", (e) => v.errors.push(e.message));
@@ -465,6 +465,13 @@ for (const size of [SIZE]) {
     await p.goBack(); await p.locator("#tenders .fund-pick").waitFor(); check(await cards.count() === 1 && v.at() === "/funding?tenders_place=Limpopo", `${where}: Back brings the filter back`, v.at());
   });
   await part(size, "from another country", async (v) => { await v.open("/"); await v.sees(/Pro\s+£\s?20/, "a visitor in Britain sees pounds"); await v.open("/register"); await v.fill({ kind: "Personal", plan: "Pro" }); const t = await v.text(); check(/rand|\bZAR\b|R 450/.test(t), `${size}: from another country: says that it is charged in rand`, t); }, "GB");
+  await part(size, "a business in another country", async (v) => {
+    await v.open("/register"); check(await v.page.inputValue("select[name=country_code]") === "KE", `${size}: a visitor in Kenya finds Kenya picked`); await v.looks("sign up from Kenya");
+    await v.fill({ coupon: "FREE30", plan: "Pro" }); await v.create(); await v.sees("Check your email", "a business in Kenya: made, and asked for the code");
+    const [sent] = await asked("control:provision_new_tenant"); check(sent?.payload.country === "Kenya" && sent.payload.currency === "KES", `${size}: a business in Kenya is made there, in its own money`, JSON.stringify([sent?.payload.country, sent?.payload.currency]));
+    await v.open("/register"); await v.page.selectOption("select[name=country_code]", "ZA"); await v.fill({ company: "Musina Shop", email: "musina@made.example", coupon: "FREE30", plan: "Pro" }); await v.create(); await v.sees("Check your email", "another country picked: made too");
+    const last = (await asked("control:provision_new_tenant")).at(-1); check(last.payload.country === "South Africa" && last.payload.currency === "ZAR", `${size}: the country that was picked counts, not where the visitor is`, JSON.stringify([last.payload.country, last.payload.currency]));
+  }, "KE");
 }
 // Ray 2026-12-23: "Hide emails everywhere then so all sites have it hidden to bots". A program that collects addresses for
 // spam reads the pages and scripts as they are sent, and runs none of them. A person sees the address all the same.
