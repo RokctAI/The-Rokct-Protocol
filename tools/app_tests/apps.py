@@ -325,7 +325,7 @@ def what_matters(log):
     lines = log.splitlines()
     crash = lines.index("--- crash log ---") if "--- crash log ---" in lines else len(lines)
     mine = [line for line in lines[:crash] if re.search(r"\b(flutter|APPTEST|AndroidRuntime|DEBUG)\s*(\(\s*\d+\))?:| [EF] ", line)]
-    return mine[-6000:] + lines[crash:]
+    return mine[-1500:] + lines[crash:]
 
 
 def seal_pictures(app, out):

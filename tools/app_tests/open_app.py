@@ -364,14 +364,6 @@ def allow(phone, name):
     return asked
 
 
-def look_at_calls(phone, when):
-    lines = adb("shell", "dumpsys", "telecom").splitlines()[:260] + re.findall(r".*mCurrentFocus.*", adb("shell", "dumpsys", "window", "displays"))
-    lines += [x for x in adb("logcat", "-d", "-b", "all", timeout=120).splitlines() if re.search(r"Telecom|telecom", x)][-250:]
-    if phone.out:
-        with open(os.path.join(phone.out, "calls.log"), "a", encoding="utf-8") as f:
-            f.write(f"x E ==== {when} {time.time()}\n" + "".join(f"x E {line}\n" for line in lines))
-
-
 def with_steps(phone, again):
     """Lets open_test.dart walk the screens and judges each one. again: only that it opens a second time, signed in."""
     pid = phone.start(again)
@@ -390,9 +382,7 @@ def with_steps(phone, again):
             elif kind == "NOTE":
                 print(f"{key}: {rest}")
             elif kind == "KEY":
-                look_at_calls(phone, "before")
                 press(key.split("+"), int(rest or 0))
-                look_at_calls(phone, "after")
             elif kind == "ALLOW":
                 adb("shell", "setprop", "debug.apptest.allowed", f"{rest.strip()}:{allow(phone, key)}")
             elif kind == "DONE":
