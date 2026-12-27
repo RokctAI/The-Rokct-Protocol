@@ -280,13 +280,20 @@ def judge(lines, waits):
                                                             if not why.startswith("now and then") and not any(w.startswith(k) for w in wrong)]
 
 
+def not_yet_allowed(folder):
+    """What Android still has to ask the person when the app's own checks run: "// Not yet allowed: android.permission.X" in them."""
+    return sorted({p for path in glob.glob(os.path.join(folder, "integration_test", "*.phone.dart"))
+                   for p in re.findall(r"^// Not yet allowed: ([\w.]+)$", read(path), re.M)})
+
+
 def open_all(work, app):
     out, lines, said, broke = os.path.join(work, "out"), [], [], False
     kinds = [k for k in APK if os.path.isfile(os.path.join(work, f"{k}.apk"))]
     for kind in kinds:
         folder = os.path.join(out, kind)
         done = subprocess.run([sys.executable, os.path.join(HERE, "open_app.py"), os.path.join(work, f"{kind}.apk"), "--out", folder,
-                               *(["--steps"] if kind == "steps" else [])], capture_output=True, text=True)
+                               *(["--steps", *(f"--not-yet={p}" for p in not_yet_allowed(os.path.join(work, app)))] if kind == "steps" else [])],
+                              capture_output=True, text=True)
         broke |= done.returncode not in (0, 1)
         for line in done.stdout.splitlines():
             line = line.replace("WRONG ", f"WRONG {kind}, ", 1) if line.startswith("WRONG ") else f"{kind}: {line}"

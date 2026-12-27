@@ -105,6 +105,29 @@ class AppTests(unittest.TestCase):
                 self.assertEqual(open_app.deaf_or_mute(apk(plugin.encode(), name, encoding=encoding)), [])
         self.assertEqual(len(open_app.deaf_or_mute(apk((voice[0] + ears[0]).encode()))), 2)
 
+    def test_a_check_of_the_app_names_what_is_not_yet_allowed(self):
+        with tempfile.TemporaryDirectory() as folder:
+            self.assertEqual(apps.not_yet_allowed(folder), [])
+            apps.write("// Words.\n// Not yet allowed: android.permission.RECORD_AUDIO\n", folder, "integration_test", "blind.phone.dart")
+            self.assertEqual(apps.not_yet_allowed(folder), ["android.permission.RECORD_AUDIO"])
+
+    def test_a_check_of_the_app_says_yes_to_what_android_asks(self):
+        page = '<node text="While using the app" resource-id="com.android.permissioncontroller:id/permission_allow_foreground_only_button" bounds="[0,100][200,300]" />'
+        focus, taps, props, pictures = ["GrantPermissionsActivity"], [], {}, []
+
+        def adb(*a, **_):
+            if "dumpsys" in a:
+                return f"  mCurrentFocus=Window{{1 u0 com.android.permissioncontroller/{focus[0]}}}"
+            if "tap" in a:
+                taps.append(a[-2:])
+                focus[0] = "the app"
+            return page if "cat" in a else ""
+        phone = mock.Mock(picture=pictures.append)
+        with mock.patch.object(open_app, "adb", adb), mock.patch.object(open_app.time, "sleep"):
+            self.assertEqual(open_app.allow(phone, "blind"), 1)
+            self.assertEqual(open_app.allow(phone, "blind"), 0)
+        self.assertEqual((taps, pictures), ([("100", "200")], ["blind-asks-1"]))
+
     def test_a_check_of_the_app_presses_the_phones_buttons(self):
         pressed = []
         self.logs["steps"] = "I APPTEST : NOTE blind a word\nI APPTEST : KEY 25 0\nI APPTEST : KEY 25+24 4500\nI APPTEST : BAD blind it is silent\nI APPTEST : DONE 3 \n"

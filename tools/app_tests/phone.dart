@@ -60,6 +60,21 @@ class Phone {
     await wait(2500 + hold.inMilliseconds);
   }
 
+  static int _asks = 0;
+
+  /// Says yes to what Android itself asks the person now, such as whether the
+  /// app may use the microphone. Gives how often it asked, 0 for not at all.
+  Future<int> allow() async {
+    final String mine = '${DateTime.now().millisecondsSinceEpoch}-${++_asks}';
+    await say('ALLOW', what, mine);
+    String answer = '';
+    for (int i = 0; i < 60 && !answer.startsWith('$mine:'); i++) {
+      await wait(1000);
+      answer = await prop('debug.apptest.allowed');
+    }
+    return int.tryParse(answer.split(':').last) ?? 0;
+  }
+
   /// Waits until [ready], at most [seconds]. False when it never was.
   static Future<bool> until(bool Function() ready, int seconds) async {
     final DateTime end = DateTime.now().add(Duration(seconds: seconds));

@@ -349,6 +349,24 @@ def press(keys, hold):
         adb("shell", "input", "keycombination", "-t", str(max(hold, 100)), *keys, timeout=60 + hold // 1000)
 
 
+def allow(phone, name):
+    """Says yes to what Android itself asks the person (may the app use the microphone?). Gives how often it asked."""
+    asked = 0
+    for _ in range(6):
+        if "GrantPermissionsActivity" not in "".join(re.findall(r"mCurrentFocus=.*", adb("shell", "dumpsys", "window", "windows"))):
+            if asked:
+                break
+            time.sleep(1)
+            continue
+        yes = re.search(r'<node[^>]*id/permission_allow(?:_foreground_only)?_button"[^>]*>', read_page())
+        if yes:
+            asked += 1
+            phone.picture(f"{name}-asks-{asked}")
+            adb("shell", "input", "tap", *middle_of(yes.group(0)))
+        time.sleep(2)
+    return asked
+
+
 def with_steps(phone, again):
     """Lets open_test.dart walk the screens and judges each one. again: only that it opens a second time, signed in."""
     pid = phone.start(again)
@@ -368,6 +386,8 @@ def with_steps(phone, again):
                 print(f"{key}: {rest}")
             elif kind == "KEY":
                 press(key.split("+"), int(rest or 0))
+            elif kind == "ALLOW":
+                adb("shell", "setprop", "debug.apptest.allowed", f"{rest.strip()}:{allow(phone, key)}")
             elif kind == "DONE":
                 return wrong, int(key)
         why = phone.closed(pid)
@@ -436,6 +456,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("apk")
     ap.add_argument("--steps", action="store_true", help="the APK is built from open_test.dart")
+    ap.add_argument("--not-yet", action="append", default=[], metavar="PERMISSION", help="Android still asks the person for this one")
     ap.add_argument("--out", default="", help="folder for the pictures and the app's log")
     a = ap.parse_args()
     if a.out:
@@ -455,6 +476,8 @@ def main():
         for line in [*blocked, f"install: Android refuses it ({reason.group(0)})"]:
             print("WRONG " + line)
         return 1
+    for permission in a.not_yet:
+        adb("shell", "pm", "revoke", package, permission)
     if a.steps:
         wrong, pages = with_steps(phone, False)
         errors = errors_in(phone.keep_log("walk"))
