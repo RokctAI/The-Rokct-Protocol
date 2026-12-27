@@ -93,6 +93,16 @@ def server_parts(work, env, log):
                             env=env, stdout=log, stderr=log)
 
 
+def first_paper(work):
+    """One page printed the way the server prints a quote, before anybody visits. On a fresh computer the browser that
+    prints is read from a cold disk the first time: half a second as a rule, 6 to more than 30 seconds now and then,
+    and the site stops waiting after 30. The live server has printed before. Gives the seconds it took."""
+    start = time.time()
+    subprocess.run([sys.executable, "-c", "from pulsar import print_pdf; print_pdf.get_pdf('<p>made up</p>', timeout=170)"],
+                   env=dict(os.environ, PYTHONPATH=os.path.join(work, "core", "pulsar")), capture_output=True, timeout=180, check=False)
+    return time.time() - start
+
+
 def test(work, asked, size):
     site, visits, real = SITES[asked]
     folder, out = os.path.join(work, site), os.path.join(work, "out")
@@ -132,6 +142,8 @@ def test(work, asked, size):
                 with open(log.name, encoding="utf-8") as said:
                     run.seal(said.read()[-60000:])
                 return 1
+            if real:
+                run.say("The first paper took %.0f seconds to print" % first_paper(work))
             done = subprocess.run(["node", os.path.join(HERE, visits + ".mjs")], env=env, capture_output=True, text=True, timeout=1500)
         finally:
             for p in up:
