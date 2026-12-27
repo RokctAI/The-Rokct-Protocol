@@ -35,7 +35,7 @@ What is in it:
   (`tour/app.tour.yaml` in the app, `templates/tour/` in the SDKs), so a new page in the tour is tested too.
 - `phone.dart`: what an app's own check works with, for what the steps can't ask: the phone's real buttons, its voice, what Android itself asks
   the person (`allow`), what stays when
-  the app is closed. The check stands with the app's code, in its SDK as `templates/tour/<app>.<what>.phone.dart`, and runs after the
+  the app is closed. The check stands with the app's code, in its SDK as `test/tour/<app>.<what>.phone.dart`, and runs after the
   steps and again when the app is opened a second time. Everything the app may ask for is allowed beforehand, but for what the check
   names in a line `// Not yet allowed: android.permission.RECORD_AUDIO`. Sticks has one for blind mode. Its words are printed, so write them as your own.
 - `open_windows.py`: the same look at a Windows app: installs what people download, opens it, looks whether it stays open and

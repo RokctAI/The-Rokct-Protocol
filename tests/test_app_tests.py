@@ -139,7 +139,7 @@ class AppTests(unittest.TestCase):
     def test_only_the_apps_own_checks_come_along(self):
         with tempfile.TemporaryDirectory() as folder:
             for name in ("sticks.blind.phone.dart", "radio.play.phone.dart", "agent.tour.yaml"):
-                apps.write("// " + name, folder, ".rokct", "cache", "agent", "templates", "tour", name)
+                apps.write("// " + name, folder, ".rokct", "cache", "agent", "test", "tour", name)
             for app, checks in (("sticks", "{'blind': blind.check}"), ("polaris", "{}")):
                 apps.own_checks(folder, app)
                 self.assertIn(checks, apps.read(folder, "integration_test", "phone_checks.g.dart"))

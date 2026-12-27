@@ -178,9 +178,9 @@ def make_steps(work, app, name):
 
 
 def own_checks(folder, app):
-    """What only this app can be asked: its SDKs' templates/tour/APP.WHAT.phone.dart, run by open_test.dart (see phone.dart)."""
+    """What only this app can be asked: its SDKs' test/tour/APP.WHAT.phone.dart, run by open_test.dart (see phone.dart)."""
     found = {}
-    for path in sorted(glob.glob(os.path.join(folder, ".rokct", "cache", "**", "tour", f"{app}.*.phone.dart"), recursive=True)):
+    for path in sorted(glob.glob(os.path.join(folder, ".rokct", "cache", "**", "test", "tour", f"{app}.*.phone.dart"), recursive=True)):
         found[os.path.basename(path).split(".")[1]] = path
     for what, path in found.items():
         write(read(path), folder, "integration_test", f"{what}.phone.dart")

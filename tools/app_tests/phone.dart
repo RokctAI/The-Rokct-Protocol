@@ -13,7 +13,7 @@
 // along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 // What an app's own check on the phone works with. The check itself stands
-// with the app's code, in its SDK's templates/tour/<app>.<what>.phone.dart:
+// with the app's code, in its SDK's test/tour/<app>.<what>.phone.dart:
 //
 //   Future<void> check(WidgetTester tester, Phone phone) async { ... }
 //
