@@ -354,6 +354,17 @@
       "own_block_only": true
     },
     {
+      "name": "hrms_sdk",
+      "enabled": true,
+      "source": "git",
+      "git": "https://github.com/RokctAI/pay",
+      "path": "../pay/hrms/nextjs",
+      "ref": "main",
+      "sha256": "d16f26c4a6d6193c0d21d8cf6f7c50ffbc77bcab34195a787490c7af98b2134b",
+      "home_sdk": false,
+      "own_block_only": true
+    },
+    {
       "name": "crm_sdk",
       "enabled": true,
       "source": "git",
