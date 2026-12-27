@@ -68,6 +68,16 @@ next to `files`, `"kotlin_package": "app.radio.fm"`. A compose then puts the SDK
 name, and checks the committed copies like every other file. The app's own `MainActivity` stays and has to register the
 parts it wants, as base_sdk's `MainActivity` does.
 
+**A release from fixed commits (`.rokct/config/fixed_commits.json`).** A compose takes every SDK from its repo's main.
+When one release has to be cut from other commits (Sticks 1.2.54, while the mains held a half-done merge), the app's repo holds
+
+```json
+{ "why": "which release, and until when", "commits": { "agent": "<the full commit>", "core": "<the full commit>" } }
+```
+
+It names every repo that the app takes SDKs from, else the compose stops. Take the file out right after that release, or the
+next one goes out with old parts. An app without the file composes as before.
+
 **Why the copy is per-app rather than derived** (e.g. from `.rokct/config/app_type`): an app can pin
 an SDK set that differs from the template's current state. `app_type` is a different mechanism
 entirely — it selects which file variants an SDK installs, via `app_type` blocks inside SDK
