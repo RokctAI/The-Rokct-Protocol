@@ -18,6 +18,10 @@ python3 tools/sdk_tests/ask.py --site sticks-web --ref agent=my-branch --ref Use
 - It runs every night on main (`ask.py --nightly`). A website's own pull requests run it too, once its repo calls
   `site-tests.yml`.
 
+- A picture with real amounts, which this public repo must not hold: put it in `.rokct/site_pictures/` of the SDK repo's branch
+  for that run. Every `*.html` there (an email) is drawn at phone size, and `card.json` is what `/card` then shows. They come
+  back sealed as `shown-*.png`. Take the folder out again before the branch is merged.
+
 What is in it:
 
 - `usesticks.mjs`: the visits, for sticks-web. Each check has a name that says what should be true.
@@ -27,6 +31,7 @@ What is in it:
 - `hub.mjs`: the made-up platform. Its answers are shaped as the real server gives them. When a call a website makes changes on
   the server, change it here too, or this test checks yesterday's server.
 - `to_hub.mjs`: loaded into the website's server, sends its calls to `hub.mjs` and lets nothing else out.
-- `sites.py`, `with_sdks.py`: build, start, run, and print.
+- `sites.py`, `with_sdks.py`: build, start, run, and print. The visits read in `SITE_SDKS` which SDKs the site is built with: a visit
+  to pages that come with a new SDK waits until the site has it (`records` in `business.mjs`).
 
 A new website: add its repo to `SITES` in `sites.py` and write its visits next to `usesticks.mjs`.

@@ -53,6 +53,15 @@ def template(app_type):
         return json.load(f)["sdks"]
 
 
+def names(site):
+    """The SDKs that the site is built with, by its lock; none for a site without one."""
+    path = os.path.join(site, ".rokct", "lock.json")
+    if not os.path.exists(path):
+        return []
+    with open(path, encoding="utf-8") as f:
+        return [sdk["name"] for sdk in json.load(f)["sdks"]]
+
+
 def put(site, work, repos):
     lock_path = os.path.join(site, ".rokct", "lock.json")
     with open(lock_path, encoding="utf-8") as f:

@@ -114,9 +114,9 @@ index on an SDK's repo, path or pin.
 | `products` | `commerce` | yes | yes | yes |
 | `promotions` | `commerce` | yes | yes | yes |
 | `water` | `commerce` | — | yes | — |
-| `erp` | `pay` | — | yes | yes |
+| `erp` | `pay` | yes | yes | yes |
 | `gateways` | `pay` | — | yes | yes |
-| `hrms` | `pay` | — | yes | — |
+| `hrms` | `pay` | yes | yes | yes |
 | `payments` | `pay` | yes | — | — |
 | `wallet` | `pay` | yes | yes | yes |
 | `delivery` | `zones` | yes | yes | yes |
@@ -128,12 +128,12 @@ index on an SDK's repo, path or pin.
 | `processing` | `productivity` | yes | — | — |
 | `productivity` | `productivity` | yes | yes | yes |
 | `projects` | `productivity` | yes | yes | — |
-| `support` | `productivity` | — | yes | yes |
+| `support` | `productivity` | yes | yes | yes |
 | `depot` | `hardware` | yes | — | — |
 | `desktop` | `hardware` | yes | — | — |
 | `hardware` | `hardware` | yes | yes | — |
 | `hms` | `hardware` | yes | — | — |
-| `hosting` | `hardware` | — | yes | yes |
+| `hosting` | `hardware` | yes | yes | yes |
 | `pitch` | `hardware` | yes | — | — |
 | `telephony` | `hardware` | yes | yes | yes |
 | `builder` | `corporate` | — | yes | — |
