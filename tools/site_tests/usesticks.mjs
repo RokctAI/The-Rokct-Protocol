@@ -469,7 +469,7 @@ for (const size of [SIZE]) {
     await v.open("/register"); check(await v.page.inputValue("select[name=country_code]") === "KE", `${size}: a visitor in Kenya finds Kenya picked`); await v.looks("sign up from Kenya");
     await v.fill({ coupon: "FREE30", plan: "Pro" }); await v.create(); await v.sees("Check your email", "a business in Kenya: made, and asked for the code");
     const [sent] = await asked("control:provision_new_tenant"); check(sent?.payload.country === "Kenya" && sent.payload.currency === "KES", `${size}: a business in Kenya is made there, in its own money`, JSON.stringify([sent?.payload.country, sent?.payload.currency]));
-    await v.open("/register"); await v.page.selectOption("select[name=country_code]", "ZA"); await v.fill({ company: "Musina Shop", email: "musina@made.example", coupon: "FREE30", plan: "Pro" }); await v.create(); await v.sees("Check your email", "another country picked: made too");
+    await v.ctx.clearCookies(); await v.open("/register"); await v.page.selectOption("select[name=country_code]", "ZA"); await v.fill({ company: "Musina Shop", email: "musina@made.example", coupon: "FREE30", plan: "Pro" }); await v.create(); await v.sees("Check your email", "another country picked: made too");
     const last = (await asked("control:provision_new_tenant")).at(-1); check(last.payload.country === "South Africa" && last.payload.currency === "ZAR", `${size}: the country that was picked counts, not where the visitor is`, JSON.stringify([last.payload.country, last.payload.currency]));
   }, "KE");
 }
