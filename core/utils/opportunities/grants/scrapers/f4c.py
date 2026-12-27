@@ -65,6 +65,88 @@ failure_logger.addHandler(ffh)
 MAX_REPAIRS = 400
 
 
+# The site's posts also hold articles: answers to questions ("How do I find an
+# investor?") and sample proposals. They are no grants, so they get no card
+# (agent queue item 1096).
+ARTICLE_PAGE = re.compile(
+    r"^https?://[^/]+/(?:questions-and-answers|sample-proposals)/", re.I
+)
+# What the site puts in front of some of its country tags.
+_TAG_WORDS = re.compile(r"^Latest Grants And Resources (?:In|For) ", re.I)
+
+
+def is_article(source_url):
+    return ARTICLE_PAGE.match(source_url or "") is not None
+
+
+def countries_of(names):
+    """Country names as the card and the published feed show them: without the
+    site's own words, each once, in the order given."""
+    found = []
+    for name in names:
+        name = _TAG_WORDS.sub("", name.strip())
+        if name and name not in found:
+            found.append(name)
+    return found
+
+
+def with_countries(card):
+    """An older card names its countries only in a sentence ("Eligible
+    Countries: India."), which the published feed leaves out. This gives it the
+    "Countries" line that new cards have. The rest of the card stays as it is."""
+    if re.search(r"^- \*\*Countries\*\*:", card, re.M):
+        return card
+    said = re.search(r"^- Eligible Countries: (.+)$", card, re.M)
+    if not said:
+        return card
+    words = re.sub(r"\([^)]*\)", "", said.group(1))
+    words = re.split(r"\.(?:\s|$)|;", words)[0]
+    countries = countries_of(words.split(","))
+    if not countries:
+        return card
+    return re.sub(
+        r"^(- \*\*Focus Area\*\*:.*)$",
+        lambda m: f"{m.group(1)}\n- **Countries**: {', '.join(countries)}",
+        card,
+        count=1,
+        flags=re.M,
+    )
+
+
+def write_card(path, content):
+    """Atomic replace: write a sibling temp file and rename so a crash
+    mid-write never leaves a truncated card."""
+    tmp_path = path.with_name(path.name + f".tmp{os.getpid()}")
+    tmp_path.write_text(content, encoding="utf-8")
+    os.replace(tmp_path, path)
+
+
+def tidy_cards(grants_dir):
+    """Puts the cards of articles in archived/, which the feed doesn't publish
+    (nothing is deleted), and gives older cards their "Countries" line."""
+    moved = named = 0
+    for path in sorted(grants_dir.glob("*.md")):
+        try:
+            card = path.read_text(encoding="utf-8")
+            source = re.search(r"\*\*Source\*\*:\s*(\S+)", card)
+            if source and is_article(source.group(1)):
+                archive = grants_dir / "archived"
+                archive.mkdir(exist_ok=True)
+                os.replace(path, archive / path.name)
+                moved += 1
+                continue
+            better = with_countries(card)
+            if better != card:
+                write_card(path, better)
+                named += 1
+        except Exception as e:
+            failure_logger.error(f"Could not tidy {path.name}: {e}")
+    scraper_logger.info(
+        f"Archived {moved} articles; named the countries on {named} cards."
+    )
+    return moved, named
+
+
 def normalize_date(date_str):
     if not date_str:
         return None
@@ -128,6 +210,7 @@ def get_active_source():
 
 
 def run():
+    tidy_cards(BASE_DIR / "02_grants")
     base_url, source_card = get_active_source()
     if not base_url:
         scraper_logger.error("No ACTIVE Funds for Companies source found.")
@@ -210,6 +293,8 @@ def run():
             for post in posts:
                 try:
                     source_url = post["link"]
+                    if is_article(source_url):
+                        continue
                     old_card = None
                     if (
                         source_url not in existing_cards
@@ -477,7 +562,11 @@ def run():
                         for c in post.get("class_list", [])
                         if c.startswith("tag-")
                     ]
+                    countries = countries_of(countries)
                     country_str = ", ".join(countries)
+                    countries_line = (
+                        f"\n- **Countries**: {country_str}" if country_str else ""
+                    )
                     eligibility = (
                         f"Eligible Countries: {country_str}. " if country_str else ""
                     )
@@ -530,7 +619,7 @@ def run():
 - **Organization**: {org}
 - **Deadline**: {deadline if deadline else "Ongoing"}
 - **Funding Amount**: {funding}
-- **Focus Area**: General
+- **Focus Area**: General{countries_line}
 
 ## Eligibility
 - {eligibility}
@@ -568,11 +657,7 @@ def run():
                             )
                             continue
 
-                    # Atomic replace: write a sibling temp file and rename
-                    # so a crash mid-write never leaves a truncated card.
-                    tmp_path = filepath.with_name(filepath.name + f".tmp{os.getpid()}")
-                    tmp_path.write_text(card_content, encoding="utf-8")
-                    os.replace(tmp_path, filepath)
+                    write_card(filepath, card_content)
                     if (
                         old_card is not None
                         and old_card != filepath
