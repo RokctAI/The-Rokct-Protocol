@@ -129,7 +129,7 @@ def fetch(work):
             sys.exit(f"Could not fetch {repo} at {ref}")
         head = subprocess.run(["git", "rev-parse", "HEAD"], cwd=folder, capture_output=True, text=True).stdout.strip()
         say(f"{repo}: {ref} at {head[:12]}")
-    if os.environ.get("PICTURES") == "1":
+    if os.environ.get("PICTURES"):
         folder = os.path.join(work, FACES[0])
         if quiet(["git", "clone", "-q", "--depth", "1", f"https://github.com/RokctAI/{FACES[0]}", folder], work, env):
             sys.exit("Could not fetch the faces the pictures use")
@@ -250,7 +250,7 @@ def seal_pictures(sdk, folder, word=""):
                    for name in names if name.endswith(".png") and word in name)
     say(f"{sdk}: {len(found)} pictures drawn")
     if sum(map(os.path.getsize, found)) > PICTURES_MAX:
-        say("They are too big to send back. Ask for fewer test files, or for a website's pages by a word (--test).")
+        say("They are too big to send back. Ask for fewer test files, or for those with a word in their name (--pictures WORD).")
     elif found and (os.environ.get("SEAL_CERT") or "").strip():
         box = io.BytesIO()
         with zipfile.ZipFile(box, "w") as z:
@@ -313,14 +313,14 @@ def test(sdk, work, args):
     results = os.path.join(os.environ.get("RUNNER_TEMP", "/tmp"), "results.json")
     LOG.clear()
     env = dict(os.environ)
-    pictures = env.get("PICTURES") == "1"
+    pictures = env.get("PICTURES")  # "1" for all, or a word in their names
     if pictures:
         env.update({flag: "1" for flag in PICTURE_FLAGS}, RENDER_FONT_DIR=os.path.join(work, *FACES))
     if env.get("ZONE"):  # a phone in this time zone; GitHub's computers keep UTC
         env["TZ"] = env["ZONE"]
     code = quiet(["flutter", "test", "--file-reporter", f"json:{results}", *args], folder, env)
     if pictures:
-        seal_pictures(sdk, folder)
+        seal_pictures(sdk, folder, "" if pictures == "1" else pictures)
     counts, failures, finished = read_results(results)
     say(f"RESULT {sdk}: {counts['passed']} passed, {counts['failed']} failed, {counts['skipped']} skipped")
     if code == 0 and finished and not counts["failed"]:
