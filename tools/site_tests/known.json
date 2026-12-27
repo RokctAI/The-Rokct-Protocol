@@ -1,7 +1,6 @@
 {
   "_": "Checks that fail on the live site's code today, by the start of their name, and where the mending waits. Take a line out when it passes.",
   "usesticks": {
-    "from another country: says that it is charged in rand": "agent queue item 687, needs Ray",
     "funding filters, en: Apply: the page is asked for once": "agent queue item 556: mended in agent #2521, passes once sticks-web has agent_sdk's web part 1.51.1",
     "funding filters, en: Apply again: the right cards at the first press": "agent queue item 556: mended in agent #2521, passes once sticks-web has agent_sdk's web part 1.51.1",
     "the funding filters, en: ran to its end": "agent queue item 556: mended in agent #2521, passes once sticks-web has agent_sdk's web part 1.51.1",
