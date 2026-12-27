@@ -16,6 +16,7 @@ import json
 import os
 import struct
 import sys
+import tarfile
 import tempfile
 import unittest
 import zipfile
@@ -177,6 +178,29 @@ class AppTests(unittest.TestCase):
             self.assertTrue(open_app.CANNOT_DRAW.search(words), words)
         self.assertFalse(open_app.CANNOT_DRAW.search("LIVE Musina FM Next favourite"))
 
+    def test_what_would_go_to_the_google_account(self):
+        app = "apps/com.app.demo/"
+        everything = [app + n for n in ("_manifest", "f/sticks_chats/planted.json", "f/planted.txt", "r/app_flutter/planted.txt",
+                                        "db/planted.db", "sp/planted.xml", "sp/rokct_restore_credentials.xml")]
+        self.assertEqual(open_app.goes_along(everything), list(open_app.PLANTED.values()))
+        self.assertEqual(open_app.goes_along([everything[0], everything[-1]]), [])
+        copy = io.BytesIO()
+        with tarfile.open(fileobj=copy, mode="w") as tar:
+            for name in everything[1:3]:
+                tar.addfile(tarfile.TarInfo(name))
+
+        def adb(*args, raw=False, **_):
+            if raw:
+                return copy.getvalue()
+            said = " ".join(args)
+            return "0" if "id -u" in said else "10123" if "stat" in said else "/data/x/com.app.demo" if "find" in said else ""
+
+        with mock.patch.object(open_app, "adb", adb):
+            wrong = open_app.copied_to_google(FakePhone())
+        self.assertEqual([("a chat" in w, "a file" in w) for w in wrong], [(True, False), (False, True)])
+        with mock.patch.object(open_app, "adb", return_value=""):
+            self.assertEqual(open_app.copied_to_google(FakePhone()), [])
+
     def test_what_is_on_the_page(self):
         self.assertEqual(open_app.words_on('<node text="" content-desc="Sign in&#10;now"/><node text=" "/>'), ["Sign in now"])
         self.assertEqual(open_app.ink(screen()), 0)
@@ -204,6 +228,30 @@ class AppTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             path = apps.tour_of(tmp, "BetAssist", composer)
             self.assertEqual(yaml.safe_load(apps.read(tmp, path))["tour"], [{"fragment": "auth"}, {"fragment": "betassist"}])
+
+    def build(self, *logs):
+        """Builds with a made-up Gradle that says each of these in turn. An empty one means that it built."""
+        logs, waits, said = list(logs), [], []
+
+        def quiet(args, folder):
+            apps.run.LOG.append(logs[0])
+            return 1 if logs.pop(0) else 0
+
+        with mock.patch.object(apps.run, "quiet", quiet), mock.patch.object(apps.run, "say", said.append), \
+                mock.patch.object(apps.run, "LOG", []), mock.patch.object(apps.time, "sleep", waits.append):
+            return apps.build_apk([], ""), waits, said
+
+    def test_a_failed_download_names_the_server_and_nothing_private(self):
+        busy = "> Could not GET 'https://repo.maven.apache.org/maven2/a/b.pom'. Received status code 429 from server: Too Many Requests\n"
+        why, waits, said = self.build(busy, "Could not GET 'https://secret.example/key=1'.\nRead timed out", busy)
+        self.assertEqual((why, waits), ("a download failed three times: repo.maven.apache.org answered 429", [60, 180]))
+        self.assertIn("a download failed (repo.maven.apache.org answered 429)", said[0])
+        self.assertIn("a download failed (a server gave no answer)", said[1])
+        self.assertEqual(self.build(busy, "")[0], "")
+
+    def test_another_fault_or_a_missing_file_is_not_tried_again(self):
+        for log in ("Error: Expected ';'", "Could not GET 'https://dl.google.com/a.pom'. Received status code 404 from server: Not Found"):
+            self.assertEqual(self.build(log)[:2], ("it does not build", []))
 
     def test_the_workflow_keeps_private_code_private(self):
         with open(os.path.join(ROOT, ".github", "workflows", "app-tests.yml"), encoding="utf-8") as f:

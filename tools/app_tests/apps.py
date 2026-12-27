@@ -32,6 +32,7 @@ import shutil
 import subprocess
 import sys
 import time
+import urllib.parse
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PROTOCOL = os.path.dirname(os.path.dirname(HERE))
@@ -184,16 +185,41 @@ def sign_ourselves(folder):
     return True
 
 
+# Whoever reads a release that was held back sees this log only, so the server that failed is named. These are public.
+SERVERS = ("repo.maven.apache.org", "repo1.maven.org", "dl.google.com", "maven.google.com", "plugins.gradle.org",
+           "plugins-artifacts.gradle.org", "services.gradle.org", "storage.googleapis.com", "jitpack.io", "github.com", "pub.dev")
+FAILED = re.compile(r"Could not (?:GET|HEAD) '(?P<url>[^']+)'(?:\. Received status code (?P<code>\d+))?|status code (?P<bare>429|5\d\d)"
+                    r"|Read timed out|Connection reset")
+
+
+def failed_downloads(said):
+    """What a build's log says of failed downloads: "" when there was none, else e.g. "repo.maven.apache.org answered 429"."""
+    found = []
+    for m in FAILED.finditer(said):
+        code, host = m["code"] or m["bare"], urllib.parse.urlsplit(m["url"] or "").hostname
+        if code == "404":  # a file that isn't there doesn't come by asking again
+            continue
+        found.append(f"{host if host in SERVERS else 'a server'} {f'answered {code}' if code else 'gave no answer'}")
+    # A line that names the server says more than one that doesn't.
+    named = [f for f in found if not f.startswith("a server")]
+    return ", ".join(dict.fromkeys(named or found))
+
+
 def build_apk(args, folder):
-    """Builds, and tries again when only a download failed: Maven turns GitHub's computers away now and then."""
+    """Builds, and tries again when only a download failed: Maven turns GitHub's computers away now and then.
+
+    Returns "" when it built, else why not."""
     for wait in (60, 180, 0):
         start = len(run.LOG)
-        code = run.quiet(args, folder)
-        said = "".join(run.LOG[start:])
-        if not code or not wait or not re.search(r"status code (429|5\d\d)|Could not GET|Read timed out|Connection reset", said):
-            return code
-        run.say(f"a download failed, trying again in {wait} seconds")
-        time.sleep(wait)
+        if not run.quiet(args, folder):
+            return ""
+        why = failed_downloads("".join(run.LOG[start:]))
+        if not why:
+            return "it does not build"
+        if wait:
+            run.say(f"a download failed ({why}), trying again in {wait} seconds")
+            time.sleep(wait)
+    return f"a download failed three times: {why}"
 
 
 def build(work, app, how):
@@ -213,8 +239,9 @@ def build(work, app, how):
         else:
             ready = sign_ourselves(folder)
             args += ["--release"]
-        if not ready or build_apk(args, folder):
-            run.say(f"RESULT {app}: not opened, it does not build ({kind})")
+        why = build_apk(args, folder) if ready else "it does not build"
+        if why:
+            run.say(f"RESULT {app}: not opened, {why} ({kind})")
             run.seal("".join(run.LOG))
             return 1
         shutil.move(os.path.join(folder, "build", "app", "outputs", "flutter-apk", APK[kind]), os.path.join(work, f"{kind}.apk"))
