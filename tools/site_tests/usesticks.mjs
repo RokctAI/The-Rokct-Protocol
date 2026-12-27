@@ -151,7 +151,8 @@ for (const size of [SIZE]) {
   await part(size, "refused", async (v) => {
     const tries = [["a used email", { email: "ann@made.example" }, "That email already has an account."], ["a used email in capitals", { email: "ANN@Made.example" }, "That email already has an account."], 
       ["a name of signs only", { company: "!!!" }, "We can't make a web address from !!!."], ["an unknown coupon", { coupon: "NOPE" }, "We don't know that coupon code."], ["an old coupon", { coupon: "OLD" }, "That coupon has expired."], ["a used-up coupon", { coupon: "USED" }, "That coupon has been used up."],
-      ["a coupon for another plan", { coupon: "PROONLY", plan: "Basic" }, "That coupon doesn't work on the plan you picked."]];
+      ["a coupon for another plan", { coupon: "PROONLY", plan: "Basic" }, "That coupon doesn't work on the plan you picked."],
+      ["somebody who presses without end", { email: "often@made.example" }, "You have tried to sign up too many times."]];
     for (const [name, o, words] of tries) { await v.open("/register"); await v.fill(o); await v.create(); if (await v.sees(words, `${name}: says why`)) { const next = await v.page.locator(".sx-refused p").last().innerText(); check(next.length > 10, `${size}: ${name}: says what to do`); check(await v.page.inputValue("input[name=full_name]") === "Thandi Nkosi", `${size}: ${name}: keeps what was typed`); } }
     await v.open("/register"); await v.fill({ coupon: "NOPE" }); await v.create(); await v.sees("We don't know that coupon code.", "refused once: says why"); await v.fill({ coupon: "OLD" }); await v.create(); await v.sees("That coupon has expired.", "refused twice on one page: says the new reason");
     await v.looks("refused"); check(!v.payments.length, `${size}: refused: PayFast never opens`);
