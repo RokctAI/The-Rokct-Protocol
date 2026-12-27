@@ -42,9 +42,17 @@ from open_app import BLANK, ink, png
 
 WATCH = 45  # seconds an app is watched after it starts
 WINDOW = 20  # seconds it gets to show a window
-HANGS = 5  # seconds in a row without an answer before we say so: a busy start may miss one
+HANGS = (
+    5  # seconds in a row without an answer before we say so: a busy start may miss one
+)
 INSTALL = 300  # seconds
-SILENT = ["/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/SP-", "/CURRENTUSER"]  # Inno Setup, which our release uses
+SILENT = [
+    "/VERYSILENT",
+    "/SUPPRESSMSGBOXES",
+    "/NORESTART",
+    "/SP-",
+    "/CURRENTUSER",
+]  # Inno Setup, which our release uses
 UNINSTALL = r"Software\Microsoft\Windows\CurrentVersion\Uninstall"
 # Windows' own words for "this file may not run here": no right, a virus found, stopped by the person, by a rule
 REFUSED = (5, 225, 1223, 1260)
@@ -56,22 +64,32 @@ class ComputerInTheWay(Exception):
 
 def name_of(setup):
     """The app's own name, from the installer's: sticks-windows-setup-v1.2.3.exe is sticks."""
-    found = re.fullmatch(r"([\w.]+?)-windows-setup-v[\w.+-]+\.exe", re.split(r"[\\/]", setup)[-1], re.I)
+    found = re.fullmatch(
+        r"([\w.]+?)-windows-setup-v[\w.+-]+\.exe", re.split(r"[\\/]", setup)[-1], re.I
+    )
     if not found:
-        raise ComputerInTheWay("the file isn't named like one of our installers, so nobody can tell whether it is here already")
+        raise ComputerInTheWay(
+            "the file isn't named like one of our installers, so nobody can tell whether it is here already"
+        )
     return found.group(1)
 
 
 def app_in(folder):
     """The app itself among what the installer put down, or ''."""
-    found = [f for f in sorted(glob.glob(os.path.join(folder, "*.exe"))) if not re.match(r"unins\d+", os.path.basename(f), re.I)]
+    found = [
+        f
+        for f in sorted(glob.glob(os.path.join(folder, "*.exe")))
+        if not re.match(r"unins\d+", os.path.basename(f), re.I)
+    ]
     return found[0] if len(found) == 1 else ""
 
 
 def run(cmd, limit):
     """A program's exit code, or None when it took too long. ComputerInTheWay when Windows won't let it run."""
     try:
-        return subprocess.run(cmd, stdin=subprocess.DEVNULL, capture_output=True, timeout=limit).returncode
+        return subprocess.run(
+            cmd, stdin=subprocess.DEVNULL, capture_output=True, timeout=limit
+        ).returncode
     except subprocess.TimeoutExpired:
         return None
     except OSError as e:
@@ -124,7 +142,13 @@ class Started:
     def __init__(self, cmd, out="", log=None):
         import ctypes
         from ctypes import wintypes
-        self.c, self.w, self.user, self.gdi = ctypes, wintypes, ctypes.windll.user32, ctypes.windll.gdi32
+
+        self.c, self.w, self.user, self.gdi = (
+            ctypes,
+            wintypes,
+            ctypes.windll.user32,
+            ctypes.windll.gdi32,
+        )
         for call in ("GetDC", "GetDesktopWindow"):
             getattr(self.user, call).restype = ctypes.c_void_p
         for call in ("CreateCompatibleDC", "CreateCompatibleBitmap", "SelectObject"):
@@ -132,8 +156,13 @@ class Started:
         with contextlib.suppress(OSError, AttributeError):
             self.user.SetProcessDPIAware()  # so that the picture is as large as the window
         self.out, self.file = out, cmd[0]
-        self.process = subprocess.Popen(cmd, cwd=os.path.dirname(cmd[0]) or None, stdin=subprocess.DEVNULL,
-                                        stdout=log or subprocess.DEVNULL, stderr=subprocess.STDOUT)
+        self.process = subprocess.Popen(
+            cmd,
+            cwd=os.path.dirname(cmd[0]) or None,
+            stdin=subprocess.DEVNULL,
+            stdout=log or subprocess.DEVNULL,
+            stderr=subprocess.STDOUT,
+        )
 
     now = staticmethod(time.monotonic)
 
@@ -144,7 +173,12 @@ class Started:
         """Whether another copy of the same file runs now."""
         here = os.path.normcase(os.path.abspath(self.file)).replace("'", "''")
         ask = f"@(Get-Process | Where-Object {{ $_.Path -and $_.Path.ToLower() -eq '{here}' -and $_.Id -ne {self.process.pid} }}).Id"
-        done = subprocess.run(["powershell", "-NoProfile", "-Command", ask], capture_output=True, text=True, timeout=60)
+        done = subprocess.run(
+            ["powershell", "-NoProfile", "-Command", ask],
+            capture_output=True,
+            text=True,
+            timeout=60,
+        )
         return [int(n) for n in done.stdout.split() if n.isdigit()]
 
     def closed(self):
@@ -164,7 +198,9 @@ class Started:
         def each(window, _):
             pid = self.w.DWORD()
             self.user.GetWindowThreadProcessId(self.w.HWND(window), self.c.byref(pid))
-            if pid.value == self.process.pid and self.user.IsWindowVisible(self.w.HWND(window)):
+            if pid.value == self.process.pid and self.user.IsWindowVisible(
+                self.w.HWND(window)
+            ):
                 wide, high = self.size(window)
                 if wide > 50 and high > 50:
                     found.append((wide * high, window))
@@ -195,7 +231,9 @@ class Started:
         self.gdi.SelectObject(void(paper), void(sheet))
         # 1: the inside only. 2: also what the graphics card draws, as Flutter does.
         drawn = self.user.PrintWindow(self.w.HWND(window), void(paper), 3)
-        head = self.c.create_string_buffer(struct.pack("<IiiHHIIiiII", 40, wide, -high, 1, 32, 0, 0, 0, 0, 0, 0), 44)
+        head = self.c.create_string_buffer(
+            struct.pack("<IiiHHIIiiII", 40, wide, -high, 1, 32, 0, 0, 0, 0, 0, 0), 44
+        )
         dots = self.c.create_string_buffer(wide * high * 4)
         lines = self.gdi.GetDIBits(void(paper), void(sheet), 0, high, dots, head, 0)
         self.gdi.DeleteObject(void(sheet))
@@ -214,7 +252,11 @@ class Started:
     def end(self):
         """Closes this app and a copy it started of itself, nothing else."""
         for pid in [self.process.pid, *self.others()]:
-            subprocess.run(["taskkill", "/F", "/T", "/PID", str(pid)], capture_output=True, timeout=60)
+            subprocess.run(
+                ["taskkill", "/F", "/T", "/PID", str(pid)],
+                capture_output=True,
+                timeout=60,
+            )
         with contextlib.suppress(subprocess.TimeoutExpired):
             self.process.wait(20)
 
@@ -222,17 +264,35 @@ class Started:
 def is_here(name):
     """Why this computer must be left alone, or ''."""
     import winreg
+
     for whose in (winreg.HKEY_CURRENT_USER, winreg.HKEY_LOCAL_MACHINE):
         for bits in (winreg.KEY_WOW64_64KEY, winreg.KEY_WOW64_32KEY):
             with contextlib.suppress(OSError):
-                winreg.CloseKey(winreg.OpenKey(whose, rf"{UNINSTALL}\{name}_is1", 0, winreg.KEY_READ | bits))
+                winreg.CloseKey(
+                    winreg.OpenKey(
+                        whose, rf"{UNINSTALL}\{name}_is1", 0, winreg.KEY_READ | bits
+                    )
+                )
                 return f"{name} is installed on this computer already"
-    said = subprocess.run(["tasklist", "/FI", f"IMAGENAME eq {name}.exe", "/NH"], capture_output=True, text=True, timeout=60).stdout
-    return f"{name} runs on this computer already" if f"{name}.exe".lower() in said.lower() else ""
+    said = subprocess.run(
+        ["tasklist", "/FI", f"IMAGENAME eq {name}.exe", "/NH"],
+        capture_output=True,
+        text=True,
+        timeout=60,
+    ).stdout
+    return (
+        f"{name} runs on this computer already"
+        if f"{name}.exe".lower() in said.lower()
+        else ""
+    )
 
 
 def open_and_look(file, out):
-    with open(os.path.join(out, "app.log"), "wb") if out else contextlib.nullcontext() as log:
+    with (
+        open(os.path.join(out, "app.log"), "wb")
+        if out
+        else contextlib.nullcontext() as log
+    ):
         app = Started([file], out, log)
         try:
             return look(app)
@@ -253,7 +313,9 @@ def take_off(folder):
     return "uninstall: it doesn't take itself off" if left else ""
 
 
-def as_installed(setup, out, install=run, here=is_here, opens=open_and_look, off=take_off):
+def as_installed(
+    setup, out, install=run, here=is_here, opens=open_and_look, off=take_off
+):
     """Installs, opens, looks, takes off. The last four are there for the tests."""
     why = here(name_of(setup))
     if why:
@@ -261,12 +323,29 @@ def as_installed(setup, out, install=run, here=is_here, opens=open_and_look, off
     top = tempfile.mkdtemp(prefix="open-windows-")
     folder, wrong = os.path.join(top, "app"), []
     try:
-        code = install([setup, *SILENT, "/NOICONS", f"/DIR={folder}", *([f"/LOG={os.path.join(out, 'install.log')}"] if out else [])], INSTALL)
+        code = install(
+            [
+                setup,
+                *SILENT,
+                "/NOICONS",
+                f"/DIR={folder}",
+                *([f"/LOG={os.path.join(out, 'install.log')}"] if out else []),
+            ],
+            INSTALL,
+        )
         if code != 0:
-            wrong = ["install: it takes too long" if code is None else f"install: it doesn't install (code {code})"]
+            wrong = [
+                "install: it takes too long"
+                if code is None
+                else f"install: it doesn't install (code {code})"
+            ]
         else:
             app = app_in(folder)
-            wrong = opens(app, out) if app else ["install: there is no app in what it installed"]
+            wrong = (
+                opens(app, out)
+                if app
+                else ["install: there is no app in what it installed"]
+            )
     finally:
         left = off(folder)
         shutil.rmtree(top, ignore_errors=True)
@@ -274,9 +353,13 @@ def as_installed(setup, out, install=run, here=is_here, opens=open_and_look, off
 
 
 def main(args=None):
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     ap.add_argument("setup", nargs="?", help="the installer")
-    ap.add_argument("--app", help="an app that isn't packed yet, in place of the installer")
+    ap.add_argument(
+        "--app", help="an app that isn't packed yet, in place of the installer"
+    )
     ap.add_argument("--out", default="", help="folder for the picture and the logs")
     a = ap.parse_args(args)
     if bool(a.setup) == bool(a.app):
@@ -287,7 +370,11 @@ def main(args=None):
         out = os.path.abspath(a.out) if a.out else ""
         if out:
             os.makedirs(out, exist_ok=True)
-        wrong = as_installed(os.path.abspath(a.setup), out) if a.setup else open_and_look(os.path.abspath(a.app), out)
+        wrong = (
+            as_installed(os.path.abspath(a.setup), out)
+            if a.setup
+            else open_and_look(os.path.abspath(a.app), out)
+        )
     except ComputerInTheWay as e:
         print(f"Not tried: {e}")
         return 3
