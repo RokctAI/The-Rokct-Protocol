@@ -44,15 +44,16 @@ SDKS = {
     "base": "core/base", "comms": "core/comms", "launch": "core/launch", "telemetry": "core/telemetry",
     "corporate": "corporate/corporate", "polaris": "corporate/polaris", "revenue": "corporate/revenue",
     "vehicle": "corporate/vehicle",
-    "depot": "hardware/depot", "desktop": "hardware/desktop", "hardware": "hardware/hardware",
+    "depot": "hardware/depot", "hosting": "hardware/hosting", "desktop": "hardware/desktop", "hardware": "hardware/hardware",
     "hms": "hardware/hms", "pitch": "hardware/pitch", "telephony": "hardware/telephony",
     "auth": "Users/auth", "onboarding": "Users/onboarding", "users": "Users/users",
     "betassist": "commerce/betassist", "booking": "commerce/booking", "forex": "commerce/forex",
     "kitchen": "commerce/kitchen", "loyalty": "commerce/loyalty", "marketplace": "commerce/marketplace",
     "merchants": "commerce/merchants", "orders": "commerce/orders", "products": "commerce/products", "promotions": "commerce/promotions",
-    "erp": "pay/erp", "payments": "pay/payments", "wallet": "pay/wallet",
+    "erp": "pay/erp", "hrms": "pay/hrms", "payments": "pay/payments", "wallet": "pay/wallet",
     "calc": "productivity/calc", "crm": "productivity/crm", "processing": "productivity/processing",
     "productivity": "productivity/productivity", "projects": "productivity/projects",
+    "support": "productivity/support",
     "delivery": "zones/delivery", "map": "zones/map", "weather": "zones/weather", "zones": "zones/zones",
 }
 REPOS = sorted({folder.split("/")[0] for folder in SDKS.values()})
