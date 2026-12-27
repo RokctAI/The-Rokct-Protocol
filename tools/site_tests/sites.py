@@ -110,7 +110,7 @@ def test(work, asked, size):
             log = "".join(run.LOG)[-60000:]
             run.seal(log) if sdks or real else run.say(log[-6000:])
             return 1
-    env = dict(os.environ, SITE=SITE, HUB=HUB, HUB_PORT=HUB.rsplit(":", 1)[-1], OUT=out, SIZE=size)
+    env = dict(os.environ, SITE=SITE, HUB=HUB, HUB_PORT=HUB.rsplit(":", 1)[-1], OUT=out, SIZE=size, SITE_SDKS=" ".join(with_sdks.names(folder)))
     env.pop("SEAL_CERT", None)
     shown = [d for d in (os.path.join(work, r, ".rokct", "site_pictures") for r in sdks) if os.path.isdir(d)]
     if shown and os.environ.get("PICTURES") == "1":
