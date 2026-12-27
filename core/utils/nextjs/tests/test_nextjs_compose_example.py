@@ -344,7 +344,6 @@ class TestGeneratorRules(unittest.TestCase):
         self.assertEqual(gen.main(["--check", "--root", self.root]), 1)
 
 
-
 class TestRootNextjsHalf(unittest.TestCase):
     """gen_sdk_consumers.py finds a Next.js half kept at a repo's root
     (RokctAI/control's control_sdk) by the name its manifest gives it."""
@@ -378,9 +377,7 @@ class TestRootNextjsHalf(unittest.TestCase):
         self.assertEqual(half["path"], "nextjs")
         self.assertEqual(half["version"], "1.10.0")
         self.assertRegex(half["install_py_sha256"], r"^[0-9a-f]{64}$")
-        self.assertEqual(
-            gen.sdk_path("RokctAI/control", half), "../control/nextjs"
-        )
+        self.assertEqual(gen.sdk_path("RokctAI/control", half), "../control/nextjs")
 
     def test_root_half_without_an_sdk_name_is_skipped(self):
         self.write("web/nextjs/manifest.json", json.dumps({"version": "1.0.0"}))

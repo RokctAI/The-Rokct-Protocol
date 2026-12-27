@@ -126,9 +126,7 @@ class WithCountriesTest(unittest.TestCase):
             "- **Focus Area**: General\n- **Countries**: Albania, Aruba, Austria\n",
         )
         self.assertEqual(named, expected)
-        without_line = named.replace(
-            "- **Countries**: Albania, Aruba, Austria\n", ""
-        )
+        without_line = named.replace("- **Countries**: Albania, Aruba, Austria\n", "")
         self.assertEqual(without_line, card)
 
     def test_brackets_are_left_out(self):
@@ -227,7 +225,9 @@ class PublishedFeedTest(unittest.TestCase):
                 updaters.update_json_registry(out, grants, "grants")
 
             items = json.loads(out.read_text(encoding="utf-8"))
-            self.assertEqual([item["slug"] for item in items], ["2099-05-01_Kenya_Grant"])
+            self.assertEqual(
+                [item["slug"] for item in items], ["2099-05-01_Kenya_Grant"]
+            )
             self.assertEqual(items[0]["countries"], "Kenya")
 
 

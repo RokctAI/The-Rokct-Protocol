@@ -47,7 +47,16 @@ def _import_composer():
 
 def _git(repo, *args):
     return subprocess.run(
-        ["git", "-C", repo, "-c", "user.name=t", "-c", "user.email=t@example.com", *args],
+        [
+            "git",
+            "-C",
+            repo,
+            "-c",
+            "user.name=t",
+            "-c",
+            "user.email=t@example.com",
+            *args,
+        ],
         check=True,
         capture_output=True,
         text=True,
@@ -100,16 +109,33 @@ class FixedCommits(unittest.TestCase):
             [commits[self.composer.extract_repo_name(s["git"])] for s in sdks],
         )
         self.assertEqual([s["name"] for s in out], [s["name"] for s in sdks])
-        self.assertEqual([s.get("sha256") for s in out], [s.get("sha256") for s in sdks])
+        self.assertEqual(
+            [s.get("sha256") for s in out], [s.get("sha256") for s in sdks]
+        )
         self.assertIn("FIXED COMMITS", said)
 
     def test_a_repo_that_is_missing_or_a_branch_name_stops_the_compose(self):
         sdks = [
-            {"name": "a", "source": "git", "git": "https://github.com/RokctAI/agent", "ref": "main"},
-            {"name": "b", "source": "git", "git": "https://github.com/RokctAI/core", "ref": "main"},
+            {
+                "name": "a",
+                "source": "git",
+                "git": "https://github.com/RokctAI/agent",
+                "ref": "main",
+            },
+            {
+                "name": "b",
+                "source": "git",
+                "git": "https://github.com/RokctAI/core",
+                "ref": "main",
+            },
         ]
         good = "a" * 40
-        for commits in ({"agent": good}, {"agent": good, "core": "main"}, {"agent": good, "core": good[:8]}, {}):
+        for commits in (
+            {"agent": good},
+            {"agent": good, "core": "main"},
+            {"agent": good, "core": good[:8]},
+            {},
+        ):
             with self.subTest(commits), self.assertRaises(SystemExit):
                 self._write({"commits": commits})
                 self._apply(sdks)
