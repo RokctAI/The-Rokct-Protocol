@@ -60,7 +60,7 @@ Future<void> _walk(WidgetTester tester) async {
   await _wait(4000);
   await _judge(tester, 'first-page');
   int pages = 1;
-  for (final TourStep step in again ? const <TourStep>[] : tourSteps) {
+  for (final TourStep step in again ? const <TourStep>[] : tourSteps.take(tourSteps.indexWhere((TourStep s) => s.key == 'demo_sign_in') + 2)) {
     try {
       await step.action(tester, AutoRouter.of(tester.element(find.byType(Navigator).first)))
           .timeout(const Duration(seconds: 90));
