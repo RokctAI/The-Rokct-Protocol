@@ -81,7 +81,8 @@ async function part(name, v, run) {
   catch (e) { check(false, `${name}: ran to its end`, `${e.message} at ${v.page.url()}: ${await v.text().catch(() => "")}`); await v.picture(`stopped-${name.replace(/\W+/g, "-")}`).catch(() => {}); }
   v.errors.length = 0;
 }
-const day = (n) => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
+// The day n days from now in South Africa, where the made-up businesses are.
+const day = (n) => new Date(Date.now() + n * 864e5 + 72e5).toISOString().slice(0, 10);
 
 const t = await person(), p = t.page;
 let quote = "", invoice = "";
