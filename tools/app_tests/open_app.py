@@ -109,12 +109,13 @@ def counted_by_google(apk):
 
 
 def counted_by_facebook(apk):
-    """Whether the sign-in with Facebook brings that company's counting along: it starts with the app unless it is switched off."""
+    """Whether Facebook's part starts with the app, or []. It then tells Facebook who opens it, and Facebook's own settings can switch
+    that on whatever the app says. It comes with a sign-in that no app offers today (agent queue item 1164)."""
     with zipfile.ZipFile(apk) as z:
         manifest = z.read("AndroidManifest.xml")
-    has = {n: any(n.encode(e) in manifest for e in ("utf-16-le", "utf-8"))
-           for n in ("com.facebook.internal.FacebookInitProvider", "com.facebook.sdk.AutoLogAppEventsEnabled")}
-    return list(has.values()) == [True, False]
+    if any("com.facebook.internal.FacebookInitProvider".encode(e) in manifest for e in ("utf-16-le", "utf-8")):
+        return ["counting: Facebook's part starts with the app, which tells Facebook who opens it"]
+    return []
 
 
 # ---- what the phone says -------------------------------------------------------------------------------------------
@@ -440,11 +441,11 @@ def main():
     a = ap.parse_args()
     if a.out:
         os.makedirs(a.out, exist_ok=True)
-    blocked = blocked_by_google(a.apk) + counted_by_google(a.apk)
+    blocked = blocked_by_google(a.apk) + counted_by_google(a.apk) + counted_by_facebook(a.apk)
     if not counted_by_google(a.apk):
         print("counting: no part of Google that counts who opens it")
-    if counted_by_facebook(a.apk):
-        print("counting: Facebook's sign-in part is in it, with its own counting left on (agent queue item 1164)")
+    if not counted_by_facebook(a.apk):
+        print("counting: Facebook's part doesn't start with it")
     package = package_of(a.apk)
     phone = Phone(package, a.out)
     adb("wait-for-device", timeout=300)

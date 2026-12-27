@@ -105,9 +105,10 @@ class AppTests(unittest.TestCase):
             self.assertEqual(open_app.counted_by_google(apk(*fine, encoding=encoding)), [])
             for name, what in open_app.COUNTERS.items():
                 self.assertEqual([what in line for line in open_app.counted_by_google(apk(*fine, name, encoding=encoding))], [True])
-        facebook = "com.facebook.internal.FacebookInitProvider"
-        self.assertEqual([open_app.counted_by_facebook(apk(*n)) for n in (fine, (*fine, facebook), (facebook, "com.facebook.sdk.AutoLogAppEventsEnabled"))],
-                         [False, True, False])
+        # Facebook's part may be in the app for a sign-in, but not start with it. Counting that is switched off doesn't help.
+        idle, starts = ("com.facebook.FacebookActivity", "com.facebook.sdk.AutoLogAppEventsEnabled"), "com.facebook.internal.FacebookInitProvider"
+        for encoding in ("utf-16-le", "utf-8"):
+            self.assertEqual([len(open_app.counted_by_facebook(apk(*n, encoding=encoding))) for n in (fine, idle, (*idle, starts))], [0, 0, 1])
         # A part that hides its name from the manifest still needs the address; both together are one fault.
         hidden = b"..https://app-measurement.com/a.."
         self.assertEqual(len(open_app.counted_by_google(apk(*fine, code=hidden))), 1)
@@ -117,7 +118,7 @@ class AppTests(unittest.TestCase):
         for blocked, code in (([], 0), (["download: Google blocks it"], 1)):
             with mock.patch.object(open_app, "blocked_by_google", return_value=blocked), \
                     mock.patch.object(open_app, "counted_by_google", return_value=[]), \
-                    mock.patch.object(open_app, "counted_by_facebook", return_value=False), \
+                    mock.patch.object(open_app, "counted_by_facebook", return_value=[]), \
                     mock.patch.object(open_app, "package_of", return_value="com.app.demo"), \
                     mock.patch.object(open_app, "Phone", lambda *_: FakePhone()), \
                     mock.patch.object(open_app, "adb", return_value="Success"), \
