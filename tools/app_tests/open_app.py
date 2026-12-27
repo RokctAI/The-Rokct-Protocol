@@ -352,17 +352,14 @@ def press(keys, hold):
 def allow(phone, name):
     """Says yes to what Android itself asks the person (may the app use the microphone?). Gives how often it asked."""
     asked = 0
-    for _ in range(6):
-        if "GrantPermissionsActivity" not in "".join(re.findall(r"mCurrentFocus=.*", adb("shell", "dumpsys", "window", "windows"))):
-            if asked:
-                break
-            time.sleep(1)
-            continue
+    for _ in range(4):
         yes = re.search(r'<node[^>]*id/permission_allow(?:_foreground_only)?_button"[^>]*>', read_page())
         if yes:
             asked += 1
             phone.picture(f"{name}-asks-{asked}")
             adb("shell", "input", "tap", *middle_of(yes.group(0)))
+        elif asked:
+            break
         time.sleep(2)
     return asked
 
@@ -482,7 +479,8 @@ def main():
         wrong, pages = with_steps(phone, False)
         errors = errors_in(phone.keep_log("walk"))
         print(f"{pages} pages walked, {errors} errors it caught itself")
-        if not wrong:
+        # What went wrong on one page doesn't keep it from being opened again.
+        if not any(w.startswith(("after ", "start: ")) for w in wrong):
             adb("shell", "setprop", "debug.apptest.widget", "wait")
             second, _ = with_steps(phone, True)
             wrong += [f"second start, {w}" for w in second]

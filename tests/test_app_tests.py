@@ -113,15 +113,13 @@ class AppTests(unittest.TestCase):
 
     def test_a_check_of_the_app_says_yes_to_what_android_asks(self):
         page = '<node text="While using the app" resource-id="com.android.permissioncontroller:id/permission_allow_foreground_only_button" bounds="[0,100][200,300]" />'
-        focus, taps, props, pictures = ["GrantPermissionsActivity"], [], {}, []
+        taps, pictures, shown = [], [], [page]
 
         def adb(*a, **_):
-            if "dumpsys" in a:
-                return f"  mCurrentFocus=Window{{1 u0 com.android.permissioncontroller/{focus[0]}}}"
             if "tap" in a:
                 taps.append(a[-2:])
-                focus[0] = "the app"
-            return page if "cat" in a else ""
+                shown[0] = '<node text="Ready" resource-id="" bounds="[0,0][9,9]" />'
+            return shown[0] if "cat" in a else ""
         phone = mock.Mock(picture=pictures.append)
         with mock.patch.object(open_app, "adb", adb), mock.patch.object(open_app.time, "sleep"):
             self.assertEqual(open_app.allow(phone, "blind"), 1)
