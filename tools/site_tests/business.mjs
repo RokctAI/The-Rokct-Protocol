@@ -265,6 +265,8 @@ if (await t.signIn(THANDI)) {
     await file("old.pdf", "%PDF-1.4"); await t.press("Look it over"); await t.sees("isn't an Excel file or a CSV", "another kind of file is refused in plain words");
     await file("Customer list.csv", list); await t.press("Look it over"); await t.at(/^\/handson\/bring\/\w+$/, "a list opens to be looked over");
     await t.sees("Looks like Green Gate Guesthouse", "it says which one looks like a customer they have"); await t.sees("Name is missing.", "and what can't be read"); await t.sees("isn't an address, so it stays out", "and what stays out"); await t.looks("bring-look-over");
+    check((await p.getByRole("button", { name: "Add these 2" }).boundingBox()).y < SCREEN.height, "the yes is in view without scrolling");
+    await p.getByText("Is each column right?").click(); check(await p.locator("#column-email").isVisible(), "a press shows which column was taken for what"); await t.looks("bring-columns"); await p.getByText("Is each column right?").click();
     const brought = new URL(p.url()).pathname;
     await t.press("Add these 2"); await t.picture("bring-yes"); await t.open("/handson/customers"); check(!/Mopane Guest Rooms/.test(await t.text()), "nothing is added before the yes");
     await t.open(brought); await p.getByRole("checkbox", { name: /Greengate Guest House/ }).click(); await p.getByRole("button", { name: "Add these 3" }).waitFor(); await p.getByRole("checkbox", { name: /Greengate Guest House/ }).click(); await p.getByRole("button", { name: "Add these 2" }).waitFor();
