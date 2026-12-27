@@ -117,6 +117,7 @@ for (const size of [SIZE]) {
       const f = await v.toPayfast(`${kind} ${plan}: goes to PayFast`); if (!f) return;
       check(f.amount === "0.00" && f.recurring_amount === amount && f.item_name === `${kind === "Business" ? "Sunny Shop" : "Thandi Nkosi"} - ${plan} (Monthly)`, `${size}: ${kind} ${plan}: nothing today, then R${amount} a month`, JSON.stringify(f));
       const [sent] = await asked("control:provision_new_tenant"); check(sent.payload.profile_type === (kind === "Business" ? "business" : "life"), `${size}: ${kind} ${plan}: the right kind of account`);
+      check(/^data-agreement \d{4}-\d\d-\d\d, privacy \d{4}-\d\d-\d\d, terms \d{4}-\d\d-\d\d$/.test(sent.payload.terms ?? ""), `${size}: ${kind} ${plan}: the platform hears which version of each legal text was accepted`, String(sent.payload.terms));
     });
   }
   for (const [kind, plan, amount] of [["Business", "Basic", "1800.00"], ["Personal", "Pro", "4050.00"]]) await part(size, `sign up ${kind} ${plan} by the year`, async (v) => {
