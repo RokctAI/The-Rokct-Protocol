@@ -31,6 +31,9 @@ jobs:
     uses: ./.github/workflows/sdk-tests.yml
     with:
       sdks: all
+      # A phone in South Africa. GitHub's computers keep UTC, the server's clock,
+      # so a time read in the wrong zone would pass every night.
+      zone: Africa/Johannesburg
     secrets: inherit
   websites:
     uses: ./.github/workflows/site-tests.yml
