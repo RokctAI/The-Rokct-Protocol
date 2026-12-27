@@ -153,8 +153,8 @@ const answers = {
   "control:supplier_balance_set": (p, h) => { staff(h); return (S.balance = { usd: Number(p.usd), typed_at: new Date().toISOString() }); },
   "control:error_board": (p, h) => { staff(h); return { errors_24h: 6, bugs: 2, tenants_affected: 2, tenants_total: 14, tenants_down: 0, rows: ERRORS.map((e) => ({ ...e, seen: e.seen || S.seen.includes(e.fingerprint) })) }; },
   "control:error_mark_seen": (p, h) => { staff(h); S.seen.push(p.fingerprint); return { seen: true }; },
-  "control:get_feature_switches": (p, h) => { staff(h); const keys = ["plugin_building", "unsupported_service_plugins", "voice_calls", "hands_on", "operator"], on = { Basic: 1, Pro: 3, Team: 4, Ultra: 5 };
-    return { features: keys, plans: Object.entries(on).map(([name, n]) => ({ name, plan_name: name, features: Object.fromEntries(keys.map((k, i) => [k, i < n])) })), tenants: [{ name: "sub-1", site_name: "sunny.usesticks.com", plan: "Pro" }],
+  "control:get_feature_switches": (p, h) => { staff(h); const keys = ["plugin_building", "unsupported_service_plugins", "voice_calls", "hands_on", "operator", "assign_people"], on = { Basic: 1, Pro: 3, Team: 4, Ultra: 5 };
+    return { features: keys, plans: Object.entries(on).map(([name, n]) => ({ name, plan_name: name, features: Object.fromEntries(keys.map((k, i) => [k, i < n || (k === "assign_people" && n > 3)])) })), tenants: [{ name: "sub-1", site_name: "sunny.usesticks.com", plan: "Pro" }],
       overrides: [{ name: "sub-1", site_name: "sunny.usesticks.com", customer: "Sunny Shop", plan: "Pro", overrides: { hands_on: "On" } }] }; },
   "control:fleet_board": (p, h) => { staff(h); return { servers: [{ name: "server-1", dockers_count: 1, sites_count: 14, red: 0 }], dockers: [{ name: "d1", docker_type: "tenant", server: "server-1", state: "running", health: "green", settings_revision_desired: 3, settings_revision_applied: 3 }] }; },
   "api.system.my_sdks": () => ({ sdks: ["agent", "crm", "wallet", "subscriptions"] }),
