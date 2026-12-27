@@ -173,7 +173,21 @@ def make_steps(work, app, name):
                   "--out-dart", os.path.join("integration_test", "tour_steps.g.dart")], folder):
         return False
     write(read(HERE, "open_test.dart").replace("APP_PACKAGE", name), folder, "integration_test", "open_test.dart")
+    own_checks(folder, app)
     return True
+
+
+def own_checks(folder, app):
+    """What only this app can be asked: its SDKs' templates/tour/APP.WHAT.phone.dart, run by open_test.dart (see phone.dart)."""
+    found = {}
+    for path in sorted(glob.glob(os.path.join(folder, ".rokct", "cache", "**", "tour", f"{app}.*.phone.dart"), recursive=True)):
+        found[os.path.basename(path).split(".")[1]] = path
+    for what, path in found.items():
+        write(read(path), folder, "integration_test", f"{what}.phone.dart")
+    write(read(HERE, "phone.dart"), folder, "integration_test", "phone.dart")
+    write("import 'phone.dart';\n" + "".join(f"import '{w}.phone.dart' as {w};\n" for w in found)
+          + "\nconst Map<String, PhoneCheck> phoneChecks = <String, PhoneCheck>{" + ", ".join(f"'{w}': {w}.check" for w in found) + "};\n",
+          folder, "integration_test", "phone_checks.g.dart")
 
 
 def sign_ourselves(folder):

@@ -6,6 +6,9 @@ Each app here is put together as its release build does it, installed on an Andr
   opens the app a second time, signed in, and puts the app's home screen widgets on the phone to see whether they draw.
 - **installed**: the release build, with nothing behind it, as on a phone without a connection.
 
+It fails when the app can speak or turn speech into words and doesn't say so in its manifest, because Android then acts as if the phone
+had no voice and no ears (Sticks up to 1.2.53).
+
 It fails when the app closes itself, starts again by itself, hangs, gets stuck, or shows a page that is empty, broken or has
 nothing to read on it. It also fails when Google Play Protect would refuse the file on people's phones: that happens to a
 downloaded app that can see notifications, read text messages or use accessibility (Minilauncher 1.2.25). And it fails when
@@ -30,6 +33,9 @@ What is in it:
 - `open_app.py`: opens one APK on an emulator and judges it. Needs only Python and adb, so a release can use it on its own file.
 - `open_test.dart`: goes into the app for "steps" and looks at each page from the inside. The steps themselves are the tour's
   (`tour/app.tour.yaml` in the app, `templates/tour/` in the SDKs), so a new page in the tour is tested too.
+- `phone.dart`: what an app's own check works with, for what the steps can't ask: the phone's real buttons, its voice, what stays when
+  the app is closed. The check stands with the app's code, in its SDK as `templates/tour/<app>.<what>.phone.dart`, and runs after the
+  steps and again when the app is opened a second time. Sticks has one for blind mode. Its words are printed, so write them as your own.
 - `open_windows.py`: the same look at a Windows app: installs what people download, opens it, looks whether it stays open and
   draws something, and takes it off again. `windows-app.yml` runs it on GitHub's Windows computer: by hand for the newest
   published app, and when the tool changes. No release waits for it yet (agent queue item 741).

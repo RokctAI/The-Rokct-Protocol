@@ -75,6 +75,24 @@ def package_of(apk):
     return subprocess.run([tools[-1], "dump", "packagename", apk], capture_output=True, text=True, check=True).stdout.strip()
 
 
+# Since Android 11 an app sees only what it says it looks for. Without these words in its manifest Android tells it that the
+# phone has no voice and no ears, on every phone, and nothing warns while it is built. By the name
+# under which the plugin that needs it answers the app.
+LOOKS_FOR = {
+    b"flutter_tts": ("android.intent.action.TTS_SERVICE", "speak with the phone's own voice"),
+    b"plugin.csdcorp.com/speech_to_text": ("android.speech.RecognitionService", "turn speech into words"),
+}
+
+
+def deaf_or_mute(apk):
+    """What the app can do in its code and Android won't let it do on a phone, or []."""
+    with zipfile.ZipFile(apk) as z:
+        manifest = z.read("AndroidManifest.xml")
+        code = [z.read(n) for n in z.namelist() if re.fullmatch(r"classes\d*\.dex", n)]
+    return [f"phone: it can't {what}, its manifest doesn't look for {name}" for plugin, (name, what) in LOOKS_FOR.items()
+            if any(plugin in dex for dex in code) and not any(name.encode(e) in manifest for e in ("utf-16-le", "utf-8"))]
+
+
 def blocked_by_google(apk):
     """Why people couldn't install this file on a phone with Play Protect on, or []."""
     with zipfile.ZipFile(apk) as z:
@@ -186,6 +204,9 @@ class Phone:
     def start(self, again=False):
         adb("shell", "am", "force-stop", self.package)
         adb("shell", "setprop", "debug.apptest.again", "1" if again else "0")
+        for name, service in (("voice", "android.intent.action.TTS_SERVICE"), ("ears", "android.speech.RecognitionService")):
+            has = "name=" in adb("shell", "cmd", "package", "query-services", "-a", service).lower()
+            adb("shell", "setprop", f"debug.apptest.{name}", "1" if has else "0")
         adb("logcat", "-b", "all", "-c")
         main = adb("shell", "cmd", "package", "resolve-activity", "--brief", "-c", "android.intent.category.LAUNCHER", self.package)
         activity = main.split()[-1] if "/" in main else f"{self.package}/.MainActivity"
@@ -320,6 +341,14 @@ def as_installed(phone):
     return []
 
 
+def press(keys, hold):
+    """Presses the phone's own buttons, as a check of the app asked for (phone.dart). hold: milliseconds."""
+    if len(keys) == 1 and not hold:
+        adb("shell", "input", "keyevent", *keys)
+    else:
+        adb("shell", "input", "keycombination", "-t", str(max(hold, 100)), *keys, timeout=60 + hold // 1000)
+
+
 def with_steps(phone, again):
     """Lets open_test.dart walk the screens and judges each one. again: only that it opens a second time, signed in."""
     pid = phone.start(again)
@@ -335,6 +364,10 @@ def with_steps(phone, again):
                 wrong.append(f"{key}: {rest}")
             elif kind == "PAGE" and ink(phone.picture(key)) < BLANK:
                 wrong.append(f"{key}: the page is empty")
+            elif kind == "NOTE":
+                print(f"{key}: {rest}")
+            elif kind == "KEY":
+                press(key.split("+"), int(rest or 0))
             elif kind == "DONE":
                 return wrong, int(key)
         why = phone.closed(pid)
@@ -407,7 +440,7 @@ def main():
     a = ap.parse_args()
     if a.out:
         os.makedirs(a.out, exist_ok=True)
-    blocked = blocked_by_google(a.apk)
+    blocked = blocked_by_google(a.apk) + deaf_or_mute(a.apk)
     package = package_of(a.apk)
     phone = Phone(package, a.out)
     adb("wait-for-device", timeout=300)
