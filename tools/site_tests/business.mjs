@@ -239,6 +239,28 @@ if (await t.signIn(THANDI)) {
     await t.sees("R2,300.00", "saved again, the server says the same total"); await t.sees("Before VAT", "with the VAT apart"); check(!/before you added your VAT number/.test(await t.text()), "and the warning is gone");
     await t.open("/handson/business"); await t.press("We're not registered any more"); await t.picture("business-off"); await t.press("Take the number off"); await t.sees("have no VAT on them from now on", "the number can be taken off"); await t.sees("none yet", "and is gone");
   });
+  await part("the lists of another system", t, async () => {
+    const work = async () => { await fetch(HUB + "/__work"); };
+    const list = "Customer list 27 Dec\n\nCustomer;Contact Name;E-mail;Telephone;VAT No;Address;City;Balance\nMopane Guest Rooms;Lerato Molefe;stay@mopane.example;015 555 0120;4123456789;12 Made Up Street;Musina;1204,50\n"
+      + "Greengate Guest House (Pty) Ltd;;stay@greengate.example;;;;;0\n;;nameless@made.example;;;;;0\nHilltop Crèche;;not an address;015 555 0144;;;;0\nTotal;;;;;;;1204,50\n";
+    const file = (name, words) => p.setInputFiles("input[type=file]", { name, mimeType: "text/csv", buffer: Buffer.from(words) });
+    await t.open("/handson/business"); await p.getByRole("link", { name: "Bring your lists over" }).click(); await t.at("/handson/bring", "Your business leads to where lists are brought over");
+    await t.sees("Pick the file", "and it asks for a file"); await t.looks("bring");
+    await t.press("Look it over"); await t.sees("Pick the file first.", "nothing goes without one");
+    await file("old.pdf", "%PDF-1.4"); await t.press("Look it over"); await t.sees("isn't an Excel file or a CSV", "another kind of file is refused in plain words");
+    await file("Customer list.csv", list); await t.press("Look it over"); await t.at(/^\/handson\/bring\/\w+$/, "a list opens to be looked over");
+    await t.sees("Looks like Green Gate Guesthouse", "it says which one looks like a customer they have"); await t.sees("Name is missing.", "and what can't be read"); await t.sees("isn't an address, so it stays out", "and what stays out"); await t.looks("bring-look-over");
+    const brought = new URL(p.url()).pathname;
+    await t.press("Add these 2"); await t.picture("bring-yes"); await t.open("/handson/customers"); check(!/Mopane Guest Rooms/.test(await t.text()), "nothing is added before the yes");
+    await t.open(brought); await p.getByRole("checkbox", { name: /Greengate Guest House/ }).click(); await p.getByRole("button", { name: "Add these 3" }).waitFor(); await p.getByRole("checkbox", { name: /Greengate Guest House/ }).click(); await p.getByRole("button", { name: "Add these 2" }).waitFor();
+    await t.press("Add these 2"); await t.press("Yes, add them"); await t.sees("Adding them now", "after the yes they are being added"); await work(); await t.sees("Undo all of it", "and then they are there"); await t.looks("bring-added");
+    await t.open("/handson/customers"); await t.sees("Mopane Guest Rooms", "as customers"); await t.open(brought);
+    await t.press("Undo all of it"); await t.picture("bring-undo"); await t.press("Yes, undo it"); await t.sees("It is all taken out again.", "one press takes them all out again");
+    await t.open("/handson/customers"); check(!/Mopane Guest Rooms/.test(await t.text()), "and they are gone"); await t.open(brought);
+    await t.press("Take this file away"); await p.locator("form.work-ask button[type=submit]").click(); await t.at("/handson/bring", "the file is taken away"); await t.sees("The file is gone.", "and that is said");
+    await file("odd.csv", "Omskrywing;Plek\nMopane Guest Rooms;Musina\n"); await t.press("Look it over"); await t.sees("We couldn't tell which column this is.", "an odd heading is asked about"); await t.looks("bring-which-column");
+    await p.selectOption("#column-name", "0"); await t.sees("Mopane Guest Rooms", "and with the column picked its lines are there"); await t.press("Take this file away"); await p.locator("form.work-ask button[type=submit]").click(); await t.at("/handson/bring", "that one goes too");
+  });
 }
 // Somebody else's: the other business, a shopper, a bookkeeper, and nobody.
 const a = await person();
