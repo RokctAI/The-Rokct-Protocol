@@ -82,6 +82,7 @@ async function part(name, v, run) {
   catch (e) { check(false, `${name}: ran to its end`, `${e.message} at ${v.page.url()}: ${await v.text().catch(() => "")}`); await v.picture(`stopped-${name.replace(/\W+/g, "-")}`).catch(() => {}); }
   v.errors.length = 0;
 }
+const records = (process.env.SITE_SDKS ?? "").split(" ").includes("hrms_sdk") ? ["bills", "bookings", "enquiries", "problems", "stock", "websites"] : [];
 // The day n days from now in South Africa, where the made-up businesses are.
 const day = (n) => new Date(Date.now() + n * 864e5 + 72e5).toISOString().slice(0, 10);
 
@@ -168,7 +169,9 @@ if (await t.signIn(THANDI)) {
     await p.getByRole("link", { name: /Buy boxes/ }).click(); await p.waitForSelector("#note"); check((await p.inputValue("#note")) === "The white ones" && (await p.isChecked("input[value=High]")), "with its note and how important it is");
     await t.press("Remove"); await t.press("Yes, remove it for good"); await t.at("/handson/tasks", "a task is removed"); check(!/Buy boxes/.test(await t.text()), "and gone");
   });
-  // The pages behind the records Sticks keep (agent queue items 346, 347 and 896; Ray 2026-12-27: "Yes").
+  // The pages behind the records Sticks keep (agent queue items 346, 347 and 896; Ray 2026-12-27: "Yes"), once the site
+  // is built with the SDK that came with them: until its next refresh a site stands on older commits.
+  if (records.length) {
   await part("enquiries", t, async () => {
     await t.open("/handson/enquiries"); await t.sees("Nobody is waiting for an answer.", "no enquiries yet"); await p.getByRole("link", { name: "New enquiry" }).click(); await t.at("/handson/enquiries/new", "New enquiry opens");
     await p.fill("#new-title", "Rose Mudau"); await p.fill("#new-phone", "071 000 0177"); await p.fill("#new-email", "rose@home.example"); await p.fill("#new-asked", "Do you make <b>wedding</b> cakes?"); await p.getByText("Walked in", { exact: true }).click(); await t.looks("enquiry-new"); await t.press("Save");
@@ -218,6 +221,7 @@ if (await t.signIn(THANDI)) {
     await t.at("/handson/leave", "the answer goes"); await t.sees("Nobody is asking for days off.", "and nobody waits any more"); await w.open("/handson/leave"); await w.sees("We are short that week, sorry", "Sipho reads the reason");
   });
   await w.ctx.close();
+  }
   await part("your business and VAT", t, async () => {
     await t.open("/handson/quotes/new"); await p.getByRole("combobox", { name: "Customer" }).fill("Baobab"); await p.getByRole("option", { name: /Baobab Lodge/ }).click();
     await p.getByRole("combobox", { name: "What for" }).fill("Wedding cake"); await p.fill("#price-0", "2000"); await p.keyboard.press("Tab"); await t.press("Save as a draft");
@@ -245,7 +249,7 @@ await part("the other business", a, async () => {
   await a.open("/handson/customers/Baobab%20Lodge/edit"); await a.sees("It isn't there any more.", "nor a customer's form");
   await a.open("/handson/tasks"); await a.sees("You have no tasks here yet.", "nor her tasks"); await a.looks("empty-tasks");
   await a.open("/handson/invoices"); await a.sees("You have no invoices here yet.", "an empty list says so"); await a.looks("empty-invoices");
-  for (const [path, words] of [["bills", "You have no bills to pay."], ["enquiries", "Nobody is waiting for an answer."], ["problems", "No customer waits for you."], ["stock", "Nothing is counted yet."], ["websites", "You have no websites here yet."], ["bookings", "Nobody is booked in these two weeks."]]) { await a.open(`/handson/${path}`); await a.sees(words, `Anna's ${path} are empty`); check(!/Limpopo|Rose Mudau|Cake boxes|candles/.test(await a.page.content()), `and nothing of Thandi's ${path} is in the page`); }
+  if (records.length) for (const [path, words] of [["bills", "You have no bills to pay."], ["enquiries", "Nobody is waiting for an answer."], ["problems", "No customer waits for you."], ["stock", "Nothing is counted yet."], ["websites", "You have no websites here yet."], ["bookings", "Nobody is booked in these two weeks."]]) { await a.open(`/handson/${path}`); await a.sees(words, `Anna's ${path} are empty`); check(!/Limpopo|Rose Mudau|Cake boxes|candles/.test(await a.page.content()), `and nothing of Thandi's ${path} is in the page`); }
   // A business's first quote asks which number to start at (agent queue item 1080). The words are looked for only once pay has them.
   const q = a.page;
   await a.open("/handson/quotes/new"); await q.getByRole("combobox", { name: "Customer" }).fill("Harbour Hotel"); await q.getByRole("option", { name: /new customer/ }).click();
@@ -260,13 +264,13 @@ await part("the other business", a, async () => {
 });
 await a.ctx.close();
 const s = await person();
-await part("a shopper", s, async () => { if (!(await s.signIn("shopper@sunny.example"))) return; for (const path of ["customers", "invoices", "business", "bills", "bookings", "enquiries", "problems", "stock", "websites"]) { await s.open(`/handson/${path}`); await s.sees("You don't have the rights for this page.", `a shopper can't open the ${path}`); check(!/Riverside|Green Gate/.test(await s.page.content()), `and nothing of the ${path} is in the page`); } });
+await part("a shopper", s, async () => { if (!(await s.signIn("shopper@sunny.example"))) return; for (const path of ["customers", "invoices", "business", ...records]) { await s.open(`/handson/${path}`); await s.sees("You don't have the rights for this page.", `a shopper can't open the ${path}`); check(!/Riverside|Green Gate/.test(await s.page.content()), `and nothing of the ${path} is in the page`); } });
 await s.ctx.close();
 const b = await person();
 await part("a bookkeeper", b, async () => { if (!(await b.signIn("books@sunny.example"))) return; await b.open("/handson/invoices"); await b.sees("Riverside Coffee", "a bookkeeper works with the invoices"); await b.open("/handson/business"); await b.sees("Only the owner of the business can change the VAT number.", "but doesn't change the VAT number"); check(!(await b.page.locator("#vat-number").count()), "and finds no box for it"); });
 await b.ctx.close();
 const n = await person();
-await part("nobody", n, async () => { for (const path of ["customers", "quotes/new", "tasks", "business", "bills", "bookings", "enquiries", "leave", "problems", "stock", "websites", `invoices/${encodeURIComponent(invoice)}`]) { await n.open(`/handson/${path}`); check(new URL(n.page.url()).pathname === "/login", `signed out, /handson/${path.split("/")[0]} asks to sign in`, n.page.url()); } });
+await part("nobody", n, async () => { for (const path of ["customers", "quotes/new", "tasks", "business", ...records, ...(records.length ? ["leave"] : []), `invoices/${encodeURIComponent(invoice)}`]) { await n.open(`/handson/${path}`); check(new URL(n.page.url()).pathname === "/login", `signed out, /handson/${path.split("/")[0]} asks to sign in`, n.page.url()); } });
 await n.ctx.close();
 // Who runs the platform signs in outside every business and works in its own (Ray 2026-12-24, after the move to the one
 // site: Customers and Your business were gone from the menu, and answered "not found").
