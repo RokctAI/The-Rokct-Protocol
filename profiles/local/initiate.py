@@ -31,9 +31,9 @@ import zipfile
 # Every fetch below is pinned to this commit, so what this script downloads is
 # immutable; the executable targets are additionally SHA-256 verified against
 # EXPECTED_SHA256 before they are written anywhere.
-PROTOCOL_REF = "94ffe5c8811ecf9d3730845d7b0005fecec2c40a"
+PROTOCOL_REF = "6b7c4e6abe4baef31526b5f4d5a53668e40f1d70"
 EXPECTED_SHA256 = {
-    "profiles/local/initiate.py": "d8487978d908f279ef43b76f528fe221bb75433f0565b6e06d5dd0a6361d855c",
+    "profiles/local/initiate.py": "3be036991f61a15d4b8636202adae00ee05572fef008ea1e93163040dfdc8336",
     "workflows/maintenance.yml": "df37cf18061299ce6d413f3f9f5017882a7bd044e56e15bad24a13b03cff473d",
 }
 GITHUB_RAW_BASE = (
@@ -184,9 +184,12 @@ def verify_pinned(rel_posix, data):
 
 
 # Bounded retry for transient network failures (connection resets, timeouts,
-# 429/5xx): 4 attempts with 2s/4s/8s backoff. Definitive HTTP errors such as
-# 404 or 401/403 still fail fast - retrying cannot fix those.
-FETCH_ATTEMPTS = 4
+# 429/5xx): 7 attempts, 2s/4s/8s/16s/30s/30s apart, a minute and a half in all.
+# GitHub's file server can be busy for a minute ("503 Backend.max_conn reached"
+# stopped the Sticks 1.2.53 build twice on 2026-12-26). Definitive HTTP errors
+# such as 404 or 401/403 still fail fast - retrying cannot fix those.
+FETCH_ATTEMPTS = 7
+FETCH_MAX_DELAY_SECONDS = 30
 TRANSIENT_HTTP_CODES = (429, 500, 502, 503, 504)
 
 
@@ -219,7 +222,7 @@ def fetch_url(url):
                 e.fetch_attempts = attempt
                 raise
             err = e
-        delay = 2**attempt
+        delay = min(2**attempt, FETCH_MAX_DELAY_SECONDS)
         print(
             f"[init] Transient error fetching {url} (attempt {attempt}/{FETCH_ATTEMPTS}): {err} - retrying in {delay}s",
             file=sys.stderr,

@@ -14,6 +14,14 @@ run-name: Phone App Tests ${{ inputs.tag }}
 permissions:
   contents: read
 
+# Maven Central says "too many requests" now and then. Gradle then waits 1, 2,
+# 4 ... 32 seconds and tries again; without this it gives up within a second.
+# A file that isn't there still fails at once. The same as in a release's build.
+env:
+  GRADLE_OPTS: >-
+    -Dorg.gradle.internal.repository.max.tentatives=7
+    -Dorg.gradle.internal.repository.initial.backoff=1000
+
 on:
   workflow_dispatch:
     inputs:

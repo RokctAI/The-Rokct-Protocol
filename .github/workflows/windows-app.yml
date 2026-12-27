@@ -1,0 +1,60 @@
+# Copyright 2026 ROKCT INTELLIGENCE (PTY) LTD
+
+# Opens the newest published Windows app on GitHub's Windows computer and says whether it opened
+# (tools/app_tests/open_windows.py). By hand, and when the tool itself changes. The installer is a public file;
+# no private code is read here.
+
+name: Windows app opens
+
+permissions:
+  contents: read
+
+on:
+  workflow_dispatch:
+    inputs:
+      app:
+        description: 'The public repo whose newest release is opened'
+        type: string
+        default: 'sticks'
+  pull_request:
+    paths:
+      - 'tools/app_tests/open_windows.py'
+      - 'tools/app_tests/open_app.py'
+      - 'tests/test_open_windows.py'
+      - '.github/workflows/windows-app.yml'
+
+jobs:
+  opens:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: '3.13'
+      - name: The tool sees what it should
+        run: python tests/test_open_windows.py -v
+      - name: An app that closes at once is told as wrong
+        run: |
+          code=0; python tools/app_tests/open_windows.py --app "$(cygpath -w /c/Windows/System32/whoami.exe)" || code=$?
+          test "$code" = 1
+      - name: Open the newest published app
+        env:
+          GH_TOKEN: ${{ github.token }}
+          APP: ${{ inputs.app || 'sticks' }}
+        run: |
+          gh release download --repo "RokctAI/$APP" --pattern '*-windows-setup-v*.exe' --dir setup
+          python tools/app_tests/open_windows.py setup/*.exe --out seen
+      # The page people see when they open the app for the first time; the logs stay here.
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with:
+          name: first-page
+          path: seen/first-page.png
+          if-no-files-found: ignore
+          retention-days: 7

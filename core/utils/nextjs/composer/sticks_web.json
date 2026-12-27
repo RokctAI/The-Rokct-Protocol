@@ -22,7 +22,7 @@
       "queue": 352
     },
     "corporate_sdk": {
-      "pages": 5,
+      "pages": 3,
       "queue": 716
     },
     "users_sdk": {
@@ -94,7 +94,7 @@
       "queue": 349
     },
     "lms_sdk": {
-      "pages": 15,
+      "pages": 16,
       "queue": 351
     },
     "replay_sdk": {

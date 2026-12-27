@@ -22,20 +22,22 @@ PROTOCOL_REF, verifies their SHA-256, then executes the composer locally.
 import hashlib, os, sys, subprocess, tempfile, time, urllib.request
 
 # A CI runner can lose its connection to raw.githubusercontent.com for a few
-# seconds (TLS handshake or read timeouts). One failed read must not look like
-# a missing composer, so each script is tried several times before giving up.
-FETCH_ATTEMPTS = 4
+# seconds (TLS handshake or read timeouts), and that server can be busy for a
+# minute (503, 2026-12-26). One failed read must not look like a missing
+# composer, so each script is tried for a minute and a half before giving up.
+FETCH_ATTEMPTS = 7
+FETCH_MAX_DELAY_SECONDS = 30
 FETCH_TIMEOUT_SECONDS = 30
 
 # Pinned by tools/gen_protocol_lock.py - do not edit these constants by hand.
-PROTOCOL_REF = "94ffe5c8811ecf9d3730845d7b0005fecec2c40a"
+PROTOCOL_REF = "6b7c4e6abe4baef31526b5f4d5a53668e40f1d70"
 COMPOSER_PATH = "core/utils/flutter/sdk_composer.py"
 INSTALLER_BASE_PATH = "core/utils/flutter/sdk_installer_base.py"
 GITHUB_RAW_BASE = (
     f"https://raw.githubusercontent.com/RokctAI/The-Rokct-Protocol/{PROTOCOL_REF}"
 )
 EXPECTED_SHA256 = {
-    "core/utils/flutter/sdk_composer.py": "91005e30e3219c7c3365173184f1bc80fa58f4773f77a7967ca91a86b40eb946",
+    "core/utils/flutter/sdk_composer.py": "2dfc490766f0aee0adf6afac74e048672aa960db56041010730df3e7ca8d5d7f",
     "core/utils/flutter/sdk_installer_base.py": "1d51d5874fae00a598537b4998a5c740f75c47d2b55d863bbaf3fa931ab4b71a",
 }
 
@@ -61,7 +63,7 @@ def fetch_script(path):
         except Exception as exc:  # network, TLS, timeout or HTTP error
             last_error = repr(exc)
         if attempt < FETCH_ATTEMPTS:
-            time.sleep(2**attempt)
+            time.sleep(min(2**attempt, FETCH_MAX_DELAY_SECONDS))
     if data is None:
         print(
             f"[compose] Could not fetch {path} at {PROTOCOL_REF} after "
