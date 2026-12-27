@@ -444,7 +444,7 @@ def main():
     if not counted_by_google(a.apk):
         print("counting: no part of Google that counts who opens it")
     if counted_by_facebook(a.apk):
-        print("counting: Facebook's sign-in part is in it, with its own counting left on (agent queue item 1162)")
+        print("counting: Facebook's sign-in part is in it, with its own counting left on (agent queue item 1164)")
     package = package_of(a.apk)
     phone = Phone(package, a.out)
     adb("wait-for-device", timeout=300)
