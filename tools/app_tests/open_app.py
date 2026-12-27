@@ -51,6 +51,19 @@ GOOGLE_BLOCKS = {
     "android.permission.BIND_ACCESSIBILITY_SERVICE": "use the phone for somebody (accessibility)",
 }
 
+# Parts of an app that tell another company by themselves that somebody opened it. Ours hold none of Google's (Ray 2026-12-27,
+# agent queue item 1098). A library can bring one along unasked, so the built file is looked at: its manifest names each part
+# whatever the code is shrunk to, and the counting has one address.
+COUNTERS = {
+    "com.google.android.gms.measurement.AppMeasurement": "Google Analytics",
+    "com.google.firebase.analytics.connector.internal.AnalyticsConnectorRegistrar": "Google Analytics",
+    "com.google.firebase.inappmessaging": "Firebase In-App Messaging",
+    "com.google.firebase.crashlytics": "Firebase Crashlytics",
+    "com.google.firebase.perf": "Firebase Performance",
+    "com.google.android.gms.ads.MobileAdsInitProvider": "Google's adverts",
+}
+COUNTING_ADDRESS = b"app-measurement.com"
+
 
 class EmulatorBroke(Exception):
     pass
@@ -82,6 +95,27 @@ def blocked_by_google(apk):
     # The packed manifest keeps its words whole, in one of these two encodings.
     asks = [what for name, what in GOOGLE_BLOCKS.items() if any(name.encode(e) in manifest for e in ("utf-16-le", "utf-8"))]
     return [f"download: Google blocks it on people's phones, because it can ask to {what}" for what in asks]
+
+
+def counted_by_google(apk):
+    """Which parts of this file tell Google that somebody opened the app, or []."""
+    with zipfile.ZipFile(apk) as z:
+        manifest = z.read("AndroidManifest.xml")
+        address = any(COUNTING_ADDRESS in z.read(n) for n in z.namelist() if re.fullmatch(r"classes\d*\.dex", n))
+    parts = [what for name, what in COUNTERS.items() if any(name.encode(e) in manifest for e in ("utf-16-le", "utf-8"))]
+    if address:
+        parts.append("Google Analytics")
+    return [f"counting: {what} is in it, which tells Google who opens the app" for what in dict.fromkeys(parts)]
+
+
+def counted_by_facebook(apk):
+    """Whether Facebook's part starts with the app, or []. It then tells Facebook who opens it, and Facebook's own settings can switch
+    that on whatever the app says. It comes with a sign-in that no app offers today (agent queue item 1164)."""
+    with zipfile.ZipFile(apk) as z:
+        manifest = z.read("AndroidManifest.xml")
+    if any("com.facebook.internal.FacebookInitProvider".encode(e) in manifest for e in ("utf-16-le", "utf-8")):
+        return ["counting: Facebook's part starts with the app, which tells Facebook who opens it"]
+    return []
 
 
 # ---- what the phone says -------------------------------------------------------------------------------------------
@@ -407,7 +441,11 @@ def main():
     a = ap.parse_args()
     if a.out:
         os.makedirs(a.out, exist_ok=True)
-    blocked = blocked_by_google(a.apk)
+    blocked = blocked_by_google(a.apk) + counted_by_google(a.apk) + counted_by_facebook(a.apk)
+    if not counted_by_google(a.apk):
+        print("counting: no part of Google that counts who opens it")
+    if not counted_by_facebook(a.apk):
+        print("counting: Facebook's part doesn't start with it")
     package = package_of(a.apk)
     phone = Phone(package, a.out)
     adb("wait-for-device", timeout=300)
