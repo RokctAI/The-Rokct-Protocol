@@ -360,7 +360,7 @@
       "git": "https://github.com/RokctAI/pay",
       "path": "../pay/hrms/nextjs",
       "ref": "main",
-      "sha256": "d16f26c4a6d6193c0d21d8cf6f7c50ffbc77bcab34195a787490c7af98b2134b",
+      "sha256": "e6341c96f074899780d75ab410b0837094179339d4a3a7edcadab322b69afaf9",
       "home_sdk": false,
       "own_block_only": true
     },
