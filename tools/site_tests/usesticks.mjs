@@ -425,6 +425,21 @@ for (const size of [SIZE]) {
       if (path === "/" || path === "/login") await v.looks(path === "/" ? "get the app front page" : "get the app sign in");
     }
   });
+  // A new person's phone or computer warns about a file from outside its own store: the page says so before the download does.
+  await part(size, "the download pages", async (v) => {
+    for (const [platform, word, warns] of [["android", "Android", "This file might be harmful"], ["windows", "Windows", "Windows protected your PC"]]) {
+      await v.open("/"); await v.page.locator(".getapp > button").click(); await v.page.locator(`.getapp-menu [data-download=${platform}]`).click();
+      await v.lands(`/download/${platform}`, `Get the app opens the ${word} page`);
+      await v.sees(warns, `the ${word} page names the warning`); await v.sees("Then open Sticks and sign in", `the ${word} page says what comes after`);
+      check(await v.page.locator(`[data-download-file=${platform}]`).getAttribute("href") === `/download/${platform}/file`, `${size}: the ${word} button is the file`);
+      const file = await v.ctx.request.get(`${SITE}/download/${platform}/file`, { maxRedirects: 0 }), to = file.headers().location ?? "";
+      check(file.status() === 302 && to.startsWith("https://github.com/RokctAI/sticks/releases"), `${size}: the ${word} file is the newest release, or the list of them`, `${file.status()} ${to}`);
+      const early = await v.ctx.request.get(`${SITE}/download/${platform}/file`, { maxRedirects: 0, headers: { purpose: "prefetch" } });
+      check(early.status() === 204, `${size}: ${word}: nothing downloads before somebody presses`, String(early.status()));
+      await v.looks(`download ${platform}`);
+    }
+    check((await v.ctx.request.get(`${SITE}/download/fridge/file`, { maxRedirects: 0 })).status() === 404, `${size}: no download for a device we have no app for`);
+  });
   // Ray 2026-12-23: "Can email be protected?" Programs that collect addresses for spam read the pages and the scripts we send.
   // So the address is in neither, and isn't written out here either: only the visitor's browser puts it together.
   await part(size, "the help address", async (v) => {
