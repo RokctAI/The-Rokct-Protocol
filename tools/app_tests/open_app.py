@@ -349,6 +349,12 @@ def press(keys, hold):
         adb("shell", "input", "keycombination", "-t", str(max(hold, 100)), *keys, timeout=60 + hold // 1000)
 
 
+def in_front(package):
+    """Whether the app has the phone's keys, and not a window that Android or another app put over it."""
+    focus = re.findall(r"mCurrentFocus=.*", adb("shell", "dumpsys", "window", "displays"))
+    return not focus or any(package in f for f in focus)
+
+
 def allow(phone, name):
     """Says yes to what Android itself asks the person (may the app use the microphone?). Gives how often it asked."""
     asked = 0
@@ -382,6 +388,9 @@ def with_steps(phone, again):
             elif kind == "NOTE":
                 print(f"{key}: {rest}")
             elif kind == "KEY":
+                if not in_front(phone.package):
+                    phone.picture("covered")
+                    wrong.append("something of the phone stands over the app and gets its keys")
                 press(key.split("+"), int(rest or 0))
             elif kind == "ALLOW":
                 adb("shell", "setprop", "debug.apptest.allowed", f"{rest.strip()}:{allow(phone, key)}")

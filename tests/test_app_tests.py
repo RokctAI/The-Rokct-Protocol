@@ -134,6 +134,13 @@ class AppTests(unittest.TestCase):
             self.assertEqual(open_app.with_steps(FakePhone(), False), (["blind: it is silent"], 3))
         self.assertEqual(pressed, [("keyevent", "25"), ("keycombination", "-t", "4500", "25", "24")])
 
+    def test_keys_that_another_window_gets_are_a_fault(self):
+        self.logs["steps"] = "I APPTEST : KEY 25 0\nI APPTEST : DONE 3 \n"
+        adb = open_app.adb
+        for window, wrong in (("com.app.demo/.MainActivity", []), ("com.android.server.telecom/.ConfirmCallDialogActivity", ["something of the phone stands over the app and gets its keys"])):
+            with mock.patch.object(open_app, "adb", lambda *a, **k: f" mCurrentFocus=Window{{1 u0 {window}}}" if "displays" in a else "" if "input" in a else adb(*a, **k)):
+                self.assertEqual(open_app.with_steps(FakePhone(), False), (wrong, 3))
+
     def test_only_the_apps_own_checks_come_along(self):
         with tempfile.TemporaryDirectory() as folder:
             for name in ("sticks.blind.phone.dart", "radio.play.phone.dart", "agent.tour.yaml"):
