@@ -535,6 +535,19 @@ await part(SIZE, "the terms and the privacy policy", async (v) => {
   }
   await v.open("/legal"); await v.looks("legal");
 });
+// Ray 2026-12-28: the site goes live with its chat built in, and no visitor sees it until he switches it on in the app. The
+// made-up platform knows no chat, which a page must take for "off", as it must a platform that is away. chat.mjs has the rest.
+await part(SIZE, "the chat stays hidden", async (v) => {
+  const told = await v.ctx.request.get(SITE + "/site-chat"), built = told.status() !== 404;
+  if (built) check((await told.json()).on === false, `${SIZE}: the site itself says that the chat is off`, await told.text());
+  for (const path of ["/", "/funding", "/blog", "/login", "/register", "/forgot-password", "/join", "/legal", "/legal/privacy", "/download/android", "/download/windows"]) {
+    // A page asks once whether there is a chat; only after the answer does "no button" mean anything.
+    const answer = built ? v.page.waitForResponse((r) => new URL(r.url()).pathname === "/site-chat", { timeout: 4000 }).catch(() => null) : null;
+    await v.open(path); await answer; await v.page.waitForTimeout(300);
+    const seen = await v.page.locator(".rc-chat, .rc-sheet").or(v.page.getByRole("button", { name: "Ask us" })).count();
+    check(!seen, `${SIZE}: no chat is seen on ${path}`, String(seen));
+  }
+});
 if (SIZE === "computer") await part(SIZE, "every link", async (v) => {
   const shown = [], scripts = new Set();
   const seen = new Map(["/", "/login", "/register", "/card", "/card/done", "/credits/paid", "/register/paid", "/funding", "/blog", "/legal", "/link-workspace", "/forgot-password", "/join"].map((p) => [p, "typed"])), todo = [...seen.keys()], bad = [];
