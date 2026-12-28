@@ -97,6 +97,16 @@ def server_parts(work, env, log):
                             env=env, stdout=log, stderr=log)
 
 
+def first_paper(work):
+    """One page printed the way the server prints a quote, before anybody visits. On a fresh computer the browser that
+    prints is read from a cold disk the first time: half a second as a rule, 6 to more than 30 seconds now and then,
+    and the site stops waiting after 30. The live server has printed before. Gives the seconds it took."""
+    start = time.time()
+    subprocess.run([sys.executable, "-c", "from pulsar import print_pdf; print_pdf.get_pdf('<p>made up</p>', timeout=170)"],
+                   env=dict(os.environ, PYTHONPATH=os.path.join(work, "core", "pulsar")), capture_output=True, timeout=180, check=False)
+    return time.time() - start
+
+
 def test(work, asked, size):
     site, visits, real = SITES[asked]
     folder, out = os.path.join(work, site), os.path.join(work, "out")
@@ -117,8 +127,11 @@ def test(work, asked, size):
             log = "".join(run.LOG)[-60000:]
             run.seal(log) if sdks or real else run.say(log[-6000:])
             return 1
-    env = dict(os.environ, SITE=SITE, HUB=HUB, HUB_PORT=HUB.rsplit(":", 1)[-1], OUT=out, SIZE=size)
+    env = dict(os.environ, SITE=SITE, HUB=HUB, HUB_PORT=HUB.rsplit(":", 1)[-1], OUT=out, SIZE=size, SITE_FOLDER=folder, SITE_SDKS=" ".join(with_sdks.names(folder)))
     env.pop("SEAL_CERT", None)
+    shown = [d for d in (os.path.join(work, r, ".rokct", "site_pictures") for r in sdks) if os.path.isdir(d)]
+    if shown and os.environ.get("PICTURES"):
+        env["SHOW"] = shown[0]
     if asked in OWN:
         open(os.path.join(out, "site.log"), "a", encoding="utf-8").close()
         done = subprocess.run(["node", os.path.join(folder, OWN[asked])], env=dict(env, FOLDER=folder), capture_output=True, text=True, timeout=900)
@@ -141,6 +154,8 @@ def test(work, asked, size):
                 with open(log.name, encoding="utf-8") as said:
                     run.seal(said.read()[-60000:])
                 return 1
+            if real:
+                run.say("The first paper took %.0f seconds to print" % first_paper(work))
             done = subprocess.run(["node", os.path.join(HERE, visits + ".mjs")], env=env, capture_output=True, text=True, timeout=1500)
         finally:
             for p in up:
@@ -160,8 +175,9 @@ def answer(asked, size, done, out, private):
             run.seal(done.stdout + done.stderr + "\n--- the site and the server ---\n" + said.read()[-60000:])
     if done.stderr and not private:
         run.say(done.stderr[-4000:])
-    if os.environ.get("PICTURES") == "1":
-        run.seal_pictures(f"{asked}-{size}", out)
+    pictures = os.environ.get("PICTURES") or ""  # "1" for all, or a word in their names
+    if pictures:
+        run.seal_pictures(f"{asked}-{size}", out, "" if pictures == "1" else pictures)
     said = [line for line in lines if line.startswith("RESULT ")]
     run.say(f"RESULT {asked}-{size}: {said[-1][7:] if said else 'the test stopped half way'}")
     return done.returncode

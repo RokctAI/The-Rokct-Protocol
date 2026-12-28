@@ -14,12 +14,17 @@ python3 tools/sdk_tests/ask.py --site sticks-web --ref agent=my-branch --ref Use
   brings a stand-in for the mail server and starts the site itself; `OWN` in `sites.py` names such websites. Until the site has
   that SDK version, name it: `--ref hardware=my-branch`.
 - The second form builds the site with the SDKs of those branches, to try a change before it is merged. `--pictures` brings
-  every page back to `~/.sdk_tests/`.
+  every page back to `~/.sdk_tests/`; with `--pictures bring` only those with that word in their name. The business visits draw too many
+  to send back in one go, so they need a word.
 - `--site hosting-chat` (and `sticks-web-chat`, `polaris-web-chat`, `supacharge-web-chat`) uses the chat on that website: opening it,
   the form, answers, a person, the daily stop and somebody who misuses it (`chat.mjs`). The server is the real one, only the
   model is played, so the test can say that opening the chat asks no model. A site without the chat is left alone.
 - It runs every night on main (`ask.py --nightly`). A website's own pull requests run it too, once its repo calls
   `site-tests.yml`.
+
+- A picture with real amounts, which this public repo must not hold: put it in `.rokct/site_pictures/` of the SDK repo's branch
+  for that run. Every `*.html` there (an email) is drawn at phone size, and `card.json` is what `/card` then shows. They come
+  back sealed as `shown-*.png`. Take the folder out again before the branch is merged.
 
 What is in it:
 
@@ -30,6 +35,8 @@ What is in it:
 - `hub.mjs`: the made-up platform. Its answers are shaped as the real server gives them. When a call a website makes changes on
   the server, change it here too, or this test checks yesterday's server.
 - `to_hub.mjs`: loaded into the website's server, sends its calls to `hub.mjs` and lets nothing else out.
-- `sites.py`, `with_sdks.py`: build, start, run, and print.
+- `sites.py`, `with_sdks.py`: build, start, run, and print. The visits read in `SITE_SDKS` which SDKs the site is built with: a visit
+  to pages that come with a new SDK waits until the site has it (`records` in `business.mjs`). A new part of a page that is there already looks for its own file in
+  `SITE_FOLDER`, the built site (`bank` in the same file).
 
 A new website: add its repo to `SITES` in `sites.py` and write its visits next to `usesticks.mjs`.

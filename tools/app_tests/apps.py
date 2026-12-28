@@ -173,7 +173,21 @@ def make_steps(work, app, name):
                   "--out-dart", os.path.join("integration_test", "tour_steps.g.dart")], folder):
         return False
     write(read(HERE, "open_test.dart").replace("APP_PACKAGE", name), folder, "integration_test", "open_test.dart")
+    own_checks(folder, app)
     return True
+
+
+def own_checks(folder, app):
+    """What only this app can be asked: its SDKs' test/tour/APP.WHAT.phone.dart, run by open_test.dart (see phone.dart)."""
+    found = {}
+    for path in sorted(glob.glob(os.path.join(folder, ".rokct", "cache", "**", "test", "tour", f"{app}.*.phone.dart"), recursive=True)):
+        found[os.path.basename(path).split(".")[1]] = path
+    for what, path in found.items():
+        write(read(path), folder, "integration_test", f"{what}.phone.dart")
+    write(read(HERE, "phone.dart"), folder, "integration_test", "phone.dart")
+    write("import 'phone.dart';\n" + "".join(f"import '{w}.phone.dart' as {w};\n" for w in found)
+          + "\nconst Map<String, PhoneCheck> phoneChecks = <String, PhoneCheck>{" + ", ".join(f"'{w}': {w}.check" for w in found) + "};\n",
+          folder, "integration_test", "phone_checks.g.dart")
 
 
 def sign_ourselves(folder):
@@ -266,13 +280,20 @@ def judge(lines, waits):
                                                             if not why.startswith("now and then") and not any(w.startswith(k) for w in wrong)]
 
 
+def not_yet_allowed(folder):
+    """What Android still has to ask the person when the app's own checks run: "// Not yet allowed: android.permission.X" in them."""
+    return sorted({p for path in glob.glob(os.path.join(folder, "integration_test", "*.phone.dart"))
+                   for p in re.findall(r"^// Not yet allowed: ([\w.]+)$", read(path), re.M)})
+
+
 def open_all(work, app):
     out, lines, said, broke = os.path.join(work, "out"), [], [], False
     kinds = [k for k in APK if os.path.isfile(os.path.join(work, f"{k}.apk"))]
     for kind in kinds:
         folder = os.path.join(out, kind)
         done = subprocess.run([sys.executable, os.path.join(HERE, "open_app.py"), os.path.join(work, f"{kind}.apk"), "--out", folder,
-                               *(["--steps"] if kind == "steps" else [])], capture_output=True, text=True)
+                               *(["--steps", *(f"--not-yet={p}" for p in not_yet_allowed(os.path.join(work, app)))] if kind == "steps" else [])],
+                              capture_output=True, text=True)
         broke |= done.returncode not in (0, 1)
         for line in done.stdout.splitlines():
             line = line.replace("WRONG ", f"WRONG {kind}, ", 1) if line.startswith("WRONG ") else f"{kind}: {line}"

@@ -192,7 +192,7 @@ def main():
     ap.add_argument("sdks", nargs="*", help='SDK names (repo names with --server), or "all"')
     ap.add_argument("--ref", action="append", default=[], metavar="REPO=REF", help="test this branch, not main")
     ap.add_argument("--test", action="append", default=[], metavar="FILE", help="only this test file (with --server: only the test files whose path holds this word)")
-    ap.add_argument("--pictures", action="store_true", help="also bring back the PNGs that render tests draw, or the website's pages")
+    ap.add_argument("--pictures", nargs="?", const="1", default="", metavar="WORD", help="also bring back the PNGs that render tests draw, or the website's pages; with a word only those that have it in their name")
     ap.add_argument("--windows", action="store_true", help="on a real Windows computer, not on Linux")
     ap.add_argument("--zone", metavar="NAME", help="as a phone in this time zone, e.g. Africa/Johannesburg (default UTC)")
     ap.add_argument("--server", action="store_true", help="the server and website tests; name repos, not SDKs")
@@ -236,7 +236,7 @@ def main():
     elif a.site:
         if a.windows or a.test:
             ap.error("--site takes no --test or --windows")
-        inputs.update(sites=" ".join(a.sdks), pictures="1" if a.pictures else "")
+        inputs.update(sites=" ".join(a.sdks), pictures=a.pictures)
     elif a.native:
         if a.windows or a.test or a.pictures or len(a.sdks) > 1:
             ap.error("--native takes one SDK and --ref")
@@ -246,7 +246,7 @@ def main():
             ap.error("--app takes no --test or --windows")
         inputs.update(apps=" ".join(a.sdks), pictures="1" if a.pictures else "", **({"how": a.how} if a.how else {}))
     else:
-        inputs.update(sdks=" ".join(a.sdks), tests=" ".join(a.test), pictures="1" if a.pictures else "",
+        inputs.update(sdks=" ".join(a.sdks), tests=" ".join(a.test), pictures=a.pictures,
                       # Named only when asked for, so a branch from before it still runs.
                       **({"windows": "1"} if a.windows else {}), **({"zone": a.zone} if a.zone else {}))
     gh("-X", "POST", f"repos/{REPO}/actions/workflows/{workflow}/dispatches", body={"ref": a.tool_ref, "inputs": inputs})
