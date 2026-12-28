@@ -449,6 +449,18 @@ for (const size of [SIZE]) {
   });
   // Ray 2026-12-23: "Can email be protected?" Programs that collect addresses for spam read the pages and the scripts we send.
   // So the address is in neither, and isn't written out here either: only the visitor's browser puts it together.
+  // The build brings the app's screens and names them in index.json; a site from before that has no such file.
+  const brought = `${process.env.SITE_FOLDER}/public/screens/index.json`;
+  if (fs.existsSync(brought)) await part(size, "the app's pictures", async (v) => {
+    const { screens } = JSON.parse(fs.readFileSync(brought, "utf8")), asked = [];
+    v.page.on("request", (r) => /raw\.githubusercontent|\/screens\//.test(r.url()) && asked.push(r.url()));
+    await v.open("/"); for (const img of await v.page.locator(".phone img").all()) await img.scrollIntoViewIfNeeded(); await v.page.waitForTimeout(600);
+    const shown = await v.page.locator(".phone img").evaluateAll((all) => all.map((i) => ({ src: i.getAttribute("src"), drawn: i.complete && i.naturalWidth > 0 })));
+    check(shown.length >= 6 && shown.every((i) => i.drawn), `${size}: every picture of the app is drawn`, JSON.stringify(shown));
+    check(shown.every((i) => { const [, step, print] = /^\/screens\/([a-z-]+)\.svg\?v=([a-f0-9]+)$/.exec(i.src) ?? []; return step && screens[step.replace(/-/g, "_")] === print; }), `${size}: each is the one this build brought, under its own address`, JSON.stringify(shown));
+    check(!asked.some((u) => !u.startsWith(SITE)), `${size}: none is asked from GitHub`, asked.join(" "));
+    await v.page.locator(".phone").last().scrollIntoViewIfNeeded(); await v.page.waitForTimeout(400); await v.page.screenshot({ path: `${OUT}/app-pictures-${size}.png` });
+  });
   await part(size, "the help address", async (v) => {
     const mail = ["help", "usesticks.com"].join("@"), whole = /help(@|%40|&#0*64;|&#x0*40;|&commat;|\\u0040|\\x40)usesticks/i, sent = new Set(), bad = [];
     v.page.on("response", (r) => r.url().startsWith(SITE) && /script/.test(r.headers()["content-type"] ?? "") && sent.add(r.url()));
