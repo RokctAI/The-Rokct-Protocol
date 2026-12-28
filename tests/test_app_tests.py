@@ -150,10 +150,37 @@ class AppTests(unittest.TestCase):
                 self.assertIn(checks, apps.read(folder, "integration_test", "phone_checks.g.dart"))
             self.assertEqual(sorted(os.listdir(os.path.join(folder, "integration_test"))), ["blind.phone.dart", "phone.dart", "phone_checks.g.dart"])
 
+    def test_a_part_of_google_that_counts_is_named(self):
+        def apk(*names, encoding="utf-8", code=b"dex"):
+            made = io.BytesIO()
+            with zipfile.ZipFile(made, "w") as z:
+                z.writestr("AndroidManifest.xml", b"\x03\x00\x08\x00" + b"\0\0".join(n.encode(encoding) for n in names))
+                z.writestr("classes.dex", b"dex")
+                z.writestr("classes2.dex", code)
+            return made
+
+        # What messages to the phone and a sign-in need stays.
+        fine = ("com.google.firebase.messaging.FirebaseMessagingService", "com.google.firebase.provider.FirebaseInitProvider",
+                "com.google.firebase.auth.FirebaseAuthRegistrar", "com.google.android.datatransport.runtime.backends.TransportBackendDiscovery")
+        for encoding in ("utf-16-le", "utf-8"):
+            self.assertEqual(open_app.counted_by_google(apk(*fine, encoding=encoding)), [])
+            for name, what in open_app.COUNTERS.items():
+                self.assertEqual([what in line for line in open_app.counted_by_google(apk(*fine, name, encoding=encoding))], [True])
+        # Facebook's part may be in the app for a sign-in, but not start with it. Counting that is switched off doesn't help.
+        idle, starts = ("com.facebook.FacebookActivity", "com.facebook.sdk.AutoLogAppEventsEnabled"), "com.facebook.internal.FacebookInitProvider"
+        for encoding in ("utf-16-le", "utf-8"):
+            self.assertEqual([len(open_app.counted_by_facebook(apk(*n, encoding=encoding))) for n in (fine, idle, (*idle, starts))], [0, 0, 1])
+        # A part that hides its name from the manifest still needs the address; both together are one fault.
+        hidden = b"..https://app-measurement.com/a.."
+        self.assertEqual(len(open_app.counted_by_google(apk(*fine, code=hidden))), 1)
+        self.assertEqual(len(open_app.counted_by_google(apk(*list(open_app.COUNTERS)[:2], code=hidden))), 1)
+
     def test_a_blocked_file_fails_even_when_the_app_opens(self):
         for blocked, code in (([], 0), (["download: Google blocks it"], 1)):
             with mock.patch.object(open_app, "blocked_by_google", return_value=blocked), \
                     mock.patch.object(open_app, "deaf_or_mute", return_value=[]), \
+                    mock.patch.object(open_app, "counted_by_google", return_value=[]), \
+                    mock.patch.object(open_app, "counted_by_facebook", return_value=[]), \
                     mock.patch.object(open_app, "package_of", return_value="com.app.demo"), \
                     mock.patch.object(open_app, "Phone", lambda *_: FakePhone()), \
                     mock.patch.object(open_app, "adb", return_value="Success"), \

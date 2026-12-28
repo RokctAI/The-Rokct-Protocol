@@ -12,7 +12,8 @@ that line: since Android 11 a phone may otherwise hide its voice or its speech t
 It fails when the app closes itself, starts again by itself, hangs, gets stuck, or shows a page that is empty, broken or has
 nothing to read on it. It also fails when Google Play Protect would refuse the file on people's phones: that happens to a
 downloaded app that can see notifications, read text messages or use accessibility (Minilauncher 1.2.25). And it fails when
-Android would copy what the app keeps on the phone (a chat, a document, a setting) to the person's Google account. The settings, the Google file and the signing key are made up: no live server or account is touched.
+Android would copy what the app keeps on the phone (a chat, a document, a setting) to the person's Google account, and when a part of Google is in it that tells Google who opens the app (Analytics, In-App
+Messaging, Crashlytics, adverts), also one that a library brought along, or when Facebook's part starts with the app. The settings, the Google file and the signing key are made up: no live server or account is touched.
 
 ```bash
 python3 tools/sdk_tests/ask.py --app paas_driver --ref zones=my-branch --pictures
