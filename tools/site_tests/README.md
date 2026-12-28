@@ -14,7 +14,8 @@ python3 tools/sdk_tests/ask.py --site sticks-web --ref agent=my-branch --ref Use
   brings a stand-in for the mail server and starts the site itself; `OWN` in `sites.py` names such websites. Until the site has
   that SDK version, name it: `--ref hardware=my-branch`.
 - The second form builds the site with the SDKs of those branches, to try a change before it is merged. `--pictures` brings
-  every page back to `~/.sdk_tests/`.
+  every page back to `~/.sdk_tests/`; with `--pictures bring` only those with that word in their name. The business visits draw too many
+  to send back in one go, so they need a word.
 - It runs every night on main (`ask.py --nightly`). A website's own pull requests run it too, once its repo calls
   `site-tests.yml`.
 

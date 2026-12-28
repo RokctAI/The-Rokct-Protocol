@@ -123,7 +123,7 @@ def test(work, asked, size):
     env = dict(os.environ, SITE=SITE, HUB=HUB, HUB_PORT=HUB.rsplit(":", 1)[-1], OUT=out, SIZE=size, SITE_FOLDER=folder, SITE_SDKS=" ".join(with_sdks.names(folder)))
     env.pop("SEAL_CERT", None)
     shown = [d for d in (os.path.join(work, r, ".rokct", "site_pictures") for r in sdks) if os.path.isdir(d)]
-    if shown and os.environ.get("PICTURES") == "1":
+    if shown and os.environ.get("PICTURES"):
         env["SHOW"] = shown[0]
     if asked in OWN:
         open(os.path.join(out, "site.log"), "a", encoding="utf-8").close()
@@ -163,8 +163,9 @@ def answer(asked, size, done, out, private):
             run.seal(done.stdout + done.stderr + "\n--- the site and the server ---\n" + said.read()[-60000:])
     if done.stderr and not private:
         run.say(done.stderr[-4000:])
-    if os.environ.get("PICTURES") == "1":
-        run.seal_pictures(f"{asked}-{size}", out)
+    pictures = os.environ.get("PICTURES") or ""  # "1" for all, or a word in their names
+    if pictures:
+        run.seal_pictures(f"{asked}-{size}", out, "" if pictures == "1" else pictures)
     said = [line for line in lines if line.startswith("RESULT ")]
     run.say(f"RESULT {asked}-{size}: {said[-1][7:] if said else 'the test stopped half way'}")
     return done.returncode

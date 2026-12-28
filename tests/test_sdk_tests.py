@@ -132,6 +132,11 @@ class SdkTests(unittest.TestCase):
             with open(os.path.join(d, "back", "list.png"), "rb") as f:
                 self.assertEqual(f.read(), png)
             self.assertEqual(ask.open_sealed(out.getvalue(), "p"), "private line")
+            for word, names in (("list", ["list.png"]), ("invoice", [])):  # only the pictures with a word in their name
+                out = io.StringIO()
+                with contextlib.redirect_stdout(out):
+                    run.seal_pictures("site", os.path.join(d, "sdk"), word)
+                self.assertEqual(ask.save_pictures(out.getvalue(), "p", os.path.join(d, word)), names)
 
     def test_no_certificate_prints_no_details(self):
         os.environ.pop("SEAL_CERT", None)

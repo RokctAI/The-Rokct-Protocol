@@ -15,7 +15,8 @@ python3 tools/sdk_tests/ask.py comms agent --ref core=my-branch --ref agent=my-b
   branch names are the only words of yours the public log shows.
 - The answer is one line per SDK: passed, failed, skipped. What failed and why is saved in
   `~/.sdk_tests/` on your computer, and the command prints where.
-- `--pictures` also brings back the PNGs that render tests draw (`build/render/**`), to `~/.sdk_tests/`. It turns on
+- `--pictures` also brings back the PNGs that render tests draw (`build/render/**`), to `~/.sdk_tests/` (`--pictures WORD`: only those with that
+  word in their name, when there are too many for one go). It turns on
   `RENDER_BUILT` and `RENDER_PROPOSAL` and gives the tests the app's real faces in `RENDER_FONT_DIR`. Name the render
   test with `--test`, then frame each PNG with shared-workflows `scripts/render/render.py frame`.
 - `--windows` runs on a real Windows computer (GitHub's) with a screen, a mouse and browsers, not on Linux. For code that
