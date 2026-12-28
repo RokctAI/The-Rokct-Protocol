@@ -529,6 +529,8 @@ await part(SIZE, "the chat stays hidden", async (v) => {
   const told = await v.ctx.request.get(SITE + "/site-chat"), built = told.status() !== 404;
   if (built) check((await told.json()).on === false, `${SIZE}: the site itself says that the chat is off`, await told.text());
   for (const path of ["/", "/funding", "/blog", "/login", "/register", "/forgot-password", "/join", "/legal", "/legal/privacy", "/download/android", "/download/windows"]) {
+    // Before its next refresh the site has no download pages: the address gives the file at once, and there is nothing to look at.
+    if (((await v.ctx.request.get(SITE + path, { maxRedirects: 0 })).headers().location ?? "").startsWith("https://")) continue;
     // A page asks once whether there is a chat; only after the answer does "no button" mean anything.
     const answer = built ? v.page.waitForResponse((r) => new URL(r.url()).pathname === "/site-chat", { timeout: 4000 }).catch(() => null) : null;
     await v.open(path); await answer; await v.page.waitForTimeout(300);
