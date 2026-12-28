@@ -82,7 +82,7 @@ on:
         required: true
 
 jobs:
-  # An SDK's own Android code (dart/test/native/android), on the two Androids that matter to it: tools/app_tests/native.py.
+  # An SDK's own Android code (dart/test/native/android), on the Androids that matter to it: tools/app_tests/native.py.
   native:
     if: inputs.native != ''
     name: ${{ inputs.native }} Android ${{ matrix.api }}
@@ -95,6 +95,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          # The first Android that draws a chat's notification as a conversation.
+          - api: 30
+            target: google_apis
           - api: 34
             target: google_apis_playstore
           - api: 36
@@ -102,6 +105,7 @@ jobs:
     env:
       SDK: ${{ inputs.native }}
       SEAL_CERT: ${{ inputs.cert }}
+      PICTURES: ${{ inputs.pictures }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
