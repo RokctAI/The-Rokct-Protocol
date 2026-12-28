@@ -24,8 +24,8 @@ const { SITE, HUB, SIZE: size, WEBSITE } = process.env, OUT = `${process.env.OUT
 const SCREEN = { phone: { width: 390, height: 844 }, computer: { width: 1440, height: 900 } }[size];
 // What each site calls itself, who answers in the pictures, and a word its facts can't do without.
 const IS = {
-  "sticks-web": { site: "usesticks.com", business: "Sticks", name: "Lerato", head: "care", knows: "Tenders officer", hint: "See all prices", ask: "What does Sticks cost?", says: "Basic is R 180 a month, Pro is R 450, Team R 720 and Ultra R 1 800. Each one starts with a free trial." },
-  hosting: { site: "cortexagency.co", business: "Cortex", name: "Zola", head: "sales", knows: "R2 500", hint: "Fill in the order form", ask: "What does a small website cost?", says: "The website and brand bundle is R2 500, once-off: a four-page website, brand colours and type, two years of hosting included." },
+  "sticks-web": { site: "usesticks.com", business: "Sticks", name: "Lerato", head: "care", knows: "Tenders officer", hint: "See all prices", policy: true, ask: "What does Sticks cost?", says: "Basic is R 180 a month, Pro is R 450, Team R 720 and Ultra R 1 800. Each one starts with a free trial." },
+  hosting: { site: "cortexagency.co", business: "Cortex", name: "Zola", head: "sales", knows: "R2 500", hint: "Fill in the order form", policy: true, ask: "What does a small website cost?", says: "The website and brand bundle is R2 500, once-off: a four-page website, brand colours and type, two years of hosting included." },
   "polaris-web": { site: "polaris.cortexagency.co", business: "Polaris", name: "Naledi", head: "books", knows: "Polaris isn't open yet", ask: "Can I borrow R1 000?", says: "Polaris isn't open yet, so you can't apply for anything here at the moment." },
   "supacharge-web": { site: "supacharge.school", business: "Supacharge", name: "Amahle", head: "hr", knows: "Mathematics", pupils: true, ask: "Which grades do you teach?", says: "We start with Grades 10 to 12, in six subjects, each on its own weekday evening. We open soon." },
 }[WEBSITE];
@@ -47,6 +47,7 @@ async function owner(settings = {}) {
   const said = await post("/__chat", { site: IS.site, name: IS.name, head: IS.head, says: IS.says, ...settings });
   fs.writeFileSync(CLOCK, String((ahead += 61_000)));
   await new Promise((r) => setTimeout(r, 400));
+  owner.told = said.told;
   return said.facts;
 }
 
@@ -111,6 +112,8 @@ await part("switched off", async (v) => {
 await part("opening it", async (v) => {
   const facts = await owner();
   check(facts?.text.includes(IS.knows) && !/@/.test(facts.text), "the Stick knows what the site says, without an email address", facts?.text);
+  // The server lets no chat go on before the site's privacy policy speaks of it (Polaris and Supacharge get theirs that day).
+  if (IS.policy) check(owner.told, "the site's own privacy policy tells what happens in the chat");
   await v.open(); await v.picture("1-button");
   await v.button.click(); await v.sees(`I'm ${IS.name}, an AI`, "the greeting says that it is an AI"); await v.picture("2-open"); await v.fits("the open chat");
   check(await v.page.evaluate(() => document.activeElement?.getAttribute("aria-label")) === "Ask a question", "the question field is ready to type in");
