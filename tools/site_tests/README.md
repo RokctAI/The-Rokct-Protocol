@@ -16,6 +16,9 @@ python3 tools/sdk_tests/ask.py --site sticks-web --ref agent=my-branch --ref Use
 - The second form builds the site with the SDKs of those branches, to try a change before it is merged. `--pictures` brings
   every page back to `~/.sdk_tests/`; with `--pictures bring` only those with that word in their name. The business visits draw too many
   to send back in one go, so they need a word.
+- `--site hosting-chat` (and `sticks-web-chat`, `polaris-web-chat`, `supacharge-web-chat`) uses the chat on that website: opening it,
+  the form, answers, a person, the daily stop and somebody who misuses it (`chat.mjs`). The server is the real one, only the
+  model is played, so the test can say that opening the chat asks no model. A site without the chat is left alone.
 - It runs every night on main (`ask.py --nightly`). A website's own pull requests run it too, once its repo calls
   `site-tests.yml`.
 
