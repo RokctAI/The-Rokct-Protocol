@@ -35,12 +35,16 @@ sys.path.insert(0, os.path.join(HERE, os.pardir, "sdk_tests"))
 import run  # noqa: E402
 
 
+PICTURES = "/data/local/tmp/pictures"  # a test's screencap writes here; it stays when the tests are taken off the phone
+
+
 def folder_of(work, sdk):
     return os.path.join(work, run.SDKS[sdk], "dart", "test", "native", "android")
 
 
 def fetch(work, sdk):
-    run.REPOS = [run.SDKS[sdk].split("/")[0]]
+    # core beside it: a test may take what an SDK shares with it as it stands, like the look of every app's notifications.
+    run.REPOS = list(dict.fromkeys([run.SDKS[sdk].split("/")[0], "core"]))
     refs = json.loads(os.environ.get("REFS") or "{}")
     os.environ["REFS"] = json.dumps({r: ref for r, ref in refs.items() if r in run.REPOS})
     os.environ.pop("PICTURES", None)
@@ -63,8 +67,17 @@ def build(work, sdk):
     return 0
 
 
+def bring_pictures(work, sdk):
+    """What the tests put into PICTURES on the phone, for whoever asked for it."""
+    drawn = os.path.join(work, "pictures", "build", "render")
+    os.makedirs(drawn, exist_ok=True)
+    subprocess.run(["adb", "pull", f"{PICTURES}/.", drawn], check=False, capture_output=True)
+    run.seal_pictures(sdk, os.path.join(work, "pictures"))
+
+
 def open_it(work, sdk):
     folder = folder_of(work, sdk)
+    subprocess.run(["adb", "shell", f"rm -rf {PICTURES}; mkdir -p {PICTURES}"], check=False, capture_output=True)
     subprocess.run(["adb", "logcat", "-G", "8M"], check=False, capture_output=True)
     subprocess.run(["adb", "logcat", "-c"], check=False, capture_output=True)
     code = gradle(folder, "connectedDebugAndroidTest")
@@ -79,6 +92,8 @@ def open_it(work, sdk):
             if bad is not None:
                 failed.append(f"FAILED {case.get('name')}\n{(bad.text or '')[:4000]}")
     run.say(f"RESULT {sdk} (Android code): {counts['passed']} passed, {counts['failed']} failed, {counts['skipped']} skipped")
+    if os.environ.get("PICTURES") == "1":
+        bring_pictures(work, sdk)
     ours = [line for line in log if line[:2] == "E/" or "SpeechRecogn" in line or "AndroidRuntime" in line][-400:]
     run.seal("\n".join(facts + [""] + failed + (["", *ours, "".join(run.LOG)[-15000:]] if code else [])))
     return 0 if code == 0 and counts["passed"] and not counts["failed"] else 1

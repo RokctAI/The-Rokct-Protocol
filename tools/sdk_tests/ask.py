@@ -238,9 +238,9 @@ def main():
             ap.error("--site takes no --test or --windows")
         inputs.update(sites=" ".join(a.sdks), pictures=a.pictures)
     elif a.native:
-        if a.windows or a.test or a.pictures or len(a.sdks) > 1:
-            ap.error("--native takes one SDK and --ref")
-        inputs.update(native=a.sdks[0])
+        if a.windows or a.test or len(a.sdks) > 1:
+            ap.error("--native takes one SDK, --ref and --pictures")
+        inputs.update(native=a.sdks[0], pictures="1" if a.pictures else "")
     elif a.app:
         if a.windows or a.test:
             ap.error("--app takes no --test or --windows")

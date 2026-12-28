@@ -22,7 +22,7 @@ python3 tools/sdk_tests/ask.py comms agent --ref core=my-branch --ref agent=my-b
 - `--windows` runs on a real Windows computer (GitHub's) with a screen, a mouse and browsers, not on Linux. For code that
   only Windows runs, such as `agent/dart/test/windows_hands_real_test.dart`; name the test with `--test`.
 - `--native agent` builds the Android code an SDK gives the apps (`<sdk>/dart/templates/android`) with the tests in
-  `<sdk>/dart/test/native/android`, and runs them on two emulators, Android 14 and 16. For what only a phone does: sound,
+  `<sdk>/dart/test/native/android`, and runs them on three emulators, Android 11, 14 and 16 (`--pictures` brings back what a test puts in `/data/local/tmp/pictures`). For what only a phone does: sound,
   services, the web view, speech to text. Name no other SDK with it. What the tests note down comes back in the details.
 - `--zone Africa/Johannesburg` runs the tests as a phone in that time zone. GitHub's computers keep UTC, the server's clock,
   so a time read in the wrong zone passes there and is two hours out in Musina. Use it when a change shows, sorts or enters
