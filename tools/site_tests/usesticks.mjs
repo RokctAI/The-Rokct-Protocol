@@ -245,6 +245,15 @@ for (const size of [SIZE]) {
     const p = v.page, press = (name) => p.getByRole("button", { name }).click();
     await v.open("/handson/plan"); await v.lands("/login", "plan: signed out: asks to sign in"); await v.signIn("ann@made.example", "right-password"); await v.lands("/handson/plan", "plan: and goes on to it");
     await v.sees(/R\s?450\s*\/pm/, "plan: what it costs"); await v.sees("What you paid", "plan: what was paid"); await v.sees("Next payment", "plan: the next payment"); await v.looks("your plan");
+    if (fs.readFileSync(`${process.env.SITE_FOLDER}/app/handson/plan/actions.ts`, "utf8").includes("tenant.api.my_invoice")) { // each payment's invoice (queue item 521)
+      for (const [name, file] of [["Invoice STICKS-00012", "STICKS-00012.pdf"], ["Credit note STICKS-CN-00002", "STICKS-CN-00002.pdf"]]) {
+        const got = p.waitForEvent("download", { timeout: 20000 }); await press(name); const d = await got;
+        check(d.suggestedFilename() === file && fs.readFileSync(await d.path(), "utf8").startsWith("%PDF-"), `${size}: plan: ${name} is saved as a PDF`, d.suggestedFilename());
+      }
+      check((await p.locator("main .plan-paper").count()) === 2, `${size}: plan: a payment without an invoice has no button`);
+      const was = await hub("/__state", { key: "myPlan" }); await hub("/__set", { myPlan: { ...was, payments: [] } }); await p.getByRole("button", { name: "Invoice STICKS-00012" }).click(); await v.sees("That didn't work just now", "plan: an invoice that can't be had: says so");
+      await hub("/__set", { myPlan: was }); await v.open("/handson/plan");
+    }
     await p.getByRole("link", { name: "Change plan" }).click(); await v.lands("/handson/plan/change", "plan: Change plan opens the plans"); await v.sees("Your plan now", "plan: the plan of now is marked"); await v.looks("change plan"); await p.getByRole("link", { name: "Yearly" }).click(); await v.sees("/year", "plan: and by the year"); await v.looks("change plan by the year");
     await v.open("/handson/plan/change?to=Team%20(Monthly)"); await v.sees("Team starts today", "plan: a bigger one starts today"); await v.sees("12 days", "plan: with the paid days on it"); await v.looks("change to a bigger plan");
     await press(/^Pay R/); let f = await v.toPayfast("plan: goes to PayFast"); check(f?.amount === "720.00" && f?.recurring_amount === "720.00", `${size}: plan: PayFast gets the price on the button`, JSON.stringify(f));

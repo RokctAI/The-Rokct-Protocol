@@ -28,7 +28,8 @@ const sold = (name, month, year, more) => [plan(`${name} (Monthly)`, month, { cr
 // starts today and gets the paid days, a smaller one starts when they end.
 const offer = (name, cycle, price, starts, days_added = 0) => ({ plan: `${name} (${cycle})`, name, cycle, price, credits: 40, storage_gb: 10, tenders: true, starts, starts_on: starts === "later" ? day(18) : day(0), today: starts === "now" ? price : 0, days_left: 18, days_added, next_payment_on: day(starts === "now" ? 31 + days_added : 18) });
 const MY_PLAN = { plan: "Pro (Monthly)", name: "Pro", cycle: "Monthly", state: "paid", price: 450, currency: "ZAR", next_payment_on: day(18), next_price: null, stops_on: null, can_keep: false, credits: 100, storage_gb: 10, pays_with: "payfast", manage_url: null, next_plan: null, can_change: true,
-  payments: [-13, -44].map((n) => ({ paid_on: day(n), amount: 450, currency: "ZAR", plan: "Pro", cycle: "Monthly" })),
+  // The older one is from before there were invoices (queue item 521), and one was given back.
+  payments: [[-13, 450, "STICKS-00012"], [-20, 100, "STICKS-CN-00002", true], [-44, 450, null]].map(([n, amount, invoice, refund = false]) => ({ paid_on: day(n), amount, currency: "ZAR", plan: "Pro", cycle: "Monthly", refund, invoice })),
   offers: [offer("Basic", "Monthly", 180, "later"), offer("Pro", "Monthly", 450, "current"), offer("Team", "Monthly", 720, "now", 12), offer("Pro", "Yearly", 4050, "now", 24)] };
 const STICK = { id: "s-1", name: "Sipho", role: "Sales", color: "#D9714E", pronouns: "he" };
 const ask = (message, full, options) => ({ message, stick: STICK, asked_at: new Date(Date.now() - 36e5).toISOString(), question: full, site: null, answer_by: null, full, said: "", detail: "", draft: null,
@@ -138,6 +139,8 @@ const answers = {
   "api.user.accept_invite": (p) => { const i = S.invites.get(p.key); if (!i) throw new No(410, "This link no longer works."); if (!String(p.name).trim()) throw new No(400, "Type your name."); if (p.password.length < 8) throw new No(422, "Your password needs at least 8 characters.");
     S.invites.delete(p.key); S.people.set(i.email, { email: i.email, first: p.name.trim().split(" ")[0], pw: p.password, site: "sunny", member: true }); return i; },
   "tenant.api.my_plan": (p, h) => { whose(h); return S.myPlan; },
+  "tenant.api.my_invoice": (p, h) => { whose(h); if (!S.myPlan.payments.some((x) => x.invoice && x.invoice === p.number)) throw new No(404, "There is no invoice with that number.");
+    return { file: `${p.number}.pdf`, pdf: Buffer.from(`%PDF-1.4 ${p.number}`).toString("base64") }; },
   "tenant.api.change_my_plan": (p, h) => { whose(h); const o = S.myPlan.offers.find((x) => x.plan === p.plan); if (!o) throw new No(404, "not found"); if (Number(p.today) !== o.today) return { problem: "The price changed since you opened this page. Open it again to see today's." };
     return { payment: checkout({ return_url: `${process.env.SITE}/handson/plan?done=${o.starts === "now" ? "changed" : "planned"}`, cancel_url: `${process.env.SITE}/handson/plan?done=left`, m_payment_id: `plan-${++S.n}`, amount: o.today.toFixed(2), item_name: `Sunny - ${o.plan}`, billing_date: o.next_payment_on, recurring_amount: o.price.toFixed(2) }) }; },
   "tenant.api.stop_my_plan": (p, h) => { whose(h); S.myPlan = { ...S.myPlan, stops_on: S.myPlan.next_payment_on, next_payment_on: null, can_keep: true }; return { ok: true }; },
