@@ -19,9 +19,10 @@
 //
 // It never calls tester.pump: the app draws its own frames, and a pump can
 // wait for ever on a slow phone (see the guided tour's runner).
+//
+// After the steps come the app's own checks, if it has any: phone.dart.
 
 import 'dart:async';
-import 'dart:io';
 
 import 'package:auto_route/auto_route.dart';
 import 'package:flutter/material.dart';
@@ -32,6 +33,8 @@ import 'package:integration_test/integration_test.dart';
 
 import 'package:APP_PACKAGE/main.dart' as app;
 
+import 'phone.dart';
+import 'phone_checks.g.dart';
 import 'tour_steps.g.dart';
 
 void main() {
@@ -41,7 +44,7 @@ void main() {
 }
 
 Future<void> _walk(WidgetTester tester) async {
-  final bool again = (await Process.run('getprop', <String>['debug.apptest.again'])).stdout.toString().trim() == '1';
+  final bool again = await Phone.prop('debug.apptest.again') == '1';
   await _say('START', 'app');
   try {
     await tourSetup().timeout(const Duration(minutes: 2));
@@ -73,6 +76,16 @@ Future<void> _walk(WidgetTester tester) async {
       await _say('STEP', step.key);
     }
   }
+  final bool voice = await Phone.prop('debug.apptest.voice') == '1', ears = await Phone.prop('debug.apptest.ears') == '1';
+  for (final MapEntry<String, PhoneCheck> check in phoneChecks.entries) {
+    final Phone phone = Phone(check.key, again: again, voice: voice, ears: ears);
+    await _say('STEP', check.key);
+    try {
+      await check.value(tester, phone).timeout(const Duration(minutes: 4));
+    } catch (e) {
+      await phone.wrong('the check does not work (${e.runtimeType})');
+    }
+  }
   await _say('DONE', '$pages');
   if (again) await _widgets();
   // The last picture may still have to be taken. open_app.py doesn't wait for this.
@@ -86,7 +99,7 @@ Future<void> _widgets() async {
   String last = '';
   final DateTime end = DateTime.now().add(const Duration(minutes: 5));
   while (DateTime.now().isBefore(end)) {
-    final String name = (await Process.run('getprop', <String>['debug.apptest.widget'])).stdout.toString().trim();
+    final String name = await Phone.prop('debug.apptest.widget');
     if (name == 'none') return;
     if (!name.contains('.')) last = ''; // it may be asked for once more
     if (name.contains('.') && name != last) {
@@ -150,25 +163,8 @@ _Page _look(WidgetTester tester) {
               : null);
 }
 
-Future<bool> _until(bool Function() ready, int seconds) async {
-  final DateTime end = DateTime.now().add(Duration(seconds: seconds));
-  while (DateTime.now().isBefore(end)) {
-    try {
-      if (ready()) return true;
-    } catch (_) {
-      // The tree was being rebuilt. Look again.
-    }
-    await _wait(500);
-  }
-  return false;
-}
+Future<bool> _until(bool Function() ready, int seconds) => Phone.until(ready, seconds);
 
-Future<void> _wait(int ms) => Future<void>.delayed(Duration(milliseconds: ms));
+Future<void> _wait(int ms) => Phone.wait(ms);
 
-Future<void> _say(String kind, String key, [String rest = '']) async {
-  try {
-    await Process.run('log', <String>['-t', 'APPTEST', '$kind $key $rest']).timeout(const Duration(seconds: 10));
-  } catch (_) {
-    // open_app.py notices the silence.
-  }
-}
+Future<void> _say(String kind, String key, [String rest = '']) => Phone.say(kind, key, rest);
