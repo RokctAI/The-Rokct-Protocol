@@ -114,8 +114,10 @@ if (await t.signIn(THANDI)) {
   await part("a new customer", t, async () => {
     await t.open("/handson/customers/new"); await p.fill("#title", "Baobab Lodge"); await p.fill("#email", "not an address");
     await t.press("Save"); check(p.url().endsWith("/new"), "a wrong email address is not taken");
-    await p.fill("#email", "front@baobab.example"); await p.fill("#phone", "072 000 0111"); await t.looks("new-customer"); await t.press("Save");
-    await t.at(/^\/handson\/customers\/Baobab Lodge$/, "the customer is saved and opens"); await t.sees("front@baobab.example", "with their email address");
+    await p.fill("#email", "front@baobab.example"); await p.fill("#phone", "072 000 0111");
+    const vat = await p.locator("#vat_number").count(); if (vat) await p.fill("#vat_number", "4987 654 321"); // with erp_sdk's website part 1.10.0
+    await t.looks("new-customer"); await t.press("Save");
+    await t.at(/^\/handson\/customers\/Baobab Lodge$/, "the customer is saved and opens"); await t.sees("front@baobab.example", "with their email address"); if (vat) { await t.sees("4987654321", "and their VAT number"); await t.looks("customer-vat"); }
     await p.getByRole("link", { name: "Change", exact: true }).click(); await t.at(/edit$/, "Change opens the form"); await p.fill("#phone", "072 000 0222"); await t.press("Save");
     await t.sees("072 000 0222", "a changed phone number is kept");
   });
