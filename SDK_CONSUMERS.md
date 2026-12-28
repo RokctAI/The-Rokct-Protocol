@@ -33,9 +33,9 @@ composer profile). This index auto-refreshes weekly via the
 
 | SDK | Source repo | Next.js path | Version | Pin (install.py sha256) | Consuming shells |
 |---|---|---|---|---|---|
-| `agent_sdk` | `RokctAI/agent` | `agent/nextjs` | `1.52.0` | `c629e669d7aeba008b2e1c23a845eb65628f09e8538f738abbfa1385bf1088a3` | `RokctAI_frontend`, `sticks`, `sticks-web`, `supacharge` |
+| `agent_sdk` | `RokctAI/agent` | `agent/nextjs` | `1.54.1` | `c629e669d7aeba008b2e1c23a845eb65628f09e8538f738abbfa1385bf1088a3` | `RokctAI_frontend`, `sticks`, `sticks-web`, `supacharge` |
 | `auth_sdk` | `RokctAI/Users` | `auth/nextjs` | `1.19.4` | `b9b0d4156a68d46f528be2b885eed17cc7dba21f6b4b48b2991ba2c3274ae21b` | `BetAssist`, `Juvo-platforms`, `hosting`, `minilauncher`, `paas_customer`, `paas_driver`, `paas_manager`, `polaris`, `polaris-web`, `sticks`, `sticks-web`, `supacharge`, `supacharge-web`, `telephony-frontend` |
-| `base_sdk` | `RokctAI/core` | `base/nextjs` | `1.88.0` | `b6c434a1c05611d29f1018f68b9423383f7ecfbf9cc1efe74825ba6c4df98fff` | `BetAssist`, `Juvo-platforms`, `RokctAI_frontend`, `hosting`, `minilauncher`, `paas_customer`, `paas_driver`, `paas_manager`, `pitchassist`, `polaris`, `polaris-web`, `radio`, `southriver-web`, `sticks`, `sticks-web`, `supacharge`, `supacharge-web`, `telephony-frontend` |
+| `base_sdk` | `RokctAI/core` | `base/nextjs` | `1.89.0` | `b6c434a1c05611d29f1018f68b9423383f7ecfbf9cc1efe74825ba6c4df98fff` | `BetAssist`, `Juvo-platforms`, `RokctAI_frontend`, `hosting`, `minilauncher`, `paas_customer`, `paas_driver`, `paas_manager`, `pitchassist`, `polaris`, `polaris-web`, `radio`, `southriver-web`, `sticks`, `sticks-web`, `supacharge`, `supacharge-web`, `telephony-frontend` |
 | `betassist_sdk` | `RokctAI/commerce` | — | — | — | `BetAssist` |
 | `booking_sdk` | `RokctAI/commerce` | `booking/nextjs` | `1.2.2` | `2ec597df755f4a1c0056f2bdbefd2e174a6014bbfa52ed13cf9641c70a0256e5` | `paas_customer`, `paas_manager` |
 | `calc_sdk` | `RokctAI/productivity` | — | — | — | `paas_driver`, `paas_manager` |
@@ -45,7 +45,7 @@ composer profile). This index auto-refreshes weekly via the
 | `crm_sdk` | `RokctAI/productivity` | `crm/nextjs` | `1.2.0` | `0b3ef06510a64ff21940d7bda9abc328adeec18957bcc18c5892a6a3912b3500` | `sticks`, `supacharge` |
 | `delivery_sdk` | `RokctAI/zones` | `delivery/nextjs` | `1.7.1` | `8ca4ef31c258f0ac3fca917f875522a5714cbcb410bf5a803cf5a648e2d3caed` | `Juvo-platforms`, `paas_customer`, `paas_driver` |
 | `desktop_sdk` | `RokctAI/hardware` | — | — | — | `BetAssist`, `minilauncher`, `paas_customer`, `paas_driver`, `paas_manager`, `pitchassist`, `polaris`, `radio`, `sticks`, `supacharge` |
-| `erp_sdk` | `RokctAI/pay` | `erp/nextjs` | `1.7.0` | `d16f26c4a6d6193c0d21d8cf6f7c50ffbc77bcab34195a787490c7af98b2134b` | `sticks`, `supacharge` |
+| `erp_sdk` | `RokctAI/pay` | `erp/nextjs` | `1.9.0` | `d16f26c4a6d6193c0d21d8cf6f7c50ffbc77bcab34195a787490c7af98b2134b` | `sticks`, `supacharge` |
 | `fav_sdk` | `RokctAI/agent` | `fav/nextjs` | `1.0.1` | `806c6de3d72ca744065b233b376ec86889559967b1a82fda55c8fd5de196cce5` | `BetAssist`, `paas_customer`, `supacharge` |
 | `gateways_sdk` | `RokctAI/pay` | `gateways/nextjs` | `1.2.3` | `278a587749310c937c8eb9e9a39a6cd4823a7587e830a1a8d10c87d2e214f1bc` | — |
 | `hardware_sdk` | `RokctAI/hardware` | — | — | — | `BetAssist`, `paas_manager` |
@@ -54,7 +54,7 @@ composer profile). This index auto-refreshes weekly via the
 | `hrms_sdk` | `RokctAI/pay` | `hrms/nextjs` | `1.0.0` | `e6341c96f074899780d75ab410b0837094179339d4a3a7edcadab322b69afaf9` | `sticks`, `supacharge` |
 | `kitchen_sdk` | `RokctAI/commerce` | `kitchen/nextjs` | `1.0.3` | `f5711bccc5a13eca47052e411400cc0d922bbbbbb3fa5b8559ec86b06fd52fb1` | `paas_manager` |
 | `launch_sdk` | `RokctAI/core` | — | — | — | `minilauncher` |
-| `lms_sdk` | `RokctAI/agent` | `lms/nextjs` | `1.46.0` | `65a891707fd3c741b55681a8cb05ad4dd2d0833ee5643f490928267891144741` | `supacharge`, `supacharge-web` |
+| `lms_sdk` | `RokctAI/agent` | `lms/nextjs` | `1.48.0` | `65a891707fd3c741b55681a8cb05ad4dd2d0833ee5643f490928267891144741` | `supacharge`, `supacharge-web` |
 | `loyalty_sdk` | `RokctAI/commerce` | `loyalty/nextjs` | `1.3.2` | `f86b940891ae86a6123ccf83c9ba89721e0e1f9bef98ffef6e321ee68988f1ec` | `paas_customer` |
 | `map_sdk` | `RokctAI/zones` | — | — | — | `paas_customer`, `paas_driver`, `paas_manager` |
 | `marketplace_sdk` | `RokctAI/commerce` | — | — | — | `paas_customer` |
