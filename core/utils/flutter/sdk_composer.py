@@ -1291,7 +1291,14 @@ def check_host_copies(sdks):
     A file the shell changes on purpose is listed in .rokct/config/
     own_files.json with the reason and the hash of the template it was last
     compared with, so a later change to that template asks again. A shell
-    without the list only gets a line that says how many files differ."""
+    without the list only gets a line that says how many files differ.
+
+    A build for one business (ROKCT_BRAND) has that business's name and icon
+    in some of these files, so it isn't compared. The app's own build of the
+    same commit is, and every test run makes that one."""
+    if os.environ.get("ROKCT_BRAND", "").strip():
+        print("[*] Native file copies not compared: a build for one business.")
+        return
     state_path = os.path.join(PROJECT_ROOT, ".rokct", "cache", "install_state.json")
     try:
         with open(state_path, "r", encoding="utf-8") as f:

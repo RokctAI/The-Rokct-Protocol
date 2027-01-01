@@ -37,6 +37,7 @@ import shutil
 import subprocess
 import tempfile
 import unittest
+from unittest import mock
 from contextlib import redirect_stderr, redirect_stdout
 
 _SRC = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -141,6 +142,14 @@ class HostCopiesTest(unittest.TestCase):
         composed, said = self.check()
         self.assertFalse(composed)
         self.assertIn(PATHS, said)
+
+    def test_a_build_for_one_business_is_not_compared(self):
+        self.write(PATHS, "the business's own\n")
+        self.write_own({})
+        self.install()
+        self.assertFalse(self.check()[0])
+        with mock.patch.dict(os.environ, {"ROKCT_BRAND": "southriver"}):
+            self.assertTrue(self.check()[0])
 
     def test_a_listed_file_needs_a_reason(self):
         self.write(COLOURS, "green\n")
