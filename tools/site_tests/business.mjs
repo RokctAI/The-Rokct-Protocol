@@ -85,6 +85,7 @@ async function part(name, v, run) {
 const records = (process.env.SITE_SDKS ?? "").split(" ").includes("hrms_sdk") ? ["bills", "bookings", "enquiries", "problems", "stock", "websites"] : [];
 const bank = fs.existsSync(`${process.env.SITE_FOLDER}/app/handson/business/bank-account.tsx`);
 const logos = fs.existsSync(`${process.env.SITE_FOLDER}/app/handson/business/logo.tsx`); // and for its logo
+const paperLine = fs.existsSync(`${process.env.SITE_FOLDER}/app/handson/business/paper-line.tsx`); // and for the line at the foot of its papers
 const bring = fs.existsSync(`${process.env.SITE_FOLDER}/app/handson/bring`); // the same, for the lists of another system
 // The day n days from now in South Africa, where the made-up businesses are.
 const day = (n) => new Date(Date.now() + n * 864e5 + 72e5).toISOString().slice(0, 10);
@@ -270,6 +271,7 @@ if (await t.signIn(THANDI)) {
     await file.setInputFiles({ name: "word.svg", mimeType: "image/svg+xml", buffer: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 100" width="300" height="100"><circle cx="50" cy="50" r="48" fill="teal"/><rect x="120" y="30" width="170" height="40" fill="teal"/></svg>') });
     await p.getByRole("button", { name: "Use this logo", exact: true }).waitFor(); await t.press("Use this logo"); await p.waitForFunction(() => { const i = document.querySelector('main img[alt="Your logo"]'); return i && i.complete && i.naturalWidth === 1200; }, null, { timeout: 15000 }); check(!/svg/.test(await shown.evaluate((i) => fetch(i.src).then((r) => r.headers.get("content-type")))), "a drawing (SVG) is kept as a plain picture, in place of the one before");
     await t.press("Take it off"); await t.sees("show your business name instead", "taking it off says what customers see then"); await t.picture("business-logo-off"); await t.press("Take the logo off"); await t.sees("show your business name.", "and then it is off"); check(!(await shown.count()) && !(await foot()), "here and in the menu");
+    if (paperLine) check(!/Powered by Sticks/.test(await t.text()), "and where the plan has no switch for the line on its papers, there is none");
   });
   if (bring) await part("the lists of another system", t, async () => {
     const work = async () => { await fetch(HUB + "/__work"); };
@@ -394,7 +396,14 @@ if (size === "phone" && fs.existsSync(words)) {
   });
   await m.ctx.close();
 }
-{ const c = await person(); await part("a paid business", c, async () => { if (!(await c.signIn(ANNA))) return; check(!/isn't paid|Export your data/.test(await c.text()), "has none of it"); await c.open("/handson/export"); await c.at("/handson", "and no export page"); }); await c.ctx.close(); }
+{ const c = await person(); await part("a paid business", c, async () => { if (!(await c.signIn(ANNA))) return; check(!/isn't paid|Export your data/.test(await c.text()), "has none of it"); await c.open("/handson/export"); await c.at("/handson", "and no export page"); });
+  if (paperLine) await part("the line at the foot of its papers", c, async () => {
+    const it = c.page.getByRole("switch", { name: "Powered by Sticks" }), on = async (want) => { await c.page.waitForFunction((w) => document.querySelector('main [role="switch"]')?.getAttribute("aria-checked") === w, String(want), { timeout: 15000 }); };
+    await c.open("/handson/business"); await it.waitFor(); await on(true); check(true, "a bigger plan has a switch for it, and it starts on"); await c.looks("business-line");
+    await it.click(); await c.sees("no longer say Powered by Sticks", "switched off, the page says so"); await on(false); await c.open("/handson/business"); await on(false); check(true, "and it stays off"); await c.picture("business-line-off");
+    await it.click(); await c.sees("say Powered by Sticks.", "and it goes on again"); await on(true);
+  });
+  await c.ctx.close(); }
 await browser.close();
 const bad = results.filter((ok) => !ok).length;
 console.log(`RESULT ${results.length - bad} pass, ${bad} fail`);
