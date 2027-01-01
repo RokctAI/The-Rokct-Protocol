@@ -3,7 +3,7 @@
 Each app here is put together as its release build does it, installed on an Android emulator and opened, two ways:
 
 - **steps**: with made-up data. It walks the app's guided tour: the welcome, signing in, home and the pages after it. Then it
-  opens the app a second time, signed in, and puts the app's home screen widgets on the phone to see whether they draw.
+  installs the app over itself, as an update is, opens it a second time, signed in, and puts the app's home screen widgets on the phone to see whether they draw.
 - **installed**: the release build, with nothing behind it, as on a phone without a connection.
 
 It fails when the app can speak or turn speech into words and doesn't say so in its manifest (Sticks up to 1.2.53). Both plugins ask for
@@ -37,8 +37,8 @@ What is in it:
 - `phone.dart`: what an app's own check works with, for what the steps can't ask: the phone's real buttons, its voice, what Android itself asks
   the person (`allow`), what stays when
   the app is closed. The check stands with the app's code, in its SDK as `test/tour/<app>.<what>.phone.dart`, and runs after the
-  steps and again when the app is opened a second time. Everything the app may ask for is allowed beforehand, but for what the check
-  names in a line `// Not yet allowed: android.permission.RECORD_AUDIO`. Sticks has one for blind mode. Its words are printed, so write them as your own.
+  steps and again when the app, updated by then, is opened a second time. Everything the app may ask for is allowed beforehand, but for what the check
+  names in a line `// Not yet allowed: android.permission.RECORD_AUDIO`. Sticks has one for blind mode and one that looks whether a sign-in outlasts an update. Its words are printed, so write them as your own.
 - `open_windows.py`: the same look at a Windows app: installs what people download, opens it, looks whether it stays open and
   draws something, and takes it off again. `windows-app.yml` runs it on GitHub's Windows computer: by hand for the newest
   published app, and when the tool changes. No release waits for it yet (agent queue item 741).

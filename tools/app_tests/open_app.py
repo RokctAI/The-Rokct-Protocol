@@ -529,6 +529,9 @@ def main():
         # What went wrong on one page doesn't keep it from being opened again.
         if not any(w.startswith(("after ", "start: ")) for w in wrong):
             adb("shell", "setprop", "debug.apptest.widget", "wait")
+            # Put over itself, as a new version is: what the app keeps, a sign-in first of all, has to outlast that.
+            if "Success" not in adb("install", "-r", a.apk, timeout=600):
+                wrong.append("update: Android does not install it over itself")
             second, _ = with_steps(phone, True)
             wrong += [f"second start, {w}" for w in second]
             wrong += [] if second else add_widgets(phone)
