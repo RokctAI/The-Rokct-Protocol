@@ -199,6 +199,7 @@ def main():
     ap.add_argument("--calls", action="store_true", help="only look whether the server knows every call the apps and websites name, and whether every app can be put together")
     ap.add_argument("--site", action="store_true", help="use a website in a real browser; name its repo, e.g. sticks-web")
     ap.add_argument("--app", action="store_true", help="open the phone app on an emulator; name its repo, e.g. paas_driver, or all")
+    ap.add_argument("--brand", default="", help='with --app: open the app as built for one business, e.g. "southriver"')
     ap.add_argument("--native", action="store_true", help="an SDK's own Android code (dart/test/native/android), on an emulator")
     ap.add_argument("--how", default="", help='with --app: "steps" (made-up data) or "installed" (as people get it); both when left out')
     ap.add_argument("--nightly", action="store_true", help="read what last night's run of everything said")
@@ -244,7 +245,8 @@ def main():
     elif a.app:
         if a.windows or a.test:
             ap.error("--app takes no --test or --windows")
-        inputs.update(apps=" ".join(a.sdks), pictures="1" if a.pictures else "", **({"how": a.how} if a.how else {}))
+        inputs.update(apps=" ".join(a.sdks), pictures="1" if a.pictures else "", **({"how": a.how} if a.how else {}),
+                      **({"brand": a.brand} if a.brand else {}))
     else:
         inputs.update(sdks=" ".join(a.sdks), tests=" ".join(a.test), pictures=a.pictures,
                       # Named only when asked for, so a branch from before it still runs.
