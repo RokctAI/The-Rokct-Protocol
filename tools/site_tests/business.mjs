@@ -146,8 +146,10 @@ if (await t.signIn(THANDI)) {
     await t.press("Mark as paid"); await p.fill("#paid-amount", "5000"); await t.press("Save the payment"); await t.sees("more than what is still owed", "more than is owed is refused");
     await p.fill("#paid-amount", "500"); check(!/more than what is still owed/.test(await t.text()), "and the warning goes when another amount is typed"); await t.picture("invoice-paid-form"); await t.press("Save the payment"); await t.sees("Part paid", "a part can be paid"); await t.sees("R550.50", "and the rest is still owed"); await t.looks("invoice-part-paid");
     await t.press("Mark as paid"); await p.getByText("Cash", { exact: true }).click(); await t.press("Save the payment"); await t.sees(/\bPaid\b/, "then all of it");
-    const got = p.waitForEvent("download", { timeout: 60000 }); await t.press("Download"); const file = await got;
+    const got = p.waitForEvent("download", { timeout: 60000 }); await t.press("Download the PDF"); const file = await got;
     check(file.suggestedFilename() === `${invoice}.pdf` && fs.readFileSync(await file.path()).subarray(0, 5).toString() === "%PDF-", "the invoice downloads as a PDF", file.suggestedFilename());
+    const drawn = p.waitForEvent("download", { timeout: 60000 }); await t.press("Download a picture"); const png = await drawn;
+    check(png.suggestedFilename() === `${invoice}.png` && fs.readFileSync(await png.path()).subarray(1, 4).toString() === "PNG", "and as a picture", png.suggestedFilename());
     await t.open(`/handson/quotes/${encodeURIComponent(quote)}`); await t.sees(/Accepted|Waiting/, "the quote is still there");
   });
   await part("an invoice for somebody new", t, async () => {
@@ -343,7 +345,7 @@ if (await u.signIn("sam@cornerdeli.example")) {
     await offers.getByText("2 left").waitFor({ timeout: 15000 }).catch(() => {}); const offered = await offers.innerText().catch(() => "");
     check(/New quote\s+2 left/.test(offered), "New on the home offers two quotes", offered); check(/New invoice\s+Pay again first/.test(offered), "and no invoice", offered); await u.looks("unpaid-home");
     await u.open("/handson/invoices"); await u.sees("Hillside Hotel", "its invoices are there to read"); check(!(await q.getByRole("link", { name: "New invoice" }).count()), "with no way to make one"); await u.looks("unpaid-invoices");
-    await q.getByRole("link", { name: /Hillside Hotel/ }).click(); await u.at(/^\/handson\/invoices\/SINV/, "an invoice opens"); await u.sees("Pay again to send, download or change this invoice.", "and says what paying gives"); check(!(await q.getByRole("button", { name: /Download|Send|Mark as paid|Cancel it/ }).count()), "with no Download and no other step"); await u.looks("unpaid-invoice");
+    await q.getByRole("link", { name: /Hillside Hotel/ }).click(); await u.at(/^\/handson\/invoices\/SINV/, "an invoice opens"); await u.sees("Pay again to send, download or change this invoice.", "and says what paying gives"); check(!(await q.getByRole("button", { name: /Download|Share|Send|Mark as paid|Cancel it/ }).count()), "with no Download and no other step"); await u.looks("unpaid-invoice");
     await u.open("/handson/invoices/new"); await u.sees("Pay again to make invoices.", "a new invoice asks to pay first"); check(!(await q.locator("form.work-form").count()), "and there is no form"); await u.looks("unpaid-new-invoice");
     await u.open("/handson/customers/new"); await u.sees("Pay again to add a customer.", "a new customer too");
     await u.open("/handson/tasks"); await u.sees("Pay again to add tasks or tick them off.", "and tasks");
