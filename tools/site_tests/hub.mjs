@@ -33,6 +33,12 @@ const MY_PLAN = { plan: "Pro (Monthly)", name: "Pro", cycle: "Monthly", state: "
 const STICK = { id: "s-1", name: "Sipho", role: "Sales", color: "#D9714E", pronouns: "he" };
 const ask = (message, full, options) => ({ message, stick: STICK, asked_at: new Date(Date.now() - 36e5).toISOString(), question: full, site: null, answer_by: null, full, said: "", detail: "", draft: null,
   options: options.map(([id, label]) => ({ id, label })), typed: true, in_app: false });
+// The Sticks of a business as the server's team list gives them to the app (bots/list, /internal/last-results,
+// /internal/stick-looks), made up: one at work, one that waits, and how the others' last jobs ended.
+const mate = (id, name, description, color, threadStatus = "idle", preview = "") => ({ id, name, description, color, threadStatus, preview, archivedAt: null, createdAt: "2026-12-01T08:00:00Z", updatedAt: new Date().toISOString(), parentBotId: null, unread: id === "s-5" });
+const TEAM = { chief: (role) => mate("s-2", "Mandy", `${role}\nLeads the team. (She/her)`, "#3F5BD9", "running", "Reading this week's **sign-ups**"),
+  rest: [mate("s-1", "Sipho", "Sales\nSells. (He/him)", "#D9714E", "waiting_input"), mate("s-3", "Kabelo", "Bookkeeper\nKeeps the books. (He/him)", "#3A8F5C"), mate("s-4", "Tumi", "Tenders Officer\n(She/her)", "#8A5CC0"), mate("s-5", "Thandi", "Support\n(She/her)", "#D9A62B")] };
+const ENDED = [{ id: "s-3", kind: "job", text: "Invoices of the week", at: new Date(Date.now() - 72e5).toISOString(), failed: false }, { id: "s-4", kind: "timed", text: "Papers for the Musina tender", at: new Date(Date.now() - 2 * 864e5).toISOString(), failed: true }];
 const ERRORS = ["billing/pay.py:take:88", "crm/lead.py:save:41", "wallet/book.py:close:203", "tenders/feed.py:read:67", "telephony/line.py:ring:19", "erp/quote.py:send:132", "erp/stock.py:count:75", "mail/box.py:open:28", "tasks/board.py:move:54", "agent/plan.py:start:97"]
   .map((where, i) => ({ fingerprint: `f${i}`, where, error: `${["TimeoutError", "KeyError", "ValueError"][i % 3]}: made up`, tenants: 1 + (i % 2), times: 12 - i, last_seen: new Date(Date.now() - (i + 1) * 9e5).toISOString(), seen: i > 1, version: "1.25.0", commit: "abcdef012345",
     request_id: `req-${100 + i}`, path: "/api/v1/method/made.up", frames: [{ file: "api.py", function: "call", line: 12 }, { file: where.split(":")[0], function: where.split(":")[1], line: Number(where.split(":")[2]) }], reference: null }));
@@ -163,12 +169,20 @@ const whose = (h) => { const who = [...S.people.values()].find((x) => h.authoriz
 const owner = (h) => { const who = whose(h); if (who.site !== "sunny" || who.member) throw new No(403, "Only the owner manages the people of a business."); return who; };
 const staff = (h) => { if (whose(h).site) throw new No(403, "not permitted"); };
 // The Sticks server (/sticks-engine at each address): trades that token for a session, then shows what waits and takes the answer.
-function sticks(path, auth, b, since) {
+function sticks(path, auth, b, since, { space, origin } = {}) {
+  // The real one takes the app's lists only from a caller that names itself.
+  if (path.startsWith("/rpc/") && !origin) throw new No(403, "origin");
   if (S.engineDown) throw new No(503, "away");
   if (path === "/internal/pulsar/sign-in") { if (!/^Bearer T/.test(auth)) throw new No(401, "unauthorized"); return { token: `E${auth.slice(8)}`, expiresAt: new Date(Date.now() + 432e5).toISOString() }; }
   const open = S.asks[/^Bearer E(\w+)$/.exec(auth)?.[1]]; if (!open) throw new No(401, "unauthorized");
   const credits = { total: 1268, days: [{ date: day(-1), credits: 600 }, { date: day(0), credits: 668 }] };
   if (path === "/internal/home") return { waiting: { count: open.length, first: open[0] ?? null }, credits, tasks: { open: 5, doing: 2 }, ...(auth === "Bearer EBoss" ? { platform: { credits, claude_spent_usd: S.spentSince[since] ?? 80 } } : {}) };
+  const boss = auth === "Bearer EBoss";
+  if (path === "/rpc/spaces/list") return { json: { current: { id: "own" }, spaces: [{ id: "own", name: boss ? "Sticks Platforms" : "Sunny Shop" }, ...(boss ? [{ id: "hub", name: "Sticks Hub" }] : [])] } };
+  if (path === "/rpc/bots/list") return { json: boss && space === "hub" ? [TEAM.chief("Senior chief of staff"), TEAM.rest[1]] : boss ? [mate("s-9", "Naledi", "Chief of staff\n(She/her)", "#2F9C95", "idle"), ...TEAM.rest.filter((x) => x.id !== "s-3")] : [TEAM.chief("Chief of staff"), ...TEAM.rest] };
+  if (path === "/internal/hub-space") return { space: boss ? "hub" : null };
+  if (path === "/internal/last-results") return { results: ENDED };
+  if (path === "/internal/stick-looks") return { needed: 20, sticks: [{ id: "s-2", v2: true, jobs: 20, ready: false, play: false }, { id: "s-3", v2: true, jobs: 31, ready: false, play: false }] };
   if (path === "/internal/assignments/mine") return { allowed: true, assignments: [{ botId: "s-2", botName: "Naledi", spaceId: "sunny", person: "sipho@made.example", personName: "Sipho Dube", kind: "pa", creditCap: null }] };
   if (path === "/internal/waiting") return { items: open };
   if (path === "/internal/waiting/answer") { const i = open.findIndex((x) => x.message === b.message); if (i < 0) throw new No(409, "not_waiting"); open.splice(i, 1); return { answered: true }; }
@@ -206,7 +220,7 @@ http.createServer((req, res) => {
     if (S.down) return send(502, "away");
     if (S.slow) await new Promise((r) => setTimeout(r, S.slow));
     const engine = /^\/sticks-engine(\/[^?]*)/.exec(req.url)?.[1];
-    if (engine) { S.calls.push({ cmd: engine, payload: b }); try { return send(200, sticks(engine, req.headers.authorization ?? "", b, new URL(req.url, "http://hub").searchParams.get("since"))); } catch (e) { return send(e.status ?? 500, { error: e.message }); } }
+    if (engine) { S.calls.push({ cmd: engine, payload: b }); try { return send(200, sticks(engine, req.headers.authorization ?? "", b, new URL(req.url, "http://hub").searchParams.get("since"), { space: req.headers["x-rakazo-space-id"], origin: req.headers.origin })); } catch (e) { return send(e.status ?? 500, { error: e.message }); } }
     const call = { cmd: b.cmd ?? null, host: req.headers["x-test-host"] ?? null, payload: b.payload ?? null }; S.calls.push(call);
     try { if (!answers[b.cmd]) throw new No(404, "not found"); const message = answers[b.cmd](b.payload ?? {}, req.headers); call.status = 200; send(200, { message }); }
     catch (e) { call.status = e.status ?? 500; send(call.status, { error: e.message }); }
