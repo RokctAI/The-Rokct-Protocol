@@ -113,6 +113,19 @@ await part("the other open pages", guest, async () => {
     check((await guest.open(path)) === 200, `${path} opens`); await guest.looks(path.slice(1));
     for (const link of (await guest.links()).filter((l) => l.startsWith("/landing#"))) { await guest.open(link); check(await guest.page.evaluate((id) => !!document.getElementById(id), link.split("#")[1]), `from ${path}, ${link} finds its place`); }
   }
+  // The terms and the privacy policy (sign-up and every parent's yes point there).
+  await guest.open("/legal"); const texts = (await guest.links()).filter((l) => l.startsWith("/legal/"));
+  for (const path of ["/legal/terms", "/legal/privacy"]) {
+    check(texts.includes(path), `the Legal page leads to ${path}`, texts.join(" "));
+    check((await guest.open(path)) === 200, `${path} opens`); await guest.looks(path.slice(1).replace("/", "-"));
+    const text = await guest.text(), raw = await (await fetch(new URL(path, guest.page.url()))).text();
+    check(/Version of \d+ \w+ 20\d\d/.test(text), `${path} says which version it is`);
+    check(/registration number \d{4}\/\d{6}\/\d{2}/.test(text), `${path} names the company`);
+    check(!/\[|\]|\*\*|##/.test(text), `${path} has no gaps and no marks`, text.match(/.{0,40}(\[|\]|\*\*|##).{0,40}/)?.[0]);
+    check((await guest.page.locator("article h2").count()) > 5, `${path} has headings`);
+    check(/hello@supacharge\.school/.test(text) && !/hello@supacharge\.school/.test(raw), `${path} shows the address to people only`);
+    for (const link of (await guest.links()).filter((l) => l.startsWith("/legal/"))) check((await guest.open(link)) === 200, `from ${path}, ${link} opens`);
+  }
   check((await guest.open("/no-such-page")) === 404, "an address that isn't there says so");
   await guest.open(LESSONS); check(/\/login/.test(guest.page.url()), "the lessons ask who you are", guest.page.url());
 });
