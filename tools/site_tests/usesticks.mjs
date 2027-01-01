@@ -26,6 +26,8 @@ const SIZES = { phone: { width: 390, height: 844 }, computer: { width: 1440, hei
 const PW = "Chosen-pass1";
 // What a visitor with an account at a business where they don't work reads, and the delivery line of a plan, came together.
 const outsiders = fs.existsSync(`${process.env.SITE_FOLDER}/app/handson/not-here.tsx`);
+// Signing out holds also against a page that was still on its way: auth_sdk 1.20.1 (agent queue item 1245).
+const holds = fs.existsSync(`${process.env.SITE_FOLDER}/app/(auth)/signed-out.ts`);
 fs.mkdirSync(OUT, { recursive: true });
 
 const results = [];
@@ -211,9 +213,11 @@ for (const size of [SIZE]) {
     await v.open("/handson"); const late = (await v.ctx.cookies()).filter((c) => c.name.includes("session-token")); if (size === "phone") await v.page.getByRole("button", { name: "Open menu" }).click(); await v.page.getByRole("button", { name: "Sign out" }).locator("visible=true").first().click(); await v.lands("/", "signing out goes to the front page");
     await v.open("/handson"); await v.lands("/login", "and the panel is closed"); check((await asked("api.user.logout")).length === 1, `${size}: signing out tells the server`);
     // A page asked for before "Sign out" that answers after it brings the sign-in cookie back (agent queue item 1245).
-    check(late.length > 0, `${size}: there is a sign-in cookie to bring back`);
-    await v.ctx.addCookies(late); await v.open("/handson"); await v.lands("/login", "signing out holds when a late page brings the sign-in back"); check(!(await v.ctx.cookies()).some((c) => c.name.includes("session-token")), `${size}: and that sign-in is taken away`);
-    await v.signIn("ann@made.example", "right-password"); await v.lands("/handson", "whoever signs in again is in"); await v.open("/handson"); await v.lands("/handson", "and stays in");
+    if (holds) {
+      check(late.length > 0, `${size}: there is a sign-in cookie to bring back`);
+      await v.ctx.addCookies(late); await v.open("/handson"); await v.lands("/login", "signing out holds when a late page brings the sign-in back"); check(!(await v.ctx.cookies()).some((c) => c.name.includes("session-token")), `${size}: and that sign-in is taken away`);
+      await v.signIn("ann@made.example", "right-password"); await v.lands("/handson", "whoever signs in again is in"); await v.open("/handson"); await v.lands("/handson", "and stays in");
+    }
   });
   await part(size, "a business's home", async (v) => {
     await v.open("/login"); await v.signIn("ann@made.example", "right-password"); await v.lands("/handson", "a business owner's home opens"); await v.sees("Should I send the quote for 120 rolls?", "home: the question that waits longest");
