@@ -59,7 +59,7 @@ const fresh = () => ({
   balance: null, spentSince: {}, engineDown: false, seen: [],
   // The business's credits as the Sticks server tells them (null: nothing counts them, as today), and the packs on sale.
   credits: null, packs: [], packOwner: true, orders: new Map(),
-  myPlan: MY_PLAN,
+  myPlan: MY_PLAN, delivery: { allowed: false, on: false, may_switch: false }, look: null,
   invites: new Map([["sunny.made-up-secret", { business: "Sunny", email: "lerato@made.example" }]]),
   team: [{ user: "ann@made.example", full_name: "Ann Botha", owner: true, you: true, platform: false, can_take_off: false }, { user: "sipho@made.example", full_name: "Sipho Dube", owner: false, you: false, platform: false, can_take_off: true }],
   resets: new Map(), fails: new Map(), calls: [], down: false, slow: 0, n: 0, ahead: 0,
@@ -154,6 +154,13 @@ const answers = {
     return { payment: checkout({ return_url: `${process.env.SITE}/handson/plan?done=${o.starts === "now" ? "changed" : "planned"}`, cancel_url: `${process.env.SITE}/handson/plan?done=left`, m_payment_id: `plan-${++S.n}`, amount: o.today.toFixed(2), item_name: `Sunny - ${o.plan}`, billing_date: o.next_payment_on, recurring_amount: o.price.toFixed(2) }) }; },
   "tenant.api.stop_my_plan": (p, h) => { whose(h); S.myPlan = { ...S.myPlan, stops_on: S.myPlan.next_payment_on, next_payment_on: null, can_keep: true }; return { ok: true }; },
   "tenant.api.keep_my_plan": (p, h) => { whose(h); S.myPlan = MY_PLAN; return { ok: true }; },
+  // Its own delivery platform (agent subscriptions/pulsar), how its apps look (corporate builder/pulsar) and its logo's name (pay erp/pulsar).
+  "tenant.api.my_delivery_platform": (p, h) => { whose(h); return S.delivery; },
+  "tenant.api.switch_my_delivery_platform": (p, h) => { owner(h); return (S.delivery = { shops: 0, drivers: 0, open_orders: 0, ...S.delivery, on: Number(p.on) === 1 }); },
+  "api.builder.app_look.get": (p, h) => { whose(h); return S.delivery.on ? { on: true, saved: !!S.look, name: "Sunny Shop", line: "", colour: "#1565C0", text: "#FFFFFF", icon: "logo", letter: "S", longest_name: 22, longest_line: 40,
+    apps: [["customer", ""], ["manager", " Manager"], ["driver", " Driver"]].map(([app, more]) => ({ app, more })), colours: ["#1565C0", "#007C89", "#2E7D32", "#5B7F2B", "#C62828", "#AD1457", "#7B3FA0", "#546E7A"].map((colour) => ({ colour, text: "#FFFFFF" })), ...S.look } : { on: false }; },
+  "api.builder.app_look.save": (p, h) => { whose(h); if (/uber/i.test(p.name)) return { problem: `“${p.name}” is somebody else's name. Choose one that is yours.` }; S.look = { name: p.name, line: p.line, colour: p.colour, icon: p.icon }; return answers["api.builder.app_look.get"](p, h); },
+  "api.erp.own_logo.get": (p, h) => { whose(h); return { version: "", can_change: true }; },
   "tenant.api.get_subscription_details": () => ({ plan: "Pro (Monthly)", status: "Active", is_free_plan: 0, is_ai: 1, modules: ["rokct"] }),
   // The signed-in home: figures, and the way to the Sticks server.
   "api.platform.spaces": (p, h) => { const { site } = whose(h); return { spaces: [site ? { space: site, name: "Sunny Shop", current: true } : { space: "sticks-platforms", name: "Sticks Platforms", current: false }] }; },

@@ -30,6 +30,8 @@ const outsiders = fs.existsSync(`${process.env.SITE_FOLDER}/app/handson/not-here
 const lasts = fs.existsSync(`${process.env.SITE_FOLDER}/app/(auth)/keep-signed-in.ts`);
 // Signing out holds also against a page that was still on its way: auth_sdk 1.20.1 (agent queue item 1245).
 const holds = fs.existsSync(`${process.env.SITE_FOLDER}/app/(auth)/signed-out.ts`);
+// A business's own delivery platform came on 2027-01-01.
+const delivers = fs.existsSync(`${process.env.SITE_FOLDER}/app/handson/plan/delivery`);
 // The panes of the signed-in pages came with agent_sdk 1.59.0.
 const panes = fs.existsSync(`${process.env.SITE_FOLDER}/app/handson/panes.ts`);
 fs.mkdirSync(OUT, { recursive: true });
@@ -268,6 +270,22 @@ for (const size of [SIZE]) {
     await v.open("/handson/plan"); await p.getByRole("link", { name: "Stop my plan" }).click(); await v.lands("/handson/plan/stop", "plan: Stop my plan asks first"); await v.looks("stop my plan"); await p.locator("main button").first().click(); await v.sees("Nothing more will be taken", "plan: stopped"); await v.sees(/Pro stops on \d/, "plan: and says until when"); await v.looks("a stopped plan");
     await press(/Stay on Pro/); await v.sees("You keep the plan you have", "plan: Stay on Pro takes it back"); check((await asked("tenant.api.stop_my_plan")).length === 1 && (await asked("tenant.api.keep_my_plan")).length === 1, `${size}: plan: each was asked once`);
     await hub("/__set", { myPlan: { ...(await hub("/__state", { key: "myPlan" })), can_change: false } }); await v.open("/handson/plan"); await v.sees("Only the owner of the business can change the plan", "plan: a worker can only read it"); check(!(await p.getByRole("link", { name: /Change plan|Stop my plan/ }).count()), `${size}: plan: and has no way to change it`);
+  });
+  // Ray 2027-01-01: "Yes. A switch bring app customize options".
+  if (delivers) await part(size, "a business's delivery platform", async (v) => {
+    const p = v.page, press = (name) => p.getByRole("button", { name, exact: true }).click(), set = (delivery) => hub("/__set", { delivery });
+    await v.open("/login"); await v.signIn("ann@made.example", "right-password"); await v.lands("/handson", "delivery: signed in");
+    await v.open("/handson/plan"); await v.sees("What you paid", "delivery: the plan opens"); check(!/Delivery platform/.test(await v.text()), `${size}: delivery: a plan without one says nothing of it`);
+    await v.open("/handson/plan/delivery"); await v.sees("This comes with Team and Ultra", "delivery: and its page says what it comes with"); check(!(await p.getByRole("button", { name: "Turn it on" }).count()), `${size}: delivery: with nothing to turn on`);
+    await set({ allowed: true, on: false, may_switch: true }); await v.open("/handson/plan"); await v.sees("Delivery platform", "delivery: Team has it on the plan"); await v.looks("your plan with a delivery platform"); await p.getByRole("link", { name: "Off", exact: true }).click(); await v.lands("/handson/plan/delivery", "delivery: and opens it");
+    await v.sees("Nobody can join or order until you turn this on", "delivery: off at the start"); check(!/Your apps/.test(await v.text()), `${size}: delivery: off: nothing to choose yet`); await v.looks("delivery platform off");
+    await press("Turn it on"); await v.sees("Your delivery platform is on", "delivery: turned on"); await v.sees("Sunny Shop Driver", "delivery: on: its apps by their names"); await v.sees("makes no app by itself", "delivery: on: who makes the apps"); await v.looks("delivery platform on");
+    await p.fill("#app-name", "Uber Buns"); await press("Save"); await v.sees("is somebody else's name", "delivery: a name that isn't theirs is refused"); await v.looks("delivery platform name refused");
+    await p.fill("#app-name", "Sunny Go"); await p.fill("#app-line", "Fresh, at your door"); await p.locator(".plan-colours label").nth(2).click(); await v.sees("Sunny Go Manager", "delivery: the apps are drawn while typing");
+    await press("Save"); await v.sees("Your choices are ready", "delivery: saved"); const kept = (await asked("api.builder.app_look.save")).at(-1)?.payload; check(kept?.name === "Sunny Go" && kept?.line === "Fresh, at your door" && kept?.colour === "#2E7D32", `${size}: delivery: what was chosen is what is kept`, JSON.stringify(kept)); await v.looks("delivery platform saved");
+    await set({ allowed: true, on: true, may_switch: true, shops: 3, drivers: 5, open_orders: 2 }); await v.open("/handson/plan/delivery"); await press("Turn it off"); await v.sees("Your 2 open orders are still finished", "delivery: turning it off says first what stops"); check((await asked("tenant.api.switch_my_delivery_platform")).length === 1, `${size}: delivery: and nothing has stopped yet`); await v.looks("delivery platform turn off");
+    await press("Turn off the delivery platform"); await v.sees("Your delivery platform is off. Nothing was deleted", "delivery: turned off");
+    await set({ allowed: true, on: true, may_switch: false, shops: 3, drivers: 5, open_orders: 2 }); await v.open("/handson/plan/delivery"); await v.sees("Only the owner of the business can turn this on or off", "delivery: who runs it beside the owner sees it and can't switch");
   });
   await part(size, "the platform's home", async (v) => {
     await v.open("/login"); await v.signIn("boss@made.example", "right-password"); await v.page.fill("#two_factor_code", "123456"); await v.page.getByRole("button", { name: /^sign in/i }).click(); await v.lands("/handson", "the platform's home opens");
