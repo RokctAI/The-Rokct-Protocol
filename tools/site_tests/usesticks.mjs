@@ -24,6 +24,8 @@ const { SITE, HUB, SIZE, SHOW } = process.env, OUT = `${process.env.OUT}/build/r
 const KNOWN = JSON.parse(fs.readFileSync(new URL("./known.json", import.meta.url), "utf8")).usesticks ?? {};
 const SIZES = { phone: { width: 390, height: 844 }, computer: { width: 1440, height: 900 } };
 const PW = "Chosen-pass1";
+// What a visitor with an account at a business where they don't work reads, and the delivery line of a plan, came together.
+const outsiders = fs.existsSync(`${process.env.SITE_FOLDER}/app/handson/not-here.tsx`);
 fs.mkdirSync(OUT, { recursive: true });
 
 const results = [];
@@ -97,6 +99,7 @@ for (const size of [SIZE]) {
     await v.open("/"); const home = await v.text();
     for (const [plan, price] of Object.entries({ Basic: "R 180", Pro: "R 450", Team: "R 720", Ultra: "R 1 800" })) check(new RegExp(`${plan}\\s+${price.replace(/ /g, "\\s")}\\s*/pm`).test(home), `${size}: the front page shows ${plan} at ${price} a month`, home.slice(home.indexOf("Pricing"), home.indexOf("Pricing") + 900));
     check(!/Lending/.test(home), `${size}: no other plan on the front page`);
+    if (outsiders) check((await v.page.locator("#pricing .plan", { hasText: "Your own delivery platform, with shops and drivers" }).locator("h3").allInnerTexts()).join() === "Team,Ultra", `${size}: Team and Ultra say that a delivery platform comes with them`);
     const plans = v.page.locator("#pricing"), shot = async (name) => { await plans.scrollIntoViewIfNeeded(); await v.page.waitForTimeout(400); await plans.screenshot({ path: `${OUT}/${name}-${size}.png` }); };
     check(!/\/year/.test(home), `${size}: the front page opens on prices by the month`); await shot("prices-by-the-month");
     await plans.getByRole("button", { name: "Yearly" }).click(); const year = await v.text();
@@ -392,6 +395,13 @@ for (const size of [SIZE]) {
     await hub("/", { cmd: "api.user.accept_invite", payload: { key: "sunny.made-up-secret", name: "Lerato Moloi", password: "Lerato-pass-1" } });
     await v.open("/login"); await v.signIn("lerato@made.example", "Lerato-pass-1"); await v.lands("/handson", "a member signs in"); await v.page.waitForTimeout(800); check(await v.page.locator("a[href='/handson/people']").count() === 0, `${size}: a member has no People in the menu`);
     await v.open("/handson/people"); await v.sees("Only the owner of a business manages its people.", "a member who types the address reads why"); check(!/Sipho|ann@made/.test(await v.text()), `${size}: and sees nobody`);
+  });
+  // The made-up platform has one account of a shop at Sunny: a shop, a driver and a customer get the same answer there.
+  if (outsiders) await part(size, "somebody with an account at a business who doesn't work there", async (v) => {
+    await v.open("/login"); await v.signIn("corner@made.example", "right-password"); await v.lands("/handson", "a shop signs in");
+    await v.sees("Nothing here for this account", "a shop reads that there is nothing here for it"); await v.sees(/These pages are for the people who run Sunny Shop\./, "a shop: whose pages these are"); await v.looks("nothing here for a shop");
+    for (const path of ["/handson", "/handson/credits", "/handson/plan", "/handson/people"]) { await v.open(path); await v.page.waitForTimeout(300); const t = await v.text(); check(/Nothing here for this account/.test(t) && !/Search anything|54[,\s]400|Kabelo|credits|R 450/.test(t), `${size}: a shop at ${path}: no menu, no figures, no Sticks`, t); }
+    await v.page.locator("main").getByRole("button", { name: "Sign out" }).click(); await v.lands("/", "a shop: Sign out goes to the front page");
   });
   await part(size, "a new person's link", async (v) => {
     const link = "/join?key=sunny.made-up-secret", box = (n) => v.page.locator(`input[name=${n}]`), save = () => v.page.getByRole("button", { name: "Save and sign in" }).click(), sent = async () => (await asked("api.user.accept_invite")).length;

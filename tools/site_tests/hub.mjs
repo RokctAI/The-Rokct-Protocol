@@ -26,7 +26,7 @@ const plan = (name, cost, more = {}) => ({ name, plan_name: name, item: name, co
 const sold = (name, month, year, more) => [plan(`${name} (Monthly)`, month, { credits_a_month: month * 4, trial_credits: 20, ...more }), plan(`${name} (Yearly)`, year, { credits_a_month: month * 3, trial_credits: 20, ...more })];
 // Sunny's own plan as tenant.api.my_plan tells it (agent queue items 349, 706, 835), with made-up amounts: a bigger plan
 // starts today and gets the paid days, a smaller one starts when they end.
-const offer = (name, cycle, price, starts, days_added = 0) => ({ plan: `${name} (${cycle})`, name, cycle, price, credits: 40, storage_gb: 10, tenders: true, starts, starts_on: starts === "later" ? day(18) : day(0), today: starts === "now" ? price : 0, days_left: 18, days_added, next_payment_on: day(starts === "now" ? 31 + days_added : 18) });
+const offer = (name, cycle, price, starts, days_added = 0) => ({ plan: `${name} (${cycle})`, name, cycle, price, credits: 40, storage_gb: 10, tenders: true, delivery: name === "Team", starts, starts_on: starts === "later" ? day(18) : day(0), today: starts === "now" ? price : 0, days_left: 18, days_added, next_payment_on: day(starts === "now" ? 31 + days_added : 18) });
 const MY_PLAN = { plan: "Pro (Monthly)", name: "Pro", cycle: "Monthly", state: "paid", price: 450, currency: "ZAR", next_payment_on: day(18), next_price: null, stops_on: null, can_keep: false, credits: 100, storage_gb: 10, pays_with: "payfast", manage_url: null, next_plan: null, can_change: true,
   payments: [-13, -44].map((n) => ({ paid_on: day(n), amount: 450, currency: "ZAR", plan: "Pro", cycle: "Monthly" })),
   offers: [offer("Basic", "Monthly", 180, "later"), offer("Pro", "Monthly", 450, "current"), offer("Team", "Monthly", 720, "now", 12), offer("Pro", "Yearly", 4050, "now", 24)] };
@@ -43,11 +43,12 @@ const ERRORS = ["billing/pay.py:take:88", "crm/lead.py:save:41", "wallet/book.py
   .map((where, i) => ({ fingerprint: `f${i}`, where, error: `${["TimeoutError", "KeyError", "ValueError"][i % 3]}: made up`, tenants: 1 + (i % 2), times: 12 - i, last_seen: new Date(Date.now() - (i + 1) * 9e5).toISOString(), seen: i > 1, version: "1.25.0", commit: "abcdef012345",
     request_id: `req-${100 + i}`, path: "/api/v1/method/made.up", frames: [{ file: "api.py", function: "call", line: 12 }, { file: where.split(":")[0], function: where.split(":")[1], line: Number(where.split(":")[2]) }], reference: null }));
 const fresh = () => ({
-  plans: [...sold("Basic", 10, 100, { storage_quota_gb: 1 }), ...sold("Pro", 25, 225, { enable_tenders: 1 }), ...sold("Team", 40, 360, { storage_quota_gb: 20, enable_tenders: 1 }),
-    ...sold("Ultra", 100, 800, { storage_quota_gb: 50, enable_tenders: 1 }),
+  plans: [...sold("Basic", 10, 100, { storage_quota_gb: 1 }), ...sold("Pro", 25, 225, { enable_tenders: 1 }), ...sold("Team", 40, 360, { storage_quota_gb: 20, enable_tenders: 1, delivery: true }),
+    ...sold("Ultra", 100, 800, { storage_quota_gb: 50, enable_tenders: 1, delivery: true }),
     plan("Lending (Monthly)", 20, { plan_category: "lending", category: "lending" })],
   people: new Map([
     ["ann@made.example", { email: "ann@made.example", first: "Ann", pw: "right-password", site: "sunny" }],
+    ["corner@made.example", { email: "corner@made.example", first: "Corner", pw: "right-password", site: "sunny", outside: true }],
     ["boss@made.example", { email: "boss@made.example", first: "Boss", pw: "right-password", site: null, code: "123456" }],
   ]),
   coupons: { FREE30: { days: 30 }, CARD60: { days: 60, card: true }, PROONLY: { days: 14, plans: ["Pro (Monthly)"] }, OLD: { no: "That coupon has expired." }, USED: { no: "That coupon has been used up." } },
@@ -163,7 +164,8 @@ const answers = {
     return { features: keys, plans: Object.entries(on).map(([name, n]) => ({ name, plan_name: name, features: Object.fromEntries(keys.map((k, i) => [k, i < n])) })), tenants: [{ name: "sub-1", site_name: "sunny.usesticks.com", plan: "Pro" }],
       overrides: [{ name: "sub-1", site_name: "sunny.usesticks.com", customer: "Sunny Shop", plan: "Pro", overrides: { hands_on: "On" } }] }; },
   "control:fleet_board": (p, h) => { staff(h); return { servers: [{ name: "server-1", dockers_count: 1, sites_count: 14, red: 0 }], dockers: [{ name: "d1", docker_type: "tenant", server: "server-1", state: "running", health: "green", settings_revision_desired: 3, settings_revision_applied: 3 }] }; },
-  "api.system.my_sdks": () => ({ sdks: ["agent", "crm", "wallet", "subscriptions"] }),
+  // works_here: false for a customer, a shop or a driver of the business (core pulsar/public_people.py stranger).
+  "api.system.my_sdks": (p, h) => ({ sdks: ["agent", "crm", "wallet", "subscriptions"], personal: false, works_here: !whose(h).outside }),
 };
 const whose = (h) => { const who = [...S.people.values()].find((x) => h.authorization === `token K${x.first}:S${x.first}`); if (!who) throw new No(401, "login required"); return who; };
 const owner = (h) => { const who = whose(h); if (who.site !== "sunny" || who.member) throw new No(403, "Only the owner manages the people of a business."); return who; };
