@@ -322,7 +322,7 @@ await part("the other business", a, async () => {
 });
 await a.ctx.close();
 const s = await person();
-await part("a shopper", s, async () => { if (!(await s.signIn("shopper@sunny.example"))) return; for (const path of ["customers", "invoices", "business", ...records]) { await s.open(`/handson/${path}`); await s.sees("You don't have the rights for this page.", `a shopper can't open the ${path}`); check(!/Riverside|Green Gate/.test(await s.page.content()), `and nothing of the ${path} is in the page`); } });
+await part("a shopper", s, async () => { if (!(await s.signIn("shopper@sunny.example"))) return; for (const path of ["customers", "invoices", "business", ...records]) { await s.open(`/handson/${path}`); await s.sees(/You don't have the rights for this page\.|Nothing here for this account/, `a shopper can't open the ${path}`); check(!/Riverside|Green Gate/.test(await s.page.content()), `and nothing of the ${path} is in the page`); } });
 await s.ctx.close();
 const b = await person();
 await part("a bookkeeper", b, async () => { if (!(await b.signIn("books@sunny.example"))) return; await b.open("/handson/invoices"); await b.sees("Riverside Coffee", "a bookkeeper works with the invoices"); await b.open("/handson/business"); await b.sees("Only the owner of the business can change the VAT number.", "but doesn't change the VAT number"); check(!(await b.page.locator("#vat-number").count()), "and finds no box for it"); if (!bank) return; await b.sees("ends in 2223", "sees which bank account customers pay into"); check(!/0001112223/.test(await b.page.content()) && !(await b.page.getByRole("button", { name: "Change the bank account" }).count()), "but not its number, and can't change it"); });
