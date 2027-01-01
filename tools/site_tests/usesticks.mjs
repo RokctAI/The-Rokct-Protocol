@@ -26,6 +26,8 @@ const SIZES = { phone: { width: 390, height: 844 }, computer: { width: 1440, hei
 const PW = "Chosen-pass1";
 // What a visitor with an account at a business where they don't work reads, and the delivery line of a plan, came together.
 const outsiders = fs.existsSync(`${process.env.SITE_FOLDER}/app/handson/not-here.tsx`);
+// A sign-in lasts from its last use: auth_sdk 1.21.0 (agent queue item 1265).
+const lasts = fs.existsSync(`${process.env.SITE_FOLDER}/app/(auth)/keep-signed-in.ts`);
 // Signing out holds also against a page that was still on its way: auth_sdk 1.20.1 (agent queue item 1245).
 const holds = fs.existsSync(`${process.env.SITE_FOLDER}/app/(auth)/signed-out.ts`);
 fs.mkdirSync(OUT, { recursive: true });
@@ -342,6 +344,17 @@ for (const size of [SIZE]) {
     fs.writeFileSync(`${process.env.OUT}/clock`, String(11 * 60e3)); await v.page.waitForTimeout(400); await hub("/__set", { slow: 400 }); const was = (await asked("api.system.my_sdks")).length, from = Date.now();
     await v.page.goto(SITE + "/handson", { waitUntil: "commit" }); await v.sees("Sales this month", "long signed in: the home is there", 20000); const ms = Date.now() - from, times = (await asked("api.system.my_sdks")).length - was; fs.rmSync(`${process.env.OUT}/clock`);
     await v.page.screenshot({ path: `${OUT}/time-long-signed-in-${ms}ms-asked-${times}.png` }); check(times <= 1, "computer: long signed in: a page asks for the plan's parts once", `${times} times, ${ms} ms`);
+  });
+  // A day on, the keys in the sign-in cookie have stopped (agent queue item 1265; Ray 2027-01-01: "Will tenants get same?").
+  if (lasts) await part(size, "back after a day", async (v) => {
+    let days = 0; const on = async (ms) => { fs.writeFileSync(`${process.env.OUT}/clock`, String(ms)); await v.page.waitForTimeout(400); }, next = async (ended = false) => { const ahead = ++days * 25 * 36e5; await hub("/__tomorrow", { ahead, ended }); await on(ahead); };
+    try {
+      await v.open("/login"); await v.signIn("ann@made.example", "right-password"); await v.lands("/handson", "back after a day: signs in");
+      await next(); await v.open("/handson"); await v.lands("/handson", "a day later: still signed in"); await v.sees(/R\s?54[,\s]400/, "a day later: and the page has its figures"); await v.looks("a day later");
+      await v.open("/handson"); await v.sees(/R\s?54[,\s]400/, "a day later: and the next page too"); check((await asked("api.auth.refresh")).length === 1, `${size}: a day later: one renewal is enough`);
+      await next(); await hub("/__set", { down: true }); await v.open("/handson"); await v.lands("/handson", "the server restarts: nobody is signed out"); await hub("/__set", { down: false }); await on(days * 25 * 36e5 + 2e4); await v.open("/handson"); await v.sees(/R\s?54[,\s]400/, "the server is back: and everything goes on");
+      await next(true); await v.open("/handson"); await v.lands("/login", "a sign-in that the server ended goes to sign in"); check(!(await v.ctx.cookies()).some((c) => c.name.includes("session-token")), `${size}: and its cookie is gone`);
+    } finally { fs.rmSync(`${process.env.OUT}/clock`, { force: true }); await v.page.waitForTimeout(400); }
   });
   await part(size, "an ended sign-in", async (v) => {
     await v.open("/handson/control/fleet"); await v.lands("/login", "signed out: asks to sign in"); await v.signIn("boss@made.example", "right-password"); await v.sees(/code/i, "the platform's people are asked for a code"); await v.looks("two factor code");
