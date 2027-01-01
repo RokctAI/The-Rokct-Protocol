@@ -23,6 +23,7 @@
   python3 tools/sdk_tests/ask.py --server pay --test wallet
   python3 tools/sdk_tests/ask.py --calls --ref pay=my-branch       (only: does the server know every call the apps name?
                                                                      Still running? The same command goes on with it.)
+  python3 tools/sdk_tests/ask.py --server pay --test test_print_picture --pictures   (also the pictures a server test draws)
   python3 tools/sdk_tests/ask.py --site sticks-web --ref agent=my-branch --pictures   (a website in a real browser)
   python3 tools/sdk_tests/ask.py --app paas_driver --ref zones=my-branch --pictures   (opens the phone app itself)
   python3 tools/sdk_tests/ask.py --native agent --ref agent=my-branch      (an SDK's own Kotlin, on an emulator)
@@ -231,9 +232,9 @@ def main():
             print(f"Run {earlier} already looks at this, going on with it.")
             return read_look(earlier, a.wait, note)
     elif a.server:
-        if a.pictures or a.windows or len(a.test) > 1:
-            ap.error("--server takes no --pictures or --windows, and one --test word at most")
-        inputs.update(repos=" ".join(a.sdks), word="".join(a.test))
+        if a.windows or len(a.test) > 1:
+            ap.error("--server takes no --windows, and one --test word at most")
+        inputs.update(repos=" ".join(a.sdks), word="".join(a.test), **({"pictures": a.pictures} if a.pictures else {}))
     elif a.site:
         if a.windows or a.test:
             ap.error("--site takes no --test or --windows")
