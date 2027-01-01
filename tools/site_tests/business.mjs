@@ -84,6 +84,7 @@ async function part(name, v, run) {
 }
 const records = (process.env.SITE_SDKS ?? "").split(" ").includes("hrms_sdk") ? ["bills", "bookings", "enquiries", "problems", "stock", "websites"] : [];
 const bank = fs.existsSync(`${process.env.SITE_FOLDER}/app/handson/business/bank-account.tsx`);
+const logos = fs.existsSync(`${process.env.SITE_FOLDER}/app/handson/business/logo.tsx`); // and for its logo
 const bring = fs.existsSync(`${process.env.SITE_FOLDER}/app/handson/bring`); // the same, for the lists of another system
 // The day n days from now in South Africa, where the made-up businesses are.
 const day = (n) => new Date(Date.now() + n * 864e5 + 72e5).toISOString().slice(0, 10);
@@ -255,6 +256,18 @@ if (await t.signIn(THANDI)) {
     await p.fill("#bank-code", code); await t.press("Put it on my invoices"); await t.sees("say to pay into this account from now on", "the right one puts it on the invoices");
     await t.sees("0001112223", "and the owner sees the whole number"); await t.looks("business-bank");
     check(/There was none before\./.test((await mails()).at(-1).message), "the owner hears about it by email");
+  });
+  if (logos) await part("its logo", t, async () => {
+    const file = p.locator("input[type=file]"), shown = p.getByRole("main").getByAltText("Your logo"), foot = () => p.locator("aside .has-logo img").count();
+    const wide = (at) => at.evaluate((i) => i.decode().then(() => i.naturalWidth, () => 0)), png = fs.readFileSync(new URL("logo.png", import.meta.url));
+    await t.open("/handson/business"); await t.sees("Add a logo and they see that.", "a business without a logo reads what customers see now"); check(!(await shown.count()), "and there is no picture"); await t.looks("business-logo-none");
+    await file.setInputFiles({ name: "logo.png", mimeType: "image/png", buffer: Buffer.from("no picture at all") }); await t.sees("That picture couldn't be opened.", "a file that is no picture is refused");
+    await file.setInputFiles({ name: "logo.png", mimeType: "image/png", buffer: png }); await shown.waitFor(); check((await wide(shown)) === 480, "a chosen logo is looked at first"); await t.looks("business-logo-chosen");
+    await t.press("Use this logo"); await t.sees("show your logo from now on", "then it is the logo"); check((await wide(shown)) === 480, "and stands on the page", await wide(shown)); await t.looks("business-logo");
+    if (size === "computer") { await p.locator("aside .has-logo img").waitFor(); await t.open("/handson/invoices"); await p.locator("aside .has-logo img").waitFor(); check(true, "the menu shows it beside the name, on every page"); await t.picture("business-logo-menu"); await t.open("/handson/business"); }
+    await file.setInputFiles({ name: "word.svg", mimeType: "image/svg+xml", buffer: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 100" width="300" height="100"><circle cx="50" cy="50" r="48" fill="teal"/><rect x="120" y="30" width="170" height="40" fill="teal"/></svg>') });
+    await p.getByRole("button", { name: "Use this logo", exact: true }).waitFor(); await t.press("Use this logo"); await p.waitForFunction(() => { const i = document.querySelector('main img[alt="Your logo"]'); return i && i.complete && i.naturalWidth === 1200; }, null, { timeout: 15000 }); check(!/svg/.test(await shown.evaluate((i) => fetch(i.src).then((r) => r.headers.get("content-type")))), "a drawing (SVG) is kept as a plain picture, in place of the one before");
+    await t.press("Take it off"); await t.sees("show your business name instead", "taking it off says what customers see then"); await t.picture("business-logo-off"); await t.press("Take the logo off"); await t.sees("show your business name.", "and then it is off"); check(!(await shown.count()) && !(await foot()), "here and in the menu");
   });
   if (bring) await part("the lists of another system", t, async () => {
     const work = async () => { await fetch(HUB + "/__work"); };
