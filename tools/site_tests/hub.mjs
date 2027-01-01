@@ -62,7 +62,7 @@ const fresh = () => ({
   myPlan: MY_PLAN, delivery: { allowed: false, on: false, may_switch: false }, look: null,
   invites: new Map([["sunny.made-up-secret", { business: "Sunny", email: "lerato@made.example" }]]),
   team: [{ user: "ann@made.example", full_name: "Ann Botha", owner: true, you: true, platform: false, can_take_off: false }, { user: "sipho@made.example", full_name: "Sipho Dube", owner: false, you: false, platform: false, can_take_off: true }],
-  resets: new Map(), fails: new Map(), calls: [], down: false, slow: 0, n: 0,
+  resets: new Map(), fails: new Map(), calls: [], down: false, slow: 0, n: 0, ahead: 0,
 });
 let S = fresh();
 
@@ -100,7 +100,10 @@ function make(row) {
   Object.assign(row, { state: "Provisioning", token: `token-${++S.n}` });
   S.codes.set(row.token, { email: row.email, code: String(100000 + ((S.n * 7919) % 899999)), tries: 3, sent: Date.now() });
 }
-const tokens = (who) => ({ access_token: `K${who.first}:S${who.first}`, refresh_token: "R", user: { id: who.email, email: who.email, firstname: who.first, lastname: "Made", role: who.site ? "user" : "System Manager", home_page: null, ...(who.site ? {} : { platform_admin: true }) } });
+// Somebody's keys: they stop after a day (/__tomorrow), and the refresh token that came with them, good once, gets new ones.
+const secret = (who) => `S${who.first}${who.turn ? `-${who.turn}` : ""}`;
+const keys = (who) => ({ access_token: `K${who.first}:${secret(who)}`, refresh_token: `R${who.first}-${who.turn ?? 0}`, expires_at: (Date.now() + S.ahead) / 1000 + 86400 });
+const tokens = (who) => ({ ...keys(who), user: { id: who.email, email: who.email, firstname: who.first, lastname: "Made", role: who.site ? "user" : "System Manager", home_page: null, ...(who.site ? {} : { platform_admin: true }) } });
 const session = (t) => { const c = S.codes.get(t); if (!c) throw new No(403, "Onboarding session not found."); return c; };
 
 const answers = {
@@ -130,6 +133,8 @@ const answers = {
   "api.user.login": (p, h) => { const who = S.people.get(String(p.usr).trim().toLowerCase()); if (!who || who.pw !== p.pwd || h["x-test-host"] !== `${who.site ?? "platform"}.usesticks.com`) return say("Invalid credentials", 401);
     return who.code ? say("Two-factor code required", 200, { two_factor_required: true, tmp_id: "made-up-challenge" }) : say("Logged In", 200, tokens(who)); },
   "api.user.verify_login_otp": (p) => p.otp === "123456" ? say("Logged In", 200, tokens(S.people.get("boss@made.example"))) : say("Incorrect verification code", 401),
+  "api.auth.refresh": (p) => { const who = [...S.people.values()].find((x) => !x.ended && p.refresh_token === `R${x.first}-${x.turn ?? 0}`); if (!who) return { status: false, message: "Invalid refresh token" };
+    Object.assign(who, { turn: (who.turn ?? 0) + 1, stopped: false }); return { status: true, message: "Token rotated successfully", data: keys(who) }; },
   "api.user.logout": () => say("Logged Out"),
   // The same answer for everybody, with an account or not; the code works once, and only the newest one.
   "api.user.forgot_password": (p) => { const usr = String(p.user).trim().toLowerCase(), r = S.resets.get(usr) ?? { asked: 0, tries: 0 }; if (++r.asked > 5) return say("Too many requests, try again later", 429);
@@ -174,7 +179,7 @@ const answers = {
   // works_here: false for a customer, a shop or a driver of the business (core pulsar/public_people.py stranger).
   "api.system.my_sdks": (p, h) => ({ sdks: ["agent", "crm", "wallet", "subscriptions"], personal: false, works_here: !whose(h).outside }),
 };
-const whose = (h) => { const who = [...S.people.values()].find((x) => h.authorization === `token K${x.first}:S${x.first}`); if (!who) throw new No(401, "login required"); return who; };
+const whose = (h) => { const who = [...S.people.values()].find((x) => !x.stopped && h.authorization === `token K${x.first}:${secret(x)}`); if (!who) throw new No(401, "login required"); return who; };
 const owner = (h) => { const who = whose(h); if (who.site !== "sunny" || who.member) throw new No(403, "Only the owner manages the people of a business."); return who; };
 const staff = (h) => { if (whose(h).site) throw new No(403, "not permitted"); };
 // The Sticks server (/sticks-engine at each address): trades that token for a session, then shows what waits and takes the answer.
@@ -217,6 +222,8 @@ const steer = {
   "/__code": (b) => [...S.codes.values()].filter((c) => c.email === b.email).at(-1)?.code ?? null,
   "/__reset_code": (b) => S.resets.get(b.email)?.code ?? null,
   "/__later": (b) => { [...S.codes.values()].filter((c) => c.email === b.email).at(-1).sent = 0; return "ok"; }, // a minute after the code was sent
+  // So many milliseconds on: everybody's keys have stopped. ended: the sign-ins themselves too, as after a new password.
+  "/__tomorrow": (b) => { S.ahead = b.ahead; for (const who of S.people.values()) Object.assign(who, { stopped: true, ended: !!b.ended }); return "ok"; },
   "/__expire": (b) => { [...S.codes.values()].filter((c) => c.email === b.email).at(-1).old = true; return "ok"; },
   // What PayFast tells the server: paid, cancelled, or that the account could not be made yet.
   "/__payfast": (b) => { if (S.orders.has(`pf:${b.id}`)) { S.orders.get(`pf:${b.id}`).paid = b.what === "paid"; return "ok"; } if (b.id.startsWith("card-")) { S.cards.delete(b.id.slice(5)); return "ok"; } const r = S.signups.get(b.id); if (b.what === "paid") make(r); else if (b.what === "cancelled") r.state = "Cancelled"; else if (b.what === "late") r.state = "Paid"; else if (b.what === "failed") Object.assign(r, { state: "Setup Failed", message: "made up" }); return "ok"; },
