@@ -30,6 +30,8 @@ const outsiders = fs.existsSync(`${process.env.SITE_FOLDER}/app/handson/not-here
 const holds = fs.existsSync(`${process.env.SITE_FOLDER}/app/(auth)/signed-out.ts`);
 // A business's own delivery platform came on 2027-01-01.
 const delivers = fs.existsSync(`${process.env.SITE_FOLDER}/app/handson/plan/delivery`);
+// The panes of the signed-in pages came with agent_sdk 1.59.0.
+const panes = fs.existsSync(`${process.env.SITE_FOLDER}/app/handson/panes.ts`);
 fs.mkdirSync(OUT, { recursive: true });
 
 const results = [];
@@ -296,6 +298,38 @@ for (const size of [SIZE]) {
     await shows({ state: "none", usd: null, upto: null }, ["$340 left", "Only what your Sticks used, nothing else"], "no key"); await shows({ state: "wait", usd: null, upto: null }, ["$340 left", "until Anthropic's own count comes in"], "just typed in");
     await shows({ state: "ok", usd: 100.25, upto }, ["$0 left", "More was used than you typed in."], "more used than typed in", 50); await shows(null, "$340 left", "an older hub"); check(!/own count|Only what your Sticks/.test(await v.text()), `${size}: platform home: and an older hub says nothing of it`);
     await hub("/__set", { engineDown: true }); await shows({ state: "ok", usd: 100.25, upto }, "$320 left", "Anthropic's count alone when the Sticks can't be reached"); await hub("/__set", { engineDown: false, balance: null });
+  });
+  // Ray 2027-01-01: "maybe intoduce adjustable planes like we have in duet app or our dart app", "with hide side bars?".
+  if (panes) await part(size, "the panes", async (v) => {
+    await v.open("/login"); await v.signIn("boss@made.example", "right-password"); await v.page.fill("#two_factor_code", "123456"); await v.page.getByRole("button", { name: /^sign in/i }).click(); await v.lands("/handson", "panes: signed in");
+    const seen = await browser.newContext({ storageState: await v.ctx.storageState(), viewport: size === "phone" ? SIZES.phone : { width: 1366, height: 720 }, deviceScaleFactor: 2, colorScheme: "dark", locale: "en-ZA", timezoneId: "Africa/Johannesburg", reducedMotion: "reduce" });
+    await seen.addInitScript(() => localStorage.setItem("theme", "dark")); await seen.addInitScript(scrollsAnswer); const p = await seen.newPage(); p.setDefaultTimeout(8000); p.on("pageerror", (e) => v.errors.push(e.message));
+    const go = async (path) => { await p.goto(SITE + path, { waitUntil: "networkidle" }); await p.evaluate(() => document.fonts.ready); }, picture = async (name) => { await p.mouse.move(700, 5); await p.waitForTimeout(250); await p.screenshot({ path: `${OUT}/panes-${name}-${size}.png` }); };
+    const say = (ok, name, extra) => check(ok, `${size}: panes: ${name}`, extra), words = () => p.evaluate(() => document.body.innerText);
+    const box = (sel) => p.evaluate((q) => { const e = document.querySelector(q), r = e?.getBoundingClientRect(); return r && r.width ? { left: Math.round(r.left), right: Math.round(r.right), width: Math.round(r.width) } : null; }, sel);
+    await go("/handson"); await picture("home");
+    const stick = () => p.getByRole("region", { name: "Kabelo" });
+    if (size === "phone") {
+      say(!(await box(".pane-edge.is-left")) && !(await box(".pane-toggle.is-left")), "a phone has one part at a time");
+      await p.locator("main").getByRole("link", { name: "Kabelo", exact: true }).click(); await stick().waitFor(); await picture("stick"); say(/Invoices of the week/.test(await stick().innerText()), "a Stick comes up with what it did last", await stick().innerText());
+      await stick().getByRole("link", { name: "Close" }).click(); await stick().waitFor({ state: "hidden" }); say(true, "and goes away again"); await seen.close(); return;
+    }
+    const menu = ".panel-menu", side = ".pane-side", first = { menu: await box(menu), side: await box(side) };
+    say(first.menu?.width === 248 && first.side?.width === 340, "the menu, the page and its side stand beside each other", JSON.stringify(first));
+    const drag = async (edge, by) => { const e = await p.locator(`.pane-edge.is-${edge}`).boundingBox(), y = e.y + 300, x = e.x + e.width / 2; await p.mouse.move(x, y); await p.mouse.down(); await p.mouse.move(x + by / 2, y, { steps: 4 }); await p.mouse.move(x + by, y, { steps: 4 }); await p.mouse.up(); };
+    await drag("left", 60); await drag("right", -90); const wide = { menu: await box(menu), side: await box(side) }; say(wide.menu?.width === 308 && wide.side?.width === 430, "each edge can be dragged", JSON.stringify(wide)); await picture("home-dragged");
+    await go("/handson/control/fleet"); await go("/handson"); const again = { menu: await box(menu), side: await box(side) }; say(JSON.stringify(again) === JSON.stringify(wide), "and stays where it was left, on the next visit too", JSON.stringify(again));
+    await p.locator(".pane-edge.is-left").focus(); await p.keyboard.press("ArrowLeft"); say((await box(menu))?.width === 292, "an arrow key moves it too", JSON.stringify(await box(menu)));
+    for (const edge of ["left", "right"]) { const e = await p.locator(`.pane-edge.is-${edge}`).boundingBox(); await p.mouse.dblclick(e.x + e.width / 2, e.y + 200); } const back = { menu: await box(menu), side: await box(side) }; say(JSON.stringify(back) === JSON.stringify(first), "a double click puts both back", JSON.stringify(back));
+    await p.getByRole("button", { name: "Hide the menu" }).click(); say(!(await box(menu)), "a button hides the menu"); await picture("home-no-menu"); await p.getByRole("button", { name: "Hide the side" }).click(); say(!(await box(".pane-bar")) && /Plans paid/.test(await words()), "another the side, and its figures stand in the page then", await words()); await picture("home-both-hidden");
+    await go("/handson"); say(!(await box(menu)) && !(await box(".pane-bar")), "hidden stays hidden on the next visit"); await p.keyboard.press("Control+b"); await p.keyboard.press("Control+j"); say(!!(await box(menu)) && !!(await box(".pane-bar")), "Ctrl B and Ctrl J bring them back");
+    await drag("left", -130); say(!(await box(menu)), "dragged shut the menu is hidden"); await p.getByRole("button", { name: "Show the menu" }).click(); say((await box(menu))?.width === 220, "and comes back at its smallest", JSON.stringify(await box(menu))); { const e = await p.locator(".pane-edge.is-left").boundingBox(); await p.mouse.dblclick(e.x + e.width / 2, e.y + 200); }
+    await p.locator(menu).getByRole("button", { name: /Sticks Platforms/ }).click(); await p.locator(menu).getByRole("link", { name: /Tumi/ }).waitFor(); await p.getByRole("button", { name: "Hide the side" }).click(); await p.locator(menu).getByRole("link", { name: /Kabelo/ }).click(); await stick().waitFor(); say(/Invoices of the week/.test(await stick().innerText()) && !!(await box(".pane-bar")), "a Stick pressed in the menu opens its side", await words()); await picture("stick");
+    await p.locator(".pane-bar").getByRole("button", { name: "Close" }).click(); await p.getByText("Plans paid").waitFor(); say(new URL(p.url()).search === "", "the cross goes back to the figures"); await go("/handson"); say(await p.locator(menu).getByRole("link", { name: /Tumi/ }).isVisible(), "a business that was opened stays open");
+    await go("/handson/control/errors"); await picture("errors"); const open = p.getByRole("complementary", { name: "The open error" }); say(!!(await box(".pane-bar")) && (await open.boundingBox()).width === 340 && await open.getByRole("button", { name: "Mark as seen" }).isVisible(), "the open error is the page's side");
+    await p.keyboard.press("Control+j"); await picture("errors-side-hidden"); say(await open.getByRole("button", { name: "Mark as seen" }).isVisible() && !(await box(".pane-bar")), "hidden it stands beside the list"); await p.keyboard.press("Control+j"); await go("/handson/customers"); await picture("customers"); say(!(await box(".pane-toggle.is-right")) && !(await box(".pane-edge.is-right")), "a page with nothing beside it has the room");
+    for (const [w, h] of [[1100, 700], [1000, 700], [1920, 1000]]) { await p.setViewportSize({ width: w, height: h }); await go("/handson"); say(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `nothing is wider than a window of ${w}`); await picture(`home-${w}`); }
+    await seen.close();
   });
   // Ray 2026-12-23, using the signed-in pages: "header should be same as when logout", "no theme switch", the scrollbar, the tender, "opens at bottom of list", "opening each page kinda slow".
   await part(size, "the signed-in frame", async (v) => {
