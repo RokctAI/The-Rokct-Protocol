@@ -192,6 +192,11 @@ def test(repo, work, word=""):
                PYTHONWARNINGS="ignore")
     env.pop("SEAL_CERT", None)
     env.pop("GH_TOKEN", None)
+    pictures = os.environ.get("PICTURES")  # "1" for all, or a word in their names
+    drawn = tempfile.mkdtemp() if pictures else ""
+    if pictures:
+        env["RENDER_DIR"] = os.path.join(drawn, "build", "render")
+        os.makedirs(env["RENDER_DIR"])
     jobs, node = [], [n for n in node_sets(work, repo) if word in n[0]]
     whole = [s for s in sets(work, "core") if s[0] == WHOLE] if repo != "core" and not word else []
     for name, top, modules in sets(work, repo) + whole:
@@ -221,6 +226,8 @@ def test(repo, work, word=""):
             f"{sum(t['skipped'] for t in totals.values())} skipped")
     if failures:
         run.seal("\n\n".join(failures))
+    if pictures:
+        run.seal_pictures(repo, drawn, "" if pictures == "1" else pictures)
     return 1 if failures else 0
 
 

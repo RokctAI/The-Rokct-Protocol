@@ -42,6 +42,8 @@ python3 tools/sdk_tests/ask.py --server pay core --ref pay=my-branch
 - Name whole repos: agent, commerce, control, core, corporate, designer, hardware, pay, plugins, productivity, Users, zones,
   or `all`. It runs every `<sdk>/pulsar/*tests` and every `<sdk>/nextjs/tests` in them, each in processes of its own.
 - `--test wallet` runs only the test files whose path holds that word.
+- `--pictures` also brings back the PNGs that the tests write into the folder `RENDER_DIR` names, such as an invoice as a picture
+  (pay `erp/pulsar/ported_tests/test_print_picture.py`).
 - The old `frappe/` trees are left out: their tests check code that is no longer in use.
 - A folder with test files in which no test runs counts as a failure.
 
