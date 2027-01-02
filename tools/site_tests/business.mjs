@@ -406,14 +406,18 @@ if (size === "phone" && fs.existsSync(words)) {
   });
   // No Sticks server here, so no suggestions of its own: the record's answers, the questions and Finish, on the real server.
   if (setsUp) await part("setting up the business", c, async () => {
-    const q = c.page, save = () => c.press("Save"), line = (name) => q.locator("button.setup-line", { hasText: name });
+    const q = c.page, save = () => c.press("Save"), line = (name) => q.locator("button.setup-line").filter({ has: q.getByText(name, { exact: true }) });
     await c.open("/handson"); await c.sees(/Set up this business\s+9 needed answers are left/, "the home says what the plan still needs"); await q.getByRole("link", { name: "Set up", exact: true }).click(); await c.at("/handson/setup", "and opens the questions");
     await c.sees("0 of 9 answered", "nothing is answered yet"); await c.sees("Blue Door", "its own name is suggested"); await c.sees("Suggestion, from your business details", "and says where that comes from"); await c.looks("set-up");
     await c.press("These suggestions are all right"); await c.sees("2 of 9 answered", "what its record knows is confirmed at one press");
-    for (const [i, name] of ["Primary Base", "Industry", "Vision Statement", "Core Value Proposition", "Primary Products", "Customer Segments", "Growth Strategy"].entries()) { await line(name).click(); await q.fill("textarea[name=answer]", `Made up words on ${name}`); await save(); if (i < 6) await c.sees(`${i + 3} of 9 answered`, `${name} is answered`); }
+    await c.sees("How do new customers find you, and how will you get more of them?", "the questions are in plain words"); check(!/acquisition|value statement|jurisdiction|venture/i.test(await c.text()), "and none in words that nobody uses"); await c.looks("set-up-plain-questions");
+    for (const [i, name] of ["Where you work from", "Kind of business", "Your dream", "Why people buy from you", "What you sell", "Your customers", "How customers find you"].entries()) { await line(name).click(); await q.fill("textarea[name=answer]", `Made up words on ${name}`); await save(); if (i < 6) await c.sees(`${i + 3} of 9 answered`, `${name} is answered`); }
     await c.sees("What you confirmed becomes your plan", "with the last one it can be finished"); await c.open("/handson/setup"); await c.sees("What you confirmed becomes your plan", "what was confirmed is kept by the server"); await c.looks("set-up-answered");
     await c.press("Finish"); await c.sees("Your plan stands. You can change an answer here.", "the plan stands"); await c.open("/handson/setup"); await c.sees("Your plan stands.", "and still stands when the page is opened again");
-    await q.locator("summary", { hasText: "In your plan" }).click(); await line("Industry").click(); await q.fill("textarea[name=answer]", "Coffee and cake"); await save(); await c.sees("Coffee and cake", "an answer of the plan is changed"); await c.looks("set-up-done");
+    await q.locator("summary", { hasText: "In your plan" }).click(); await line("Kind of business").click(); await c.sees("For example: Baking and catering", "each question has an example"); await q.fill("textarea[name=answer]", "Coffee and cake"); await save(); await c.sees("Coffee and cake", "an answer of the plan is changed"); await c.looks("set-up-done");
+    await c.ctx.addCookies([{ name: "rk-lang", value: "af", url: q.url() }]); await c.open("/handson/setup"); await q.locator("summary", { hasText: "In jou plan" }).click(); await c.sees("Hoe kliënte jou vind", "who reads Afrikaans gets the questions in it"); await c.sees("Coffee and cake", "with the same answers under them");
+    await line("Soort besigheid").click(); await q.fill("textarea[name=answer]", "Koffie en koek"); await q.getByRole("button", { name: "Stoor", exact: true }).click(); await c.sees("Koffie en koek", "and can answer there"); check(!/Kind of business|About your business/.test(await c.text()), "the page stays in Afrikaans after that");
+    await c.ctx.addCookies([{ name: "rk-lang", value: "en", url: q.url() }]);
     await c.open("/handson"); await q.waitForTimeout(800); check(!/needed answers? (is|are) left/.test(await c.text()), "and the home asks no more");
   });
   await c.ctx.close(); }
