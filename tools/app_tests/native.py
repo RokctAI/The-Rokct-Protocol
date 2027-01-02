@@ -80,11 +80,13 @@ def open_it(work, sdk):
     subprocess.run(["adb", "shell", f"rm -rf {PICTURES}; mkdir -p {PICTURES}"], check=False, capture_output=True)
     subprocess.run(["adb", "logcat", "-G", "8M"], check=False, capture_output=True)
     subprocess.run(["adb", "logcat", "-c"], check=False, capture_output=True)
-    code = gradle(folder, "connectedDebugAndroidTest")
+    code = gradle(folder, "--continue", "connectedDebugAndroidTest")  # one app's failure leaves the next one its turn
     log = subprocess.run(["adb", "logcat", "-d", "-v", "tag"], capture_output=True, text=True, errors="replace").stdout.splitlines()
     facts = [line for line in log if line.startswith("I/FACT")]
     counts, failed = {"passed": 0, "failed": 0, "skipped": 0}, []
-    for path in glob.glob(os.path.join(folder, "app", "build", "outputs", "androidTest-results", "**", "*.xml"), recursive=True):
+    # Of every app in that project: one may stand elsewhere in the SDK's repo, like Sticks Helper beside agent's dart.
+    repo = os.path.join(work, run.SDKS[sdk].split("/")[0])
+    for path in glob.glob(os.path.join(repo, "**", "build", "outputs", "androidTest-results", "**", "*.xml"), recursive=True):
         for case in ET.parse(path).getroot().iter("testcase"):
             bad = case.find("failure") if case.find("failure") is not None else case.find("error")
             kind = "failed" if bad is not None else "skipped" if case.find("skipped") is not None else "passed"
