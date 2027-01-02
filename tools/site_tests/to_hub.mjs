@@ -14,9 +14,13 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 // Loaded into the site's server for the tests: what it asks the platform goes to the made-up one, and nothing else
-// leaves this computer. The funding list is made up: a tender, one whose name is only the buyer's number, and a letter
-// about a tender that is over. Other reads (releases) fail, as they do on a bad day.
+// leaves this computer, whether it is asked with fetch or with Node's own http (as axios does). The funding list is made up:
+// a tender, one whose name is only the buyer's number, and a letter about a tender that is over. Other reads (releases) fail,
+// as they do on a bad day.
 import fs from "node:fs";
+import http from "node:http";
+import https from "node:https";
+import { syncBuiltinESMExports } from "node:module";
 
 const real = globalThis.fetch;
 // The visits move the site's clock on by writing milliseconds into this file: ten minutes of being signed in, at once.
@@ -45,3 +49,25 @@ globalThis.fetch = async (input, init = {}) => {
   if (/^(localhost|127\.0\.0\.1)$/.test(url.hostname)) return real(input, init);
   throw new TypeError(`not in a test: ${url.hostname}`);
 };
+
+const HERE = /^(localhost|127\.0\.0\.1|\[?::1\]?)$/, OURS = /(^|\.)usesticks\.com$/;
+const plain = http.request, hub = new URL(HUB);
+const asked = (args) => {
+  const [first, second] = args;
+  const from = typeof first === "string" || first instanceof URL ? new URL(first) : null;
+  const options = { ...(from ? { protocol: from.protocol, hostname: from.hostname, port: from.port, path: from.pathname + from.search } : first), ...(from && typeof second === "object" ? second : {}) };
+  return [options, args.find((a) => typeof a === "function")];
+};
+for (const module of [http, https]) {
+  module.request = (...args) => {
+    const [options, done] = asked(args), host = String(options.hostname ?? options.host ?? "localhost").replace(/:\d+$/, "");
+    if (OURS.test(host)) {
+      const headers = { ...options.headers, "x-test-host": host };
+      return plain({ method: options.method, path: options.path, headers, protocol: "http:", hostname: hub.hostname, port: hub.port }, done);
+    }
+    if (HERE.test(host)) return plain(...args);
+    throw new TypeError(`not in a test: ${host}`);
+  };
+  module.get = (...args) => { const r = module.request(...args); r.end(); return r; };
+}
+syncBuiltinESMExports();

@@ -22,6 +22,10 @@ python3 tools/sdk_tests/ask.py --site sticks-web --ref agent=my-branch --ref Use
 - It runs every night on main (`ask.py --nightly`). A website's own pull requests run it too, once its repo calls
   `site-tests.yml`.
 
+- `--site supacharge-web` uses supacharge.school as it is: "Opening soon", the open pages, every link. `--site
+  supacharge-web-open` opens its doors first (`OPENED` in `sites.py`) and signs up a pupil, a parent and somebody of 18 against
+  the real server with a made-up school (`school_server.py`), up to the parent's page and a forgotten password. It isn't part
+  of the nightly run before opening day.
 - A picture with real amounts, which this public repo must not hold: put it in `.rokct/site_pictures/` of the SDK repo's branch
   for that run. Every `*.html` there (an email) is drawn at phone size, and `card.json` is what `/card` then shows. They come
   back sealed as `shown-*.png`. Take the folder out again before the branch is merged.
@@ -29,6 +33,7 @@ python3 tools/sdk_tests/ask.py --site sticks-web --ref agent=my-branch --ref Use
 What is in it:
 
 - `usesticks.mjs`: the visits, for sticks-web. Each check has a name that says what should be true.
+- `supacharge.mjs`, `school_server.py`: the visits of supacharge.school, and its school.
 - `polaris.mjs`: the visits, for polaris-web: it offers nothing without a registration number. `polaris-web-open` builds it with a made-up one.
 - `known.json`: checks that fail today, by the start of their name, with where the mending waits. The nightly run fails when
   one of them passes: take the line out then. Never put a new failure in it without an item on the agent queue.
