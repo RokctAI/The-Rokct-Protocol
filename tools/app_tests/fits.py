@@ -42,8 +42,15 @@ def fit(work, app):
     folder = os.path.join(work, app)
     env = {k: v for k, v in os.environ.items() if k not in ("SEAL_CERT", "GH_TOKEN")}
     try:
-        done = subprocess.run(apps.compose(folder), cwd=folder, env=env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
-                              stderr=subprocess.STDOUT, timeout=MINUTES * 60)
+        done = subprocess.run(
+            apps.compose(folder),
+            cwd=folder,
+            env=env,
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            timeout=MINUTES * 60,
+        )
     except subprocess.TimeoutExpired:
         return f"not done after {MINUTES} minutes"
     except OSError as e:
@@ -64,12 +71,19 @@ def main():
     work = os.path.abspath(sys.argv[1])
     here = [app for app in apps.APPS if os.path.isdir(os.path.join(work, app))]
     with concurrent.futures.ThreadPoolExecutor(4) as pool:
-        found = {app: why for app, why in zip(here, pool.map(lambda app: fit(work, app), here)) if why}
+        found = {
+            app: why
+            for app, why in zip(here, pool.map(lambda app: fit(work, app), here))
+            if why
+        }
     for app, why in found.items():
         print(f"== {app}\n{why}\n")
     if found:
         print(HOW + "\n")
-    print(f"{len(here)} apps, {len(found)} can't be put together" + (": " + " ".join(found) if found else ""))
+    print(
+        f"{len(here)} apps, {len(found)} can't be put together"
+        + (": " + " ".join(found) if found else "")
+    )
     return 1 if found or not here else 0
 
 

@@ -417,7 +417,11 @@ def made_for_this_site(sdks):
 
 def keep_only_named_files(cache, block):
     """Takes every file out of an SDK's cache that its block doesn't install."""
-    named = [os.path.normpath(i["from"]) for i in block.get("installs") or [] if isinstance(i, dict) and i.get("from")]
+    named = [
+        os.path.normpath(i["from"])
+        for i in block.get("installs") or []
+        if isinstance(i, dict) and i.get("from")
+    ]
     named += ["install.py", "manifest.json", "LICENSE"]
     for root, _, files in os.walk(cache, topdown=False):
         for name in files:
@@ -871,7 +875,9 @@ def resolve_composer_config():
     text = None
     if core is not None and hasattr(core, "NEXTJS_COMPOSER_TEMPLATES_REL"):
         if name and not name.endswith("_web"):
-            text, _ = core.fetch_composer_template(f"{name}_web", PROJECT_ROOT, COMPOSER_TEMPLATES_REL)
+            text, _ = core.fetch_composer_template(
+                f"{name}_web", PROJECT_ROOT, COMPOSER_TEMPLATES_REL
+            )
         if text is not None:
             return write_composer_json(f"{name}_web", text)
         written = core.resolve_composer_config(
@@ -1131,7 +1137,11 @@ def main():
 
     resolve_and_cache_sdks(sdks_to_install)
     sdks_to_install = made_for_this_site(sdks_to_install)
-    all_enabled_sdks = [s for s in all_enabled_sdks if s in sdks_to_install or not s.get("own_block_only")]
+    all_enabled_sdks = [
+        s
+        for s in all_enabled_sdks
+        if s in sdks_to_install or not s.get("own_block_only")
+    ]
 
     # Fail fast, before any installer touches the host.
     check_sdk_requires(sdks_to_install, all_enabled_sdks)

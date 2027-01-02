@@ -186,7 +186,9 @@ def gate_sentences(args) -> int:
             heard = [
                 meter.hear(x[max(0, a - HEAR_PAD) : b + HEAR_PAD], SR, s, w)
                 for (a, b), s, w in zip(
-                    spans, it["sentences"], it.get("sentence_wild") or [None] * len(spans)
+                    spans,
+                    it["sentences"],
+                    it.get("sentence_wild") or [None] * len(spans),
                 )
             ]
             asr_ok = len(heard) == len(picks) and qc.heard_by_sentence(heard, asr_allow)
