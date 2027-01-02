@@ -34,6 +34,8 @@ const holds = fs.existsSync(`${process.env.SITE_FOLDER}/app/(auth)/signed-out.ts
 const delivers = fs.existsSync(`${process.env.SITE_FOLDER}/app/handson/plan/delivery`);
 // The panes of the signed-in pages came with agent_sdk 1.59.0.
 const panes = fs.existsSync(`${process.env.SITE_FOLDER}/app/handson/panes.ts`);
+// Set up this business came with agent_sdk 1.60.0 (agent queue item 1269).
+const setsUp = fs.existsSync(`${process.env.SITE_FOLDER}/app/handson/setup/page.tsx`);
 fs.mkdirSync(OUT, { recursive: true });
 
 const results = [];
@@ -450,6 +452,42 @@ for (const size of [SIZE]) {
     await box("password").fill("New-pass-22"); await box("code").fill(`${next.slice(0, 3)} ${next.slice(3)}`); await press("Save new password"); await v.sees("Your new password is saved", "forgotten password: a code typed with a space is right"); await v.looks("forgotten password saved");
     await v.page.locator("a.sx-reset-done").click(); await v.lands("/login", "forgotten password: on to the sign-in, not signed in by itself"); await v.signIn("ann@made.example", "right-password"); await v.sees("That email and password don't match.", "forgotten password: the old one no longer works");
     await v.signIn("ann@made.example", "New-pass-22"); await v.lands("/handson", "forgotten password: the new one signs in");
+  });
+  // The questions of the plan, as in the app: nothing counts before the owner says so, and nothing waits for a suggestion on its way.
+  if (setsUp) await part(size, "setting up a business", async (v) => {
+    const press = (name) => v.page.getByRole("button", { name, exact: true }).click(), sent = async (cmd) => (await asked(`api.sticks.${cmd}`)).length;
+    const card = (name) => v.page.getByRole("article", { name, exact: true }), line = (name) => v.page.locator("button.setup-line", { hasText: name });
+    const menu = v.page.locator(size === "phone" ? ".panel-sheet" : "aside").getByRole("link", { name: "Set up this business" }), opensMenu = async () => { if (size === "phone") await v.page.locator(".panel-bar").getByRole("button", { name: "Business" }).click(); };
+    await hub("/__set", { setup: {} }); await v.open("/login"); await v.signIn("ann@made.example", "right-password"); await v.lands("/handson", "set up: the owner signs in");
+    await v.sees(/Set up this business\s+3 answers to confirm/, "set up: the home says that answers wait"); await v.looks("home of a new business"); await opensMenu(); await menu.first().waitFor(); check(true, `${size}: set up: and the menu has it`); await menu.first().click(); await v.lands("/handson/setup", "set up: the menu opens the page");
+    await v.sees("Sunny Shop", "set up: it names the business"); await v.sees("You wrote this in 2024, so count again.", "set up: an answer that may be old stands first"); await v.sees("0 of 4 answered", "set up: a suggestion is no answer"); await v.sees("Suggestion, from your business details", "set up: the record's own answer says where it comes from");
+    await v.sees("Suggestion, from your chats with your Sticks", "set up: suggestions come by themselves"); check(await v.page.getByRole("button", { name: "Finish", exact: true }).isDisabled(), `${size}: set up: Finish waits for what is needed`); await v.looks("set up this business");
+    check(await sent("confirm_plan_answers") === 0, `${size}: set up: nothing was confirmed by itself`); const raw = await v.page.content(); check(!/may_suggest|"known"/.test(raw), `${size}: set up: what goes to the Sticks server isn't in the page`);
+    await card("Headcount").getByRole("button", { name: "Change" }).click(); await v.page.fill("textarea[name=answer]", "  "); await press("Save"); await v.sees("Write your answer first.", "set up: an empty answer isn't sent"); check(await sent("confirm_plan_answers") === 0, `${size}: set up: and the server isn't asked`); await v.looks("set up changing an answer");
+    await v.page.fill("textarea[name=answer]", "5 bakers and a driver"); await press("Save"); await v.sees("1 of 4 answered", "set up: a changed answer counts"); check(!(await v.text()).includes("You wrote this in 2024"), `${size}: set up: and no longer waits`);
+    await v.page.locator("summary", { hasText: "People" }).click(); await v.sees("Ann Botha, all of it", "set up: ready answers open by their section"); await v.looks("set up ready answers"); await press("These are all right"); await v.page.locator("summary", { hasText: "People" }).waitFor({ state: "detached" }); check(true, `${size}: set up: all of a section at one press`);
+    // A suggestion that takes long holds nothing up, and doesn't come over what was typed meanwhile.
+    await v.page.locator("summary", { hasText: "For later" }).click(); await card("Growth").getByRole("button", { name: "Leave out" }).click(); await card("Growth").waitFor({ state: "detached" }); check(true, `${size}: set up: a suggestion is left out`);
+    await hub("/__set", { ideasTake: 5000, ideas: { vision_statement: { answer: "A made-up idea", from: "idea" }, key_competitors: { answer: "The mill on Main Road", from: "chat" } } }); await v.page.waitForTimeout(600); await press("Suggest answers"); const from = Date.now();
+    await line("Vision").click(); await v.page.fill("textarea[name=answer]", "The bakery of every school in town"); await press("Save"); await v.sees("2 of 4 answered", "set up: an answer goes through while suggestions are on their way"); check(Date.now() - from < 4500, `${size}: set up: without waiting for them`, `${Date.now() - from} ms`);
+    await v.sees("The mill on Main Road", "set up: and they still come"); check(!(await v.text()).includes("A made-up idea"), `${size}: set up: none of them over the owner's own words`); await v.looks("set up for later");
+    await hub("/__set", { ideasTake: 0, ideasLeft: 0 }); await press("Suggest answers"); await v.sees("That's enough suggestions for today.", "set up: a day has an end to them");
+    await press("These suggestions are all right"); await v.sees("What you confirmed becomes your plan", "set up: with the last needed answer it can be finished"); await v.looks("set up ready to finish");
+    await press("Finish"); await v.sees("Your plan stands. You can change an answer here.", "set up: the plan stands"); check(!(await v.page.getByRole("button", { name: "Finish", exact: true }).count()), `${size}: set up: and Finish is gone`); await v.looks("set up finished");
+    await v.page.locator("summary", { hasText: "In your plan" }).click(); await line("Headcount").click(); await v.page.fill("textarea[name=answer]", "6 bakers"); await press("Save"); await v.sees("6 bakers", "set up: an answer of the plan can be changed"); check((await hub("/__state", { key: "setup" })).questions.find((q) => q.key === "headcount").answer === "6 bakers", `${size}: set up: and goes straight into it`);
+    await v.open("/handson"); await v.page.waitForTimeout(600); check(!/Set up this business\s+\d/.test(await v.page.locator(".home-team").first().innerText()), `${size}: set up: the home no longer asks`);
+    await v.open("/handson/setup"); await v.page.locator("summary", { hasText: "For later" }).click(); await card("Competitors").getByRole("button", { name: "That's right" }).click(); await card("Competitors").waitFor({ state: "detached" });
+    await line("Growth").click(); await v.page.fill("textarea[name=answer]", "One more van"); await press("Save"); await v.page.locator("summary", { hasText: "For later" }).waitFor({ state: "detached" }); await v.page.waitForTimeout(600); await opensMenu(); check(!(await menu.count()), `${size}: set up: with every answer there it leaves the menu`);
+    await v.ctx.clearCookies(); await v.open("/handson/setup"); await v.lands("/login", "set up: signed out: asks to sign in"); const no = await v.page.evaluate(async () => (await fetch("/handson/setup/suggestions", { method: "POST", headers: { "content-type": "application/json" }, body: "{}", redirect: "manual" })).status); check([0, 307, 401].includes(no), `${size}: set up: signed out, nobody asks for suggestions`, no);
+  });
+  if (setsUp) await part(size, "setting up a business, for somebody who isn't the owner", async (v) => {
+    await hub("/__set", { setup: {} }); await hub("/", { cmd: "api.user.accept_invite", payload: { key: "sunny.made-up-secret", name: "Lerato Moloi", password: "Lerato-pass-1" } });
+    await v.open("/login"); await v.signIn("lerato@made.example", "Lerato-pass-1"); await v.lands("/handson", "set up: a member signs in"); await v.page.waitForTimeout(800); check(await v.page.locator("a[href='/handson/setup']").count() === 0, `${size}: set up: a member has none of it on the home or in the menu`);
+    await v.open("/handson/setup"); await v.sees("Only the owner of a business sets it up.", "set up: a member who types the address reads why"); check(!/Ann Botha, all of it|4 bakers/.test(await v.page.content()), `${size}: set up: and reads no answer`); const before = (await asked("/internal/plan-suggestions")).length;
+    await v.page.evaluate(() => fetch("/handson/setup/suggestions", { method: "POST", headers: { "content-type": "application/json" }, body: "{}" })); check((await asked("/internal/plan-suggestions")).length === before, `${size}: set up: a member uses up no suggestions`);
+  });
+  if (setsUp) await part(size, "setting up a business, on an older server", async (v) => {
+    await v.open("/login"); await v.signIn("ann@made.example", "right-password"); await v.lands("/handson", "set up: signs in at an older server"); await v.page.waitForTimeout(800); check(await v.page.locator("a[href='/handson/setup']").count() === 0, `${size}: set up: nothing of it shows there`);
   });
   await part(size, "the people of a business", async (v) => {
     const press = (name) => v.page.getByRole("button", { name, exact: true }).click(), sent = async (cmd) => (await asked(`api.sticks.${cmd}`)).length;
