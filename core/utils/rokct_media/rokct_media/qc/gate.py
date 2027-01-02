@@ -143,6 +143,20 @@ def pick(
     return None, 0
 
 
+def heard_by_sentence(heard: list[dict], allow: int) -> bool:
+    """The whole-clip ASR check a second time, on the finished clip cut at its
+    joins (Meter.hear per sentence). Over minutes of one clip the ASR settles
+    into a way of writing and carries one guess through ("sin2 x" for "sine
+    squared x", "thirds" for "surds"), so a clip whose every sentence is right
+    was refused. Same allowance as the whole clip, and no number, sign or
+    letter may be wrong in any sentence."""
+    return (
+        bool(heard)
+        and all(h["numbers_ok"] for h in heard)
+        and sum(h["err"] for h in heard) <= allow
+    )
+
+
 def final_gate(
     m: dict,
     duration_s: float,

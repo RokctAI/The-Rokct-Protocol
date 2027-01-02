@@ -49,9 +49,13 @@ from . import gate as qc
 from .checks import PACE_TOL_WPM, PACE_WPM, clip_checks, timings
 from .meter import Meter
 
+# Around a sentence cut from the finished clip: half of the shortest pause.
+HEAR_PAD = int(0.1 * SR)
+
 
 def gate_sentences(args) -> int:
-    """Kept in step with factory voice_batch/qc.py main() as of 2026-11-20."""
+    """Kept in step with factory voice_batch/qc.py main() as of 2026-11-20,
+    but for the second hearing by sentence (gate.heard_by_sentence)."""
     import numpy as np
     import soundfile as sf
 
@@ -149,7 +153,8 @@ def gate_sentences(args) -> int:
             x, sr = sf.read(b["path"])
             assert sr == SR, "unexpected sample rate"
             arrays.append(x)
-        y, pauses = stitch(arrays)
+        spans: list[tuple[int, int]] = []
+        y, pauses = stitch(arrays, spans=spans)
         y = normalise(y).astype(np.float32)
         dst = work / "final" / it["final_wav"]
         dst.parent.mkdir(parents=True, exist_ok=True)
@@ -175,10 +180,20 @@ def gate_sentences(args) -> int:
             asr_allow = sum(b["err"] for b, t in zip(picks, tiers) if t == 3) + max(
                 2, len(picks) // 8
             )
+        asr_ok, heard = fm["err"] <= asr_allow, []
+        if not asr_ok and args.near_miss_words:
+            # Heard again from the same finished clip, one sentence at a time.
+            heard = [
+                meter.hear(x[max(0, a - HEAR_PAD) : b + HEAR_PAD], SR, s, w)
+                for (a, b), s, w in zip(
+                    spans, it["sentences"], it.get("sentence_wild") or [None] * len(spans)
+                )
+            ]
+            asr_ok = len(heard) == len(picks) and qc.heard_by_sentence(heard, asr_allow)
         gate = {
             "f0": lo <= fm["f0"] <= hi,
             "similarity": fm["res"] >= thr,
-            "asr": fm["err"] <= asr_allow,
+            "asr": asr_ok,
             "tail": qc.tail_ok(fm["tail_db"]),
             **cgate,
         }
@@ -200,6 +215,8 @@ def gate_sentences(args) -> int:
                 "near_miss_sentences": [k for k, t in enumerate(tiers, 1) if t == 3],
                 "asr_word_errors": fm["err"],
                 "asr_transcript": fm["transcript"],
+                # Only when the clip was heard again sentence by sentence.
+                **({"asr_sentence_errors": [h["err"] for h in heard]} if heard else {}),
                 "tail_db": fm["tail_db"],
                 "rms_dbfs": round(float(20 * np.log10(np.sqrt(np.mean(x**2)))), 2),
                 "peak": round(float(np.max(np.abs(x))), 4),
@@ -234,7 +251,8 @@ def gate_sentences(args) -> int:
         results.append(r)
         print(
             f"segment {it['id']}: {r['status']} dur={dur}s f0={fm['f0']} sim={fm['res']} (>= {thr}) "
-            f"asr_errors={fm['err']} tail={fm['tail_db']} wpm={tm['wpm']} checks={cm} seeds={r['seeds']}",
+            f"asr_errors={fm['err']} by_sentence={sum(h['err'] for h in heard) if heard else '-'} "
+            f"tail={fm['tail_db']} wpm={tm['wpm']} checks={cm} seeds={r['seeds']}",
             flush=True,
         )
     rpath.write_text(json.dumps(sorted(rejected), indent=1), encoding="utf-8")
