@@ -259,12 +259,12 @@ if (await t.signIn(THANDI)) {
     await t.sees("R2,300.00", "saved again, the server says the same total"); await t.sees("Before VAT", "with the VAT apart"); check(!/before you added your VAT number/.test(await t.text()), "and the warning is gone");
     await t.open("/handson/business");
     if (await p.getByRole("button", { name: "Change the number or the day", exact: true }).count()) { // with erp_sdk's website part 1.16.0
-      await t.press("Change the number or the day"); await p.fill("#vat-from", "2099-01-01"); await t.looks("business-vat-day"); await t.press("Save");
+      await t.press("Change the number or the day"); await p.fill("#vat-from", new Date(Date.now() + 2 * 864e5).toISOString().slice(0, 10)); await t.looks("business-vat-day"); await t.press("Save");
       await t.sees("go by it from now on", "the day of the registration is saved"); await t.sees("Registered for VAT since", "and shown"); await t.looks("business-vat-since");
       await t.open(old); await t.sees("isn't registered for VAT for that day", "a draft of before that day says that it has VAT"); await t.looks("quote-before-vat-day");
       await p.getByRole("link", { name: "Change", exact: true }).click(); await t.at(/edit$/, "it opens to be changed"); check(!/Before VAT/.test(await t.text()), "no VAT is added for a day before it"); await t.press("Save");
-      await t.sees("There is no VAT on this.", "saved again, it has none"); check(!/isn't registered for VAT for that day/.test(await t.text()), "and the warning is gone");
-      await t.open("/handson/business"); await t.press("Change the number or the day"); await p.fill("#vat-from", ""); await t.press("Save"); await t.sees("go by it from now on", "the day can be taken off again"); check(!/Registered for VAT since\s+1 January/.test(await t.text()), "and is gone");
+      await t.sees("Saved.", "it is saved again"); check(!/Before VAT/.test(await t.text()) && /Total\s+R2,000\.00/.test(await t.text()), "and has no VAT any more"); check(!/isn't registered for VAT for that day/.test(await t.text()), "and the warning is gone");
+      await t.open("/handson/business"); await t.press("Change the number or the day"); await p.fill("#vat-from", ""); await t.press("Save"); await t.sees("go by it from now on", "the day can be taken off again"); check(!/Registered for VAT since/.test(await t.text()), "and is gone");
     }
     await t.press("We're not registered any more"); await t.picture("business-off"); await t.press("Take the number off"); await t.sees("have no VAT on them from now on", "the number can be taken off"); await t.sees("none yet", "and is gone");
   });
