@@ -86,6 +86,7 @@ const records = (process.env.SITE_SDKS ?? "").split(" ").includes("hrms_sdk") ? 
 const bank = fs.existsSync(`${process.env.SITE_FOLDER}/app/handson/business/bank-account.tsx`);
 const logos = fs.existsSync(`${process.env.SITE_FOLDER}/app/handson/business/logo.tsx`); // and for its logo
 const paperLine = fs.existsSync(`${process.env.SITE_FOLDER}/app/handson/business/paper-line.tsx`); // and for the line at the foot of its papers
+const undo = fs.readFileSync(`${process.env.SITE_FOLDER}/app/handson/books/kinds.ts`, "utf8").includes("take_back"); // and for what was written down by mistake on an invoice
 const setsUp = fs.existsSync(`${process.env.SITE_FOLDER}/app/handson/setup/page.tsx`); // and for the questions of its plan
 const bring = fs.existsSync(`${process.env.SITE_FOLDER}/app/handson/bring`); // the same, for the lists of another system
 // The day n days from now in South Africa, where the made-up businesses are.
@@ -164,6 +165,15 @@ if (await t.signIn(THANDI)) {
     await t.open("/handson/customers/Zanele%20Dube"); await t.sees("zanele@made.example", "and kept with the customer"); await t.looks("customer");
     await t.open("/handson/invoices/new"); await p.getByRole("combobox", { name: "Customer" }).fill("Gone Again"); await p.getByRole("option", { name: /new customer/ }).click(); await p.getByRole("combobox", { name: "What for" }).fill("Tart"); await p.fill("#price-0", "80"); await t.press("Save as a draft");
     await t.at(/^\/handson\/invoices\/SINV/, "a mistake can be made"); await t.press("Remove"); await p.locator(".work-ask").getByRole("button", { name: "Remove" }).click(); await t.at("/handson/invoices", "and a draft can be removed"); await t.sees("Removed.", "it says so");
+  });
+  if (undo) await part("an invoice marked as paid by mistake", t, async () => {
+    await t.open("/handson/invoices/new"); await p.getByRole("combobox", { name: "Customer" }).fill("Wrong Name"); await p.getByRole("option", { name: /new customer/ }).click(); await p.getByRole("combobox", { name: "What for" }).fill("Tart"); await p.fill("#price-0", "80"); await t.press("Save as a draft");
+    await t.at(/^\/handson\/invoices\/SINV/, "an invoice is made"); const draft = await t.text(); check(!/Take it back|Take off the payment/.test(draft), "a draft has nothing to take back");
+    await t.press("Confirm without sending"); await t.press("Confirm"); await t.sees("Unpaid", "confirmed, it waits for its money"); await t.press("Mark as paid"); await t.press("Save the payment"); await t.sees(/\bPaid\b/, "it is marked as paid");
+    const ask = p.locator(".work-ask"); await t.press("Take off the payment"); await t.sees(/The payment of R\s?80.00 comes off/, "it asks first, and names the payment"); await t.picture("invoice-payment-off"); await ask.getByRole("button", { name: "Take it off" }).click();
+    await t.sees("Unpaid", "then it is owed again"); await t.sees("The payment is off. It is owed again.", "and it says so");
+    await t.press("Mark as paid"); await t.press("Save the payment"); await t.sees(/\bPaid\b/, "paid once more"); await t.press("Take it back"); await t.sees("No money moves", "taking all of it back asks first, and says that no money moves"); await t.picture("invoice-take-back"); await ask.getByRole("button", { name: "Take it back" }).click();
+    await t.sees("Taken back. It stays in your books as cancelled.", "it is taken back"); await t.sees("Cancelled", "and stays as cancelled"); check(!(await p.getByRole("button", { name: /Mark as paid|Take it back/ }).count()), "with nothing left to press"); await t.looks("invoice-taken-back");
   });
   await part("products", t, async () => {
     await t.open("/handson/products/new"); await p.fill("#title", "Rusks"); await p.fill("#price", "45"); await t.press("Save"); await t.sees("R45.00", "a product is saved with its price");
