@@ -211,7 +211,9 @@ def brand_block(manifest):
     block = (manifest.get("brands") or {}).get(brand) if brand else None
     if not isinstance(block, dict):
         return {}
-    installs = [dict(e, replaces=True) for e in block.get("installs", []) if isinstance(e, dict)]
+    installs = [
+        dict(e, replaces=True) for e in block.get("installs", []) if isinstance(e, dict)
+    ]
     return dict(block, installs=installs)
 
 

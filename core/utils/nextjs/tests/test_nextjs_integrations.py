@@ -28,9 +28,15 @@ import os
 import tempfile
 import unittest
 
-BASE = os.path.join(os.path.dirname(os.path.abspath(__file__)), os.pardir, "sdk_installer_base.py")
+BASE = os.path.join(
+    os.path.dirname(os.path.abspath(__file__)), os.pardir, "sdk_installer_base.py"
+)
 PAGE = 'import { A } from "./a";\n\nexport const Menu = () => (\n  <Content>\n    <A />\n  </Content>\n);\n'
-IMPORT = {"target": "menu.tsx", "placeholder": 'import { A } from "./a";', "replacement": 'import { B } from "./b";'}
+IMPORT = {
+    "target": "menu.tsx",
+    "placeholder": 'import { A } from "./a";',
+    "replacement": 'import { B } from "./b";',
+}
 USE = {"target": "menu.tsx", "placeholder": "<Content>", "replacement": "    <B />"}
 
 
@@ -47,7 +53,9 @@ class Integrations(unittest.TestCase):
             f.write(PAGE)
 
     def wire(self, **packages):
-        self.base.load_state = lambda: {"packages": {n: {"integrations": e} for n, e in packages.items()}}
+        self.base.load_state = lambda: {
+            "packages": {n: {"integrations": e} for n, e in packages.items()}
+        }
         self.base.resolve_home_sdk = lambda: None
         with contextlib.redirect_stdout(io.StringIO()):
             self.base.update_integrations()
