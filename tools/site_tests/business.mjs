@@ -85,6 +85,7 @@ async function part(name, v, run) {
 const records = (process.env.SITE_SDKS ?? "").split(" ").includes("hrms_sdk") ? ["bills", "bookings", "enquiries", "problems", "stock", "websites"] : [];
 const bank = fs.existsSync(`${process.env.SITE_FOLDER}/app/handson/business/bank-account.tsx`);
 const logos = fs.existsSync(`${process.env.SITE_FOLDER}/app/handson/business/logo.tsx`); // and for its logo
+const addresses = fs.existsSync(`${process.env.SITE_FOLDER}/app/handson/business/address.tsx`); // and for its address and its customers'
 const paperLine = fs.existsSync(`${process.env.SITE_FOLDER}/app/handson/business/paper-line.tsx`); // and for the line at the foot of its papers
 const setsUp = fs.existsSync(`${process.env.SITE_FOLDER}/app/handson/setup/page.tsx`); // and for the questions of its plan
 const bring = fs.existsSync(`${process.env.SITE_FOLDER}/app/handson/bring`); // the same, for the lists of another system
@@ -247,6 +248,21 @@ if (await t.signIn(THANDI)) {
     await p.getByRole("link", { name: "Change", exact: true }).click(); await t.at(/edit$/, "it opens to be changed"); await t.sees("R300.00", "VAT shows while it adds up"); await t.sees("R2,300.00", "and is in the total"); await t.looks("quote-with-vat"); await t.press("Save");
     await t.sees("R2,300.00", "saved again, the server says the same total"); await t.sees("Before VAT", "with the VAT apart"); check(!/before you added your VAT number/.test(await t.text()), "and the warning is gone");
     await t.open("/handson/business"); await t.press("We're not registered any more"); await t.picture("business-off"); await t.press("Take the number off"); await t.sees("have no VAT on them from now on", "the number can be taken off"); await t.sees("none yet", "and is gone");
+  });
+  if (addresses) await part("its address and a customer's", t, async () => {
+    const alert = p.locator("p.work-problem");
+    await t.open("/handson/customers/new"); await p.fill("#title", "Wide Veld Farm"); await p.fill("#address", "Farm 12, Louis Trichardt, 0920"); await t.looks("new-customer-address"); await t.press("Save");
+    await t.at(/^\/handson\/customers\/Wide Veld Farm$/, "a new customer takes an address"); await t.sees("Louis Trichardt", "and their page shows it"); await t.press("Remove"); await p.locator(".work-ask").getByRole("button", { name: "Remove" }).click(); await t.at("/handson/customers", "and goes again with its customer");
+    await t.open("/handson/business"); await p.fill("#vat-number", "4123456789"); await t.press("Save the number"); await t.sees("have VAT on them from now on", "the bakery has VAT again");
+    await t.open("/handson/invoices/new?customer=Baobab%20Lodge"); await p.getByRole("combobox", { name: "What for" }).fill("Wedding cake"); await p.fill("#price-0", "6000"); await p.keyboard.press("Tab"); await t.press("Save as a draft"); await t.at(/^\/handson\/invoices\/SINV/, "a tax invoice above R5,000 is written"); const big = new URL(p.url()).pathname;
+    await t.sees("has to show your address and your customer's", "and says that both addresses are missing"); await t.looks("invoice-no-address");
+    await alert.getByRole("link", { name: "Your address" }).click(); await t.at("/handson/business", "from there the owner finds the box for their own"); await t.sees("Customers see it on your quotes and invoices.", "which says what it is for"); await t.looks("business-address-none");
+    await p.fill("#own-address", "12 Bakery Lane\nMusina\n0900"); await t.press("Save the address"); await t.sees("show your address from now on", "it is saved"); check((await p.inputValue("#own-address")) === "12 Bakery Lane\nMusina\n0900", "a line each, as it was typed", await p.inputValue("#own-address")); await t.looks("business-address");
+    await t.open(big); await t.sees("has to show your customer's address", "the invoice asks only for the customer's now"); await alert.getByRole("link", { name: "Their address" }).click(); await t.at("/handson/customers/Baobab Lodge/edit", "the way to it opens the customer"); await p.fill("#address", "4 River Road\nLouis Trichardt\n0920"); await t.looks("customer-change-address"); await t.press("Save");
+    await t.sees("4 River Road", "the customer's page shows it"); await t.looks("customer-address"); await t.open(big); check(!/A tax invoice above/.test(await t.text()), "and nothing is missing any more");
+    const drawn = p.waitForEvent("download", { timeout: 60000 }); await t.press("Download a picture"); fs.copyFileSync(await (await drawn).path(), `${OUT}/paper-with-addresses-${size}.png`);
+    await t.press("Remove"); await p.locator(".work-ask").getByRole("button", { name: "Remove" }).click(); await t.at("/handson/invoices", "the draft goes");
+    await t.open("/handson/business"); await t.press("We're not registered any more"); await t.press("Take the number off"); await t.sees("have no VAT on them from now on", "and so does the VAT number");
   });
   if (bank) await part("where customers pay", t, async () => {
     await t.open("/handson/business"); await t.sees("Without it your invoices can't say how to pay.", "a business without a bank account reads what that means"); await t.looks("business-bank-none");

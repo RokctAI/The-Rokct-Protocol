@@ -184,6 +184,7 @@ const answers = {
   "api.builder.app_look.get": (p, h) => { whose(h); return S.delivery.on ? { on: true, saved: !!S.look, name: "Sunny Shop", line: "", colour: "#1565C0", text: "#FFFFFF", icon: "logo", letter: "S", longest_name: 22, longest_line: 40,
     apps: [["customer", ""], ["manager", " Manager"], ["driver", " Driver"]].map(([app, more]) => ({ app, more })), colours: ["#1565C0", "#007C89", "#2E7D32", "#5B7F2B", "#C62828", "#AD1457", "#7B3FA0", "#546E7A"].map((colour) => ({ colour, text: "#FFFFFF" })), ...S.look } : { on: false }; },
   "api.builder.app_look.save": (p, h) => { whose(h); if (/uber/i.test(p.name)) return { problem: `“${p.name}” is somebody else's name. Choose one that is yours.` }; S.look = { name: p.name, line: p.line, colour: p.colour, icon: p.icon }; return answers["api.builder.app_look.get"](p, h); },
+  "api.erp.own_address.get": (p, h) => { whose(h); return { address: "12 Made Up Street\nMusina\n0900", can_change: true }; },
   "api.erp.own_logo.get": (p, h) => { whose(h); return { version: "", can_change: true }; },
   "tenant.api.get_subscription_details": () => ({ plan: "Pro (Monthly)", status: "Active", is_free_plan: 0, is_ai: 1, modules: ["rokct"] }),
   // The signed-in home: figures, and the way to the Sticks server.
