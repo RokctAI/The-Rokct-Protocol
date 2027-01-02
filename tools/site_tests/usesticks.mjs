@@ -36,6 +36,8 @@ const delivers = fs.existsSync(`${process.env.SITE_FOLDER}/app/handson/plan/deli
 const panes = fs.existsSync(`${process.env.SITE_FOLDER}/app/handson/panes.ts`);
 // Set up this business came with agent_sdk 1.60.0 (agent queue item 1269).
 const setsUp = fs.existsSync(`${process.env.SITE_FOLDER}/app/handson/setup/page.tsx`);
+// A business can start from a template since agent_sdk 1.64.0.
+const starts = fs.existsSync(`${process.env.SITE_FOLDER}/components/custom/landing/sticks-templates.ts`);
 fs.mkdirSync(OUT, { recursive: true });
 
 const results = [];
@@ -122,6 +124,23 @@ for (const size of [SIZE]) {
     const options = (await v.page.locator("select[name=plan] option").allInnerTexts()).map((t) => t.replace(/\s/g, " "));
     check(JSON.stringify(options) === JSON.stringify(["Basic · R 180/pm", "Pro · R 450/pm", "Team · R 720/pm", "Ultra · R 1 800/pm", "Basic · R 1 800/year", "Pro · R 4 050/year", "Team · R 6 480/year", "Ultra · R 14 400/year"]), `${size}: the sign-up shows the same prices`, options);
     await v.open("/register?plan=Team&coupon=free30"); check(await v.page.inputValue("select[name=plan]") === "Team" && await v.page.inputValue("input[name=voucher_code]") === "FREE30", `${size}: a link picks the plan and fills the coupon`);
+  });
+  if (starts) await part(size, "starting from a template", async (v) => {
+    const start = v.page.locator(".sx-start"), plans = v.page.locator(".sx-template li button"), gets = async () => (await plans.allInnerTexts()).map((t) => t.replace(/\s+/g, " ").trim());
+    await v.open("/"); const card = v.page.locator("#templates"); await card.scrollIntoViewIfNeeded(); await v.page.waitForTimeout(900);
+    const words = await card.innerText(); check(/Runs on any plan\. Operator mode is best on Ultra\./.test(words), `${size}: template: the front page says that any plan does and which is best`, words);
+    await card.screenshot({ path: `${OUT}/template-front-page-${size}.png` });
+    await card.getByRole("link", { name: "Start with this one" }).click(); await v.lands("/register", "template: its button opens the sign-up");
+    check(await start.getByRole("radio", { name: /Start from a template/ }).isChecked(), `${size}: template: and the choice came along`);
+    const month = ["Basic about 1 story a month You run it, your Sticks help", "Pro about 4 stories a month You run it, your Sticks help", "Team about 7 stories a month You run it, your Sticks help", "Ultra about 11 stories a month Your Sticks run it"];
+    check(JSON.stringify(await gets()) === JSON.stringify(month), `${size}: template: what each plan gets, and that only Ultra runs it by itself`, JSON.stringify(await gets()));
+    await plans.nth(3).click(); check(await v.page.inputValue("select[name=plan]") === "Ultra" && await plans.nth(3).getAttribute("aria-pressed") === "true", `${size}: template: a press on a plan picks it`); await v.looks("template sign up");
+    await v.page.selectOption("select[name=plan]", "Ultra (Yearly)"); check((await gets())[3] === "Ultra about 4 stories a month Your Sticks run it", `${size}: template: paid by the year, the year's credits count`, JSON.stringify(await gets()));
+    await v.page.getByRole("radio", { name: "Personal" }).click(); check(!(await start.count()) && !(await plans.count()), `${size}: template: a person is not asked`);
+    // Who has a business is never held up: the form opens on that, with nothing to read in between.
+    await v.open("/register"); check(await start.getByRole("radio", { name: /I have a business/ }).isChecked() && !(await plans.count()), `${size}: template: who has a business goes straight on`); await v.looks("template not chosen");
+    await v.open("/register?template=blog"); await v.fill({ plan: "Pro", company: "Musina News" }); await v.create(); if (!(await v.toPayfast("template: goes to PayFast as any sign-up"))) return;
+    await v.open("/register"); check(await plans.nth(1).getAttribute("aria-pressed") === "true", `${size}: template: back without paying, it is still picked`);
   });
   for (const kind of ["Business", "Personal"]) for (const [plan, amount] of [["Basic", "180.00"], ["Pro", "450.00"], ["Team", "720.00"], ["Ultra", "1800.00"]]) {
     if (size === "computer" && plan !== "Pro") continue;

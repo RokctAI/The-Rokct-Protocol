@@ -23,7 +23,9 @@ const day = (n) => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
 const plan = (name, cost, more = {}) => ({ name, plan_name: name, item: name, cost, currency: "USD", billing_cycle: /Yearly/.test(name) ? "Yearly" : "Monthly",
   billing_interval: "Monthly", trial_period_days: 7, is_free_plan: 0, is_ai: 1, plan_type: "Tenant", plan_category: "rokct", category: "rokct",
   allow_self_subscription: 1, storage_quota_gb: 10, features: ["Unlimited Sticks"], ...more });
-const sold = (name, month, year, more) => [plan(`${name} (Monthly)`, month, { credits_a_month: month * 4, trial_credits: 20, ...more }), plan(`${name} (Yearly)`, year, { credits_a_month: month * 3, trial_credits: 20, ...more })];
+// Each plan's credits a month, paid by the month and by the year, as the live hub tells them since 2026-12-23.
+const CREDITS = { Basic: [300, 250], Pro: [750, 560], Team: [1200, 900], Ultra: [3000, 2000] };
+const sold = (name, month, year, more) => [plan(`${name} (Monthly)`, month, { credits_a_month: CREDITS[name][0], trial_credits: 20, ...more }), plan(`${name} (Yearly)`, year, { credits_a_month: CREDITS[name][1], trial_credits: 20, ...more })];
 // Sunny's own plan as tenant.api.my_plan tells it (agent queue items 349, 706, 835), with made-up amounts: a bigger plan
 // starts today and gets the paid days, a smaller one starts when they end.
 const offer = (name, cycle, price, starts, days_added = 0) => ({ plan: `${name} (${cycle})`, name, cycle, price, credits: 40, storage_gb: 10, tenders: true, delivery: name === "Team", starts, starts_on: starts === "later" ? day(18) : day(0), today: starts === "now" ? price : 0, days_left: 18, days_added, next_payment_on: day(starts === "now" ? 31 + days_added : 18) });
