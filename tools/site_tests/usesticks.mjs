@@ -36,7 +36,7 @@ const delivers = fs.existsSync(`${process.env.SITE_FOLDER}/app/handson/plan/deli
 const panes = fs.existsSync(`${process.env.SITE_FOLDER}/app/handson/panes.ts`);
 // Set up this business came with agent_sdk 1.60.0 (agent queue item 1269).
 const setsUp = fs.existsSync(`${process.env.SITE_FOLDER}/app/handson/setup/page.tsx`);
-// A business can start from a template since agent_sdk 1.64.0.
+// A business can start from a template since agent_sdk 1.65.0.
 const starts = fs.existsSync(`${process.env.SITE_FOLDER}/components/custom/landing/sticks-templates.ts`);
 fs.mkdirSync(OUT, { recursive: true });
 
@@ -128,17 +128,17 @@ for (const size of [SIZE]) {
   if (starts) await part(size, "starting from a template", async (v) => {
     const start = v.page.locator(".sx-start"), plans = v.page.locator(".sx-template li button"), gets = async () => (await plans.allInnerTexts()).map((t) => t.replace(/\s+/g, " ").trim());
     await v.open("/"); const card = v.page.locator("#templates"); await card.scrollIntoViewIfNeeded(); await v.page.waitForTimeout(900);
-    const words = await card.innerText(); check(/Runs on any plan\. Operator mode is best on Ultra\./.test(words), `${size}: template: the front page says that any plan does and which is best`, words);
+    const words = await card.innerText(); check(/Runs on any plan\. Operator mode is best on Team\./.test(words), `${size}: template: the front page says that any plan does and which is best`, words);
     // The line at the top stays in view on the page, and would lie over the picture.
     await v.page.addStyleTag({ content: "header,[class*=top]{visibility:hidden!important}" });
     await card.screenshot({ path: `${OUT}/template-front-page-${size}.png` });
     await card.getByRole("link", { name: "Start with this one" }).click(); await v.lands("/register", "template: its button opens the sign-up");
     check(await start.getByRole("radio", { name: /Start from a template/ }).isChecked(), `${size}: template: and the choice came along`);
-    const month = ["Basic · R 180/pm about 1 story a month You run it, your Sticks help", "Pro · R 450/pm about 4 stories a month You run it, your Sticks help", "Team · R 720/pm about 7 stories a month You run it, your Sticks help", "Ultra · R 1 800/pm about 11 stories a month Your Sticks run it"];
-    check(JSON.stringify(await gets()) === JSON.stringify(month), `${size}: template: what each plan gets, and that only Ultra runs it by itself`, JSON.stringify(await gets()));
+    const month = ["Basic · R 180/pm about 9 stories a month You run it, your Sticks help", "Pro · R 450/pm about 25 stories a month You run it, your Sticks help", "Team · R 720/pm about 20 stories a month Your Sticks run it", "Ultra · R 1 800/pm about 30 stories a month Your Sticks run it"];
+    check(JSON.stringify(await gets()) === JSON.stringify(month), `${size}: template: what each plan gets, and that Team and Ultra run it by themselves`, JSON.stringify(await gets()));
     await plans.nth(3).click(); check(await v.page.inputValue("select[name=plan]") === "Ultra" && await plans.nth(3).getAttribute("aria-pressed") === "true", `${size}: template: a press on a plan picks it`);
     await v.sees("The free days hold 100, so the website may be ready only after them.", "template: what the free days hold is said before anybody pays"); await v.page.evaluate(() => scrollTo(0, 0)); await v.looks("template sign up");
-    await v.page.selectOption("select[name=plan]", "Ultra (Yearly)"); check((await gets())[3] === "Ultra · R 14 400/year about 4 stories a month Your Sticks run it", `${size}: template: paid by the year, the year's credits count`, JSON.stringify(await gets()));
+    await v.page.selectOption("select[name=plan]", "Ultra (Yearly)"); check((await gets())[3] === "Ultra · R 14 400/year about 30 stories a month Your Sticks run it", `${size}: template: paid by the year, the year's credits count`, JSON.stringify(await gets()));
     await v.page.getByRole("radio", { name: "Personal" }).click(); check(!(await start.count()) && !(await plans.count()), `${size}: template: a person is not asked`);
     // Who has a business is never held up: the form opens on that, with nothing to read in between.
     await v.open("/register"); check(await start.getByRole("radio", { name: /I have a business/ }).isChecked() && !(await plans.count()), `${size}: template: who has a business goes straight on`); await v.looks("template not chosen");
