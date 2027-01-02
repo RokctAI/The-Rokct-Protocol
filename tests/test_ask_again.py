@@ -36,13 +36,24 @@ class GitHub:
     """A made-up GitHub: each start makes a run, and a run ends when the test says so."""
 
     def __init__(self):
-        self.heads, self.runs, self.asked = {"pull/7/head": "aaa", "refs/heads/x": "xxx"}, [], []
+        self.heads, self.runs, self.asked = (
+            {"pull/7/head": "aaa", "refs/heads/x": "xxx"},
+            [],
+            [],
+        )
 
     def __call__(self, *args, body=None):
         path = args[-1]
         if path.endswith("/dispatches"):
-            self.runs.append({"id": 100 + len(self.runs), "display_title": f"Calls Check {body['inputs']['tag']}",
-                              "status": "queued", "conclusion": None, "html_url": "url"})
+            self.runs.append(
+                {
+                    "id": 100 + len(self.runs),
+                    "display_title": f"Calls Check {body['inputs']['tag']}",
+                    "status": "queued",
+                    "conclusion": None,
+                    "html_url": "url",
+                }
+            )
             return ""
         if "/commits/" in path:
             self.asked.append(path)
@@ -51,7 +62,9 @@ class GitHub:
             return json.dumps({"workflow_runs": self.runs})
         if "/jobs" in path:
             return json.dumps({"jobs": []})
-        return json.dumps(next(r for r in self.runs if str(r["id"]) == path.rsplit("/", 1)[1]))
+        return json.dumps(
+            next(r for r in self.runs if str(r["id"]) == path.rsplit("/", 1)[1])
+        )
 
 
 class AskAgain(unittest.TestCase):
@@ -59,14 +72,21 @@ class AskAgain(unittest.TestCase):
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
         self.github = GitHub()
-        for patch in (mock.patch.object(ask, "KEYS", folder.name), mock.patch.object(ask, "gh", self.github),
-                      mock.patch.object(ask, "new_key", lambda tag: "cert"), mock.patch.object(ask.time, "sleep", lambda s: None)):
+        for patch in (
+            mock.patch.object(ask, "KEYS", folder.name),
+            mock.patch.object(ask, "gh", self.github),
+            mock.patch.object(ask, "new_key", lambda tag: "cert"),
+            mock.patch.object(ask.time, "sleep", lambda s: None),
+        ):
             patch.start()
             self.addCleanup(patch.stop)
 
     def ask(self, *args):
         out = io.StringIO()
-        with mock.patch.object(sys, "argv", ["ask.py", *args, "--wait", "0"]), contextlib.redirect_stdout(out):
+        with (
+            mock.patch.object(sys, "argv", ["ask.py", *args, "--wait", "0"]),
+            contextlib.redirect_stdout(out),
+        ):
             code = ask.main()
         return code, out.getvalue()
 
@@ -106,7 +126,9 @@ class AskAgain(unittest.TestCase):
 
     def test_a_run_of_over_an_hour_ago_is_not_used(self):
         self.ask(*PR)
-        note = os.path.join(ask.KEYS, next(f for f in os.listdir(ask.KEYS) if f.startswith("look-")))
+        note = os.path.join(
+            ask.KEYS, next(f for f in os.listdir(ask.KEYS) if f.startswith("look-"))
+        )
         os.utime(note, (time.time() - 3700,) * 2)
         self.ask(*PR)
         self.assertEqual(len(self.github.runs), 2)
