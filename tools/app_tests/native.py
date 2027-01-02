@@ -80,7 +80,7 @@ def open_it(work, sdk):
     subprocess.run(["adb", "shell", f"rm -rf {PICTURES}; mkdir -p {PICTURES}"], check=False, capture_output=True)
     subprocess.run(["adb", "logcat", "-G", "8M"], check=False, capture_output=True)
     subprocess.run(["adb", "logcat", "-c"], check=False, capture_output=True)
-    code = gradle(folder, "connectedDebugAndroidTest")
+    code = gradle(folder, "--continue", "connectedDebugAndroidTest")  # one app's failure leaves the next one its turn
     log = subprocess.run(["adb", "logcat", "-d", "-v", "tag"], capture_output=True, text=True, errors="replace").stdout.splitlines()
     facts = [line for line in log if line.startswith("I/FACT")]
     counts, failed = {"passed": 0, "failed": 0, "skipped": 0}, []
