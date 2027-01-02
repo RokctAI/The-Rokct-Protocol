@@ -89,9 +89,98 @@ class AppTests(unittest.TestCase):
             for name, what in open_app.GOOGLE_BLOCKS.items():
                 self.assertEqual([what in line for line in open_app.blocked_by_google(apk(*fine, name, encoding=encoding))], [True])
 
+    def test_an_app_that_speaks_or_listens_says_so_to_android(self):
+        def apk(code, *names, encoding="utf-16-le"):
+            made = io.BytesIO()
+            with zipfile.ZipFile(made, "w") as z:
+                z.writestr("AndroidManifest.xml", b"\x03\x00\x08\x00" + b"\0\0".join(n.encode(encoding) for n in names))
+                z.writestr("classes2.dex", b"dex\n039\0" + code)
+            return made
+
+        voice, ears = ("flutter_tts", "android.intent.action.TTS_SERVICE"), ("plugin.csdcorp.com/speech_to_text", "android.speech.RecognitionService")
+        self.assertEqual(open_app.deaf_or_mute(apk(b"nothing of the kind")), [])
+        for plugin, name in (voice, ears):
+            self.assertIn(name, "".join(open_app.deaf_or_mute(apk(plugin.encode()))))
+            for encoding in ("utf-16-le", "utf-8"):
+                self.assertEqual(open_app.deaf_or_mute(apk(plugin.encode(), name, encoding=encoding)), [])
+        self.assertEqual(len(open_app.deaf_or_mute(apk((voice[0] + ears[0]).encode()))), 2)
+
+    def test_a_check_of_the_app_names_what_is_not_yet_allowed(self):
+        with tempfile.TemporaryDirectory() as folder:
+            self.assertEqual(apps.not_yet_allowed(folder), [])
+            apps.write("// Words.\n// Not yet allowed: android.permission.RECORD_AUDIO\n", folder, "integration_test", "blind.phone.dart")
+            self.assertEqual(apps.not_yet_allowed(folder), ["android.permission.RECORD_AUDIO"])
+
+    def test_a_check_of_the_app_says_yes_to_what_android_asks(self):
+        page = '<node text="While using the app" resource-id="com.android.permissioncontroller:id/permission_allow_foreground_only_button" bounds="[0,100][200,300]" />'
+        taps, pictures, shown = [], [], [page]
+
+        def adb(*a, **_):
+            if "tap" in a:
+                taps.append(a[-2:])
+                shown[0] = '<node text="Ready" resource-id="" bounds="[0,0][9,9]" />'
+            return shown[0] if "cat" in a else ""
+        phone = mock.Mock(picture=pictures.append)
+        with mock.patch.object(open_app, "adb", adb), mock.patch.object(open_app.time, "sleep"):
+            self.assertEqual(open_app.allow(phone, "blind"), 1)
+            self.assertEqual(open_app.allow(phone, "blind"), 0)
+        self.assertEqual((taps, pictures), ([("100", "200")], ["blind-asks-1"]))
+
+    def test_a_check_of_the_app_presses_the_phones_buttons(self):
+        pressed = []
+        self.logs["steps"] = "I APPTEST : NOTE blind a word\nI APPTEST : KEY 25 0\nI APPTEST : KEY 25+24 4500\nI APPTEST : BAD blind it is silent\nI APPTEST : DONE 3 \n"
+        adb = open_app.adb
+        with mock.patch.object(open_app, "adb", lambda *a, **k: pressed.append(a[2:]) if "input" in a else adb(*a, **k)):
+            self.assertEqual(open_app.with_steps(FakePhone(), False), (["blind: it is silent"], 3))
+        self.assertEqual(pressed, [("keyevent", "25"), ("keycombination", "-t", "4500", "25", "24")])
+
+    def test_keys_that_another_window_gets_are_a_fault(self):
+        self.logs["steps"] = "I APPTEST : KEY 25 0\nI APPTEST : DONE 3 \n"
+        adb = open_app.adb
+        for window, wrong in (("com.app.demo/.MainActivity", []), ("com.android.server.telecom/.ConfirmCallDialogActivity", ["something of the phone stands over the app and gets its keys"])):
+            with mock.patch.object(open_app, "adb", lambda *a, **k: f" mCurrentFocus=Window{{1 u0 {window}}}" if "displays" in a else "" if "input" in a else adb(*a, **k)):
+                self.assertEqual(open_app.with_steps(FakePhone(), False), (wrong, 3))
+
+    def test_only_the_apps_own_checks_come_along(self):
+        with tempfile.TemporaryDirectory() as folder:
+            for name in ("sticks.blind.phone.dart", "radio.play.phone.dart", "agent.tour.yaml"):
+                apps.write("// " + name, folder, ".rokct", "cache", "agent", "test", "tour", name)
+            for app, checks in (("sticks", "{'blind': blind.check}"), ("polaris", "{}")):
+                apps.own_checks(folder, app)
+                self.assertIn(checks, apps.read(folder, "integration_test", "phone_checks.g.dart"))
+            self.assertEqual(sorted(os.listdir(os.path.join(folder, "integration_test"))), ["blind.phone.dart", "phone.dart", "phone_checks.g.dart"])
+
+    def test_a_part_of_google_that_counts_is_named(self):
+        def apk(*names, encoding="utf-8", code=b"dex"):
+            made = io.BytesIO()
+            with zipfile.ZipFile(made, "w") as z:
+                z.writestr("AndroidManifest.xml", b"\x03\x00\x08\x00" + b"\0\0".join(n.encode(encoding) for n in names))
+                z.writestr("classes.dex", b"dex")
+                z.writestr("classes2.dex", code)
+            return made
+
+        # What messages to the phone and a sign-in need stays.
+        fine = ("com.google.firebase.messaging.FirebaseMessagingService", "com.google.firebase.provider.FirebaseInitProvider",
+                "com.google.firebase.auth.FirebaseAuthRegistrar", "com.google.android.datatransport.runtime.backends.TransportBackendDiscovery")
+        for encoding in ("utf-16-le", "utf-8"):
+            self.assertEqual(open_app.counted_by_google(apk(*fine, encoding=encoding)), [])
+            for name, what in open_app.COUNTERS.items():
+                self.assertEqual([what in line for line in open_app.counted_by_google(apk(*fine, name, encoding=encoding))], [True])
+        # Facebook's part may be in the app for a sign-in, but not start with it. Counting that is switched off doesn't help.
+        idle, starts = ("com.facebook.FacebookActivity", "com.facebook.sdk.AutoLogAppEventsEnabled"), "com.facebook.internal.FacebookInitProvider"
+        for encoding in ("utf-16-le", "utf-8"):
+            self.assertEqual([len(open_app.counted_by_facebook(apk(*n, encoding=encoding))) for n in (fine, idle, (*idle, starts))], [0, 0, 1])
+        # A part that hides its name from the manifest still needs the address; both together are one fault.
+        hidden = b"..https://app-measurement.com/a.."
+        self.assertEqual(len(open_app.counted_by_google(apk(*fine, code=hidden))), 1)
+        self.assertEqual(len(open_app.counted_by_google(apk(*list(open_app.COUNTERS)[:2], code=hidden))), 1)
+
     def test_a_blocked_file_fails_even_when_the_app_opens(self):
         for blocked, code in (([], 0), (["download: Google blocks it"], 1)):
             with mock.patch.object(open_app, "blocked_by_google", return_value=blocked), \
+                    mock.patch.object(open_app, "deaf_or_mute", return_value=[]), \
+                    mock.patch.object(open_app, "counted_by_google", return_value=[]), \
+                    mock.patch.object(open_app, "counted_by_facebook", return_value=[]), \
                     mock.patch.object(open_app, "package_of", return_value="com.app.demo"), \
                     mock.patch.object(open_app, "Phone", lambda *_: FakePhone()), \
                     mock.patch.object(open_app, "adb", return_value="Success"), \

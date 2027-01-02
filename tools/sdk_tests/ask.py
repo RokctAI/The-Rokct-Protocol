@@ -23,6 +23,7 @@
   python3 tools/sdk_tests/ask.py --server pay --test wallet
   python3 tools/sdk_tests/ask.py --calls --ref pay=my-branch       (only: does the server know every call the apps name?
                                                                      Still running? The same command goes on with it.)
+  python3 tools/sdk_tests/ask.py --server pay --test test_print_picture --pictures   (also the pictures a server test draws)
   python3 tools/sdk_tests/ask.py --site sticks-web --ref agent=my-branch --pictures   (a website in a real browser)
   python3 tools/sdk_tests/ask.py --app paas_driver --ref zones=my-branch --pictures   (opens the phone app itself)
   python3 tools/sdk_tests/ask.py --native agent --ref agent=my-branch      (an SDK's own Kotlin, on an emulator)
@@ -192,13 +193,14 @@ def main():
     ap.add_argument("sdks", nargs="*", help='SDK names (repo names with --server), or "all"')
     ap.add_argument("--ref", action="append", default=[], metavar="REPO=REF", help="test this branch, not main")
     ap.add_argument("--test", action="append", default=[], metavar="FILE", help="only this test file (with --server: only the test files whose path holds this word)")
-    ap.add_argument("--pictures", action="store_true", help="also bring back the PNGs that render tests draw, or the website's pages")
+    ap.add_argument("--pictures", nargs="?", const="1", default="", metavar="WORD", help="also bring back the PNGs that render tests draw, or the website's pages; with a word only those that have it in their name")
     ap.add_argument("--windows", action="store_true", help="on a real Windows computer, not on Linux")
     ap.add_argument("--zone", metavar="NAME", help="as a phone in this time zone, e.g. Africa/Johannesburg (default UTC)")
     ap.add_argument("--server", action="store_true", help="the server and website tests; name repos, not SDKs")
     ap.add_argument("--calls", action="store_true", help="only look whether the server knows every call the apps and websites name, and whether every app can be put together")
     ap.add_argument("--site", action="store_true", help="use a website in a real browser; name its repo, e.g. sticks-web")
     ap.add_argument("--app", action="store_true", help="open the phone app on an emulator; name its repo, e.g. paas_driver, or all")
+    ap.add_argument("--brand", default="", help='with --app: open the app as built for one business, e.g. "southriver"')
     ap.add_argument("--native", action="store_true", help="an SDK's own Android code (dart/test/native/android), on an emulator")
     ap.add_argument("--how", default="", help='with --app: "steps" (made-up data) or "installed" (as people get it); both when left out')
     ap.add_argument("--nightly", action="store_true", help="read what last night's run of everything said")
@@ -230,23 +232,24 @@ def main():
             print(f"Run {earlier} already looks at this, going on with it.")
             return read_look(earlier, a.wait, note)
     elif a.server:
-        if a.pictures or a.windows or len(a.test) > 1:
-            ap.error("--server takes no --pictures or --windows, and one --test word at most")
-        inputs.update(repos=" ".join(a.sdks), word="".join(a.test))
+        if a.windows or len(a.test) > 1:
+            ap.error("--server takes no --windows, and one --test word at most")
+        inputs.update(repos=" ".join(a.sdks), word="".join(a.test), **({"pictures": a.pictures} if a.pictures else {}))
     elif a.site:
         if a.windows or a.test:
             ap.error("--site takes no --test or --windows")
-        inputs.update(sites=" ".join(a.sdks), pictures="1" if a.pictures else "")
+        inputs.update(sites=" ".join(a.sdks), pictures=a.pictures)
     elif a.native:
-        if a.windows or a.test or a.pictures or len(a.sdks) > 1:
-            ap.error("--native takes one SDK and --ref")
-        inputs.update(native=a.sdks[0])
+        if a.windows or a.test or len(a.sdks) > 1:
+            ap.error("--native takes one SDK, --ref and --pictures")
+        inputs.update(native=a.sdks[0], pictures="1" if a.pictures else "")
     elif a.app:
         if a.windows or a.test:
             ap.error("--app takes no --test or --windows")
-        inputs.update(apps=" ".join(a.sdks), pictures="1" if a.pictures else "", **({"how": a.how} if a.how else {}))
+        inputs.update(apps=" ".join(a.sdks), pictures="1" if a.pictures else "", **({"how": a.how} if a.how else {}),
+                      **({"brand": a.brand} if a.brand else {}))
     else:
-        inputs.update(sdks=" ".join(a.sdks), tests=" ".join(a.test), pictures="1" if a.pictures else "",
+        inputs.update(sdks=" ".join(a.sdks), tests=" ".join(a.test), pictures=a.pictures,
                       # Named only when asked for, so a branch from before it still runs.
                       **({"windows": "1"} if a.windows else {}), **({"zone": a.zone} if a.zone else {}))
     gh("-X", "POST", f"repos/{REPO}/actions/workflows/{workflow}/dispatches", body={"ref": a.tool_ref, "inputs": inputs})

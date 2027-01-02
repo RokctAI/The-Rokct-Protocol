@@ -30,6 +30,10 @@ on:
         description: 'Only the test files whose path holds this word. Empty runs them all'
         type: string
         default: ''
+      pictures:
+        description: 'Also send back, sealed, the PNGs that tests draw: 1 for all, or a word in their names'
+        type: string
+        default: ''
       cert:
         description: 'Certificate (base64) the failure details are sealed for. ask.py makes it'
         type: string
@@ -47,6 +51,9 @@ on:
         type: string
         default: '{}'
       word:
+        type: string
+        default: ''
+      pictures:
         type: string
         default: ''
       cert:
@@ -117,5 +124,6 @@ jobs:
         env:
           REPO: ${{ matrix.repo }}
           WORD: ${{ inputs.word }}
+          PICTURES: ${{ inputs.pictures }}
           SEAL_CERT: ${{ inputs.cert }}
         run: python3 tools/sdk_tests/server.py test "$REPO" "$RUNNER_TEMP/work" "$WORD"

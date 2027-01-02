@@ -53,6 +53,10 @@ BUILT_WITH = {"polaris-web-open": {"NEXT_PUBLIC_LENDER_COMPANY": "Made Lender (P
 # A website whose test stands with its SDK: the file in the site's copy of it. It starts the site itself, with what it needs.
 OWN = {"hosting": ".rokct/cache/hosting/tests/site_visits.mjs"}
 SITES.update({name: (name, "", False) for name in OWN})
+# The chat on each website, against the real server. A site whose copy of the base SDK has no chat yet is left alone.
+CHATS = ("sticks-web", "hosting", "polaris-web", "supacharge-web")
+CHAT = ".rokct/cache/base/templates/app/site-chat/route.ts"
+SITES.update({f"{name}-chat": (name, "chat", True) for name in CHATS})
 run.REPOS = sorted({*run.REPOS, "control"})  # the app tests don't use it; a website's platform pages come from it
 SIZES = ("phone", "computer")
 SITE, HUB = "http://localhost:3000", "http://127.0.0.1:8899"
@@ -114,6 +118,16 @@ def server_parts(work, asked, env, log):
                             env=env, stdout=log, stderr=log)
 
 
+def first_paper(work):
+    """One page printed the way the server prints a quote, before anybody visits. On a fresh computer the browser that
+    prints is read from a cold disk the first time: half a second as a rule, 6 to more than 30 seconds now and then,
+    and the site stops waiting after 30. The live server has printed before. Gives the seconds it took."""
+    start = time.time()
+    subprocess.run([sys.executable, "-c", "from pulsar import print_pdf; print_pdf.get_pdf('<p>made up</p>', timeout=170)"],
+                   env=dict(os.environ, PYTHONPATH=os.path.join(work, "core", "pulsar")), capture_output=True, timeout=180, check=False)
+    return time.time() - start
+
+
 def test(work, asked, size):
     site, visits, real = SITES[asked]
     folder, out = os.path.join(work, site), os.path.join(work, "out")
@@ -124,6 +138,9 @@ def test(work, asked, size):
     if asked in OWN and not os.path.exists(os.path.join(folder, OWN[asked])):
         run.say(f"RESULT {asked}-{size}: the site has no test of its own yet")
         return 0
+    if visits == "chat" and not os.path.exists(os.path.join(folder, CHAT)):
+        run.say(f"RESULT {asked}-{size}: the site has no chat yet")
+        return 0
     os.environ.update(BUILT_WITH.get(asked, {}), LENDER=BUILT_WITH.get(asked, {}).get("NEXT_PUBLIC_LENDER_COMPANY", ""))
     for cmd in (["npm", "ci", "--no-audit", "--no-fund"], ["bash", "scripts/compose.sh"], ["npm", "run", "build"]):
         if run.quiet(cmd, folder):
@@ -133,8 +150,12 @@ def test(work, asked, size):
             return 1
         if cmd[0] == "bash" and asked in OPENED:
             open_doors(asked, folder)
-    env = dict(os.environ, SITE=SITE, HUB=HUB, HUB_PORT=HUB.rsplit(":", 1)[-1], OUT=out, SIZE=size, DOORS="open" if asked in OPENED else "")
+    env = dict(os.environ, SITE=SITE, HUB=HUB, HUB_PORT=HUB.rsplit(":", 1)[-1], OUT=out, SIZE=size, SITE_FOLDER=folder, SITE_SDKS=" ".join(with_sdks.names(folder)),
+               DOORS="open" if asked in OPENED else "")
     env.pop("SEAL_CERT", None)
+    shown = [d for d in (os.path.join(work, r, ".rokct", "site_pictures") for r in sdks) if os.path.isdir(d)]
+    if shown and os.environ.get("PICTURES"):
+        env["SHOW"] = shown[0]
     if asked in OWN:
         open(os.path.join(out, "site.log"), "a", encoding="utf-8").close()
         done = subprocess.run(["node", os.path.join(folder, OWN[asked])], env=dict(env, FOLDER=folder), capture_output=True, text=True, timeout=900)
@@ -142,16 +163,23 @@ def test(work, asked, size):
     server = dict(env, AUTH_SECRET=secrets.token_hex(32), AUTH_TRUST_HOST="true", AUTH_URL=SITE, TEST_HUB=HUB,
                   ROKCT_ADMIN_API_KEY="k", ROKCT_ADMIN_API_SECRET="s", ROKCT_BASE_URL=BASE_URLS.get(asked, "https://platform.usesticks.com"),
                   NODE_OPTIONS="--import " + os.path.join(HERE, "to_hub.mjs"))
+    if visits == "chat":  # as our server starts them: the inside way, on which the server believes who the visitor is
+        env["WEBSITE"] = site
+        server.update(SITE_CHAT_URL="https://platform.usesticks.com", ROKCT_INNER_ORIGIN=HUB, ROKCT_INNER_HOSTS="platform.usesticks.com", STUDIO_BANK_ACCOUNT="1234567890")
+        if site != "sticks-web":
+            server.pop("ROKCT_BASE_URL")
     with open(os.path.join(out, "site.log"), "w", encoding="utf-8") as log:
         up = [server_parts(work, asked, env, log) if real else subprocess.Popen(["node", os.path.join(HERE, "hub.mjs")], env=env, stdout=log, stderr=log),
               subprocess.Popen(["node", "node_modules/next/dist/bin/next", "start", "-p", "3000"], cwd=folder, env=server, stdout=log, stderr=log)]
         try:
-            if not wait_for(SITE + "/robots.txt", 60) or (real and not wait_for(HUB + "/__mails", 120)):
+            if not wait_for(SITE + ("/" if visits == "chat" else "/robots.txt"), 60) or (real and not wait_for(HUB + "/__mails", 120)):
                 run.say(f"RESULT {asked}-{size}: the site didn't start")
                 log.flush()
                 with open(log.name, encoding="utf-8") as said:
                     run.seal(said.read()[-60000:])
                 return 1
+            if real:
+                run.say("The first paper took %.0f seconds to print" % first_paper(work))
             done = subprocess.run(["node", os.path.join(HERE, visits + ".mjs")], env=env, capture_output=True, text=True, timeout=1500)
         finally:
             for p in up:
@@ -165,14 +193,15 @@ def answer(asked, size, done, out, private):
     lines = done.stdout.splitlines()
     for line in lines:
         if re.match(r"(FAIL|known|FIXED) ", line):
-            run.say(line.split("  ")[0] if private else line)
+            run.say(re.match(r"\w+ +.*?(?=  |$)", line)[0] if private else line)
     if private and done.returncode:
         with open(os.path.join(out, "site.log"), encoding="utf-8") as said:
             run.seal(done.stdout + done.stderr + "\n--- the site and the server ---\n" + said.read()[-60000:])
     if done.stderr and not private:
         run.say(done.stderr[-4000:])
-    if os.environ.get("PICTURES") == "1":
-        run.seal_pictures(f"{asked}-{size}", out)
+    pictures = os.environ.get("PICTURES") or ""  # "1" for all, or a word in their names
+    if pictures:
+        run.seal_pictures(f"{asked}-{size}", out, "" if pictures == "1" else pictures)
     said = [line for line in lines if line.startswith("RESULT ")]
     run.say(f"RESULT {asked}-{size}: {said[-1][7:] if said else 'the test stopped half way'}")
     return done.returncode

@@ -33,7 +33,7 @@ selects the backend script to execute.
 import hashlib, io, os, sys, subprocess, urllib.request, zipfile
 
 # Pinned by tools/gen_protocol_lock.py - do not edit these constants by hand.
-PROTOCOL_REF = "16a273374ca5b27b150b8db607a5e87326b69d4e"
+PROTOCOL_REF = "8a0acf3881a1dcdea575ffbf5a4676fa3028cb49"
 BACKEND_PREFIX = "core/utils/opportunities/"
 GITHUB_ZIP_URL = (
     f"https://github.com/RokctAI/The-Rokct-Protocol/archive/{PROTOCOL_REF}.zip"
@@ -52,7 +52,7 @@ EXPECTED_SHA256 = {
     "core/utils/opportunities/equity/funder_manager.py": "ab9c151d58cd6c35b876a8e30a00c5cc18366e25f044e19f87f8af0b22a299dd",
     "core/utils/opportunities/equity/test_funder_filtering.py": "cea9ace59810b0f476d5ee5dc58ada6de3e8d320810f65d8c4ce7939f00e0838",
     "core/utils/opportunities/equity/verify_sources.py": "c1cd3d5dacc61b1a81a03da6c310b60d5728c7fb2450633c9eeed0b878109810",
-    "core/utils/opportunities/grants/scrapers/f4c.py": "4f3df7566e480ee1613cadfe72fd6db293c516b5668cb3a715b75680fca825f1",
+    "core/utils/opportunities/grants/scrapers/f4c.py": "fdf4968a0a5837c6fe3e3619b9a833f87feb18ed2e059ebd68df0e7d6541e0dc",
     "core/utils/opportunities/maintenance/index.py": "baddb01cf8b729bc4688cb0a49f85114bd90f490cedb0d49f316eb86aac1b7f3",
     "core/utils/opportunities/registry_orchestrator/healers.py": "16f9221248092e40e8301d3cab3f918d1339ec3d07e587d5555461f68d11c301",
     "core/utils/opportunities/registry_orchestrator/index.py": "6401a28ea1def5e59c6158932343499b89aa5d7006f3445966bd2e8265ac927b",

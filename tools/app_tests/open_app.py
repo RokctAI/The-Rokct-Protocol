@@ -51,6 +51,19 @@ GOOGLE_BLOCKS = {
     "android.permission.BIND_ACCESSIBILITY_SERVICE": "use the phone for somebody (accessibility)",
 }
 
+# Parts of an app that tell another company by themselves that somebody opened it. Ours hold none of Google's (Ray 2026-12-27,
+# agent queue item 1098). A library can bring one along unasked, so the built file is looked at: its manifest names each part
+# whatever the code is shrunk to, and the counting has one address.
+COUNTERS = {
+    "com.google.android.gms.measurement.AppMeasurement": "Google Analytics",
+    "com.google.firebase.analytics.connector.internal.AnalyticsConnectorRegistrar": "Google Analytics",
+    "com.google.firebase.inappmessaging": "Firebase In-App Messaging",
+    "com.google.firebase.crashlytics": "Firebase Crashlytics",
+    "com.google.firebase.perf": "Firebase Performance",
+    "com.google.android.gms.ads.MobileAdsInitProvider": "Google's adverts",
+}
+COUNTING_ADDRESS = b"app-measurement.com"
+
 
 class EmulatorBroke(Exception):
     pass
@@ -75,6 +88,24 @@ def package_of(apk):
     return subprocess.run([tools[-1], "dump", "packagename", apk], capture_output=True, text=True, check=True).stdout.strip()
 
 
+# Since Android 11 an app sees only what it says it looks for. Without these words in its manifest Android tells it that the
+# phone has no voice and no ears, on every phone, and nothing warns while it is built. By the name
+# under which the plugin that needs it answers the app.
+LOOKS_FOR = {
+    b"flutter_tts": ("android.intent.action.TTS_SERVICE", "speak with the phone's own voice"),
+    b"plugin.csdcorp.com/speech_to_text": ("android.speech.RecognitionService", "turn speech into words"),
+}
+
+
+def deaf_or_mute(apk):
+    """What the app can do in its code and Android won't let it do on a phone, or []."""
+    with zipfile.ZipFile(apk) as z:
+        manifest = z.read("AndroidManifest.xml")
+        code = [z.read(n) for n in z.namelist() if re.fullmatch(r"classes\d*\.dex", n)]
+    return [f"phone: it can't {what}, its manifest doesn't look for {name}" for plugin, (name, what) in LOOKS_FOR.items()
+            if any(plugin in dex for dex in code) and not any(name.encode(e) in manifest for e in ("utf-16-le", "utf-8"))]
+
+
 def blocked_by_google(apk):
     """Why people couldn't install this file on a phone with Play Protect on, or []."""
     with zipfile.ZipFile(apk) as z:
@@ -82,6 +113,27 @@ def blocked_by_google(apk):
     # The packed manifest keeps its words whole, in one of these two encodings.
     asks = [what for name, what in GOOGLE_BLOCKS.items() if any(name.encode(e) in manifest for e in ("utf-16-le", "utf-8"))]
     return [f"download: Google blocks it on people's phones, because it can ask to {what}" for what in asks]
+
+
+def counted_by_google(apk):
+    """Which parts of this file tell Google that somebody opened the app, or []."""
+    with zipfile.ZipFile(apk) as z:
+        manifest = z.read("AndroidManifest.xml")
+        address = any(COUNTING_ADDRESS in z.read(n) for n in z.namelist() if re.fullmatch(r"classes\d*\.dex", n))
+    parts = [what for name, what in COUNTERS.items() if any(name.encode(e) in manifest for e in ("utf-16-le", "utf-8"))]
+    if address:
+        parts.append("Google Analytics")
+    return [f"counting: {what} is in it, which tells Google who opens the app" for what in dict.fromkeys(parts)]
+
+
+def counted_by_facebook(apk):
+    """Whether Facebook's part starts with the app, or []. It then tells Facebook who opens it, and Facebook's own settings can switch
+    that on whatever the app says. It comes with a sign-in that no app offers today (agent queue item 1164)."""
+    with zipfile.ZipFile(apk) as z:
+        manifest = z.read("AndroidManifest.xml")
+    if any("com.facebook.internal.FacebookInitProvider".encode(e) in manifest for e in ("utf-16-le", "utf-8")):
+        return ["counting: Facebook's part starts with the app, which tells Facebook who opens it"]
+    return []
 
 
 # ---- what the phone says -------------------------------------------------------------------------------------------
@@ -186,6 +238,9 @@ class Phone:
     def start(self, again=False):
         adb("shell", "am", "force-stop", self.package)
         adb("shell", "setprop", "debug.apptest.again", "1" if again else "0")
+        for name, service in (("voice", "android.intent.action.TTS_SERVICE"), ("ears", "android.speech.RecognitionService")):
+            has = "name=" in adb("shell", "cmd", "package", "query-services", "-a", service).lower()
+            adb("shell", "setprop", f"debug.apptest.{name}", "1" if has else "0")
         adb("logcat", "-b", "all", "-c")
         main = adb("shell", "cmd", "package", "resolve-activity", "--brief", "-c", "android.intent.category.LAUNCHER", self.package)
         activity = main.split()[-1] if "/" in main else f"{self.package}/.MainActivity"
@@ -320,6 +375,35 @@ def as_installed(phone):
     return []
 
 
+def press(keys, hold):
+    """Presses the phone's own buttons, as a check of the app asked for (phone.dart). hold: milliseconds."""
+    if len(keys) == 1 and not hold:
+        adb("shell", "input", "keyevent", *keys)
+    else:
+        adb("shell", "input", "keycombination", "-t", str(max(hold, 100)), *keys, timeout=60 + hold // 1000)
+
+
+def in_front(package):
+    """Whether the app has the phone's keys, and not a window that Android or another app put over it."""
+    focus = re.findall(r"mCurrentFocus=.*", adb("shell", "dumpsys", "window", "displays"))
+    return not focus or any(package in f for f in focus)
+
+
+def allow(phone, name):
+    """Says yes to what Android itself asks the person (may the app use the microphone?). Gives how often it asked."""
+    asked = 0
+    for _ in range(4):
+        yes = re.search(r'<node[^>]*id/permission_allow(?:_foreground_only)?_button"[^>]*>', read_page())
+        if yes:
+            asked += 1
+            phone.picture(f"{name}-asks-{asked}")
+            adb("shell", "input", "tap", *middle_of(yes.group(0)))
+        elif asked:
+            break
+        time.sleep(2)
+    return asked
+
+
 def with_steps(phone, again):
     """Lets open_test.dart walk the screens and judges each one. again: only that it opens a second time, signed in."""
     pid = phone.start(again)
@@ -335,6 +419,15 @@ def with_steps(phone, again):
                 wrong.append(f"{key}: {rest}")
             elif kind == "PAGE" and ink(phone.picture(key)) < BLANK:
                 wrong.append(f"{key}: the page is empty")
+            elif kind == "NOTE":
+                print(f"{key}: {rest}")
+            elif kind == "KEY":
+                if not in_front(phone.package):
+                    phone.picture("covered")
+                    wrong.append("something of the phone stands over the app and gets its keys")
+                press(key.split("+"), int(rest or 0))
+            elif kind == "ALLOW":
+                adb("shell", "setprop", "debug.apptest.allowed", f"{rest.strip()}:{allow(phone, key)}")
             elif kind == "DONE":
                 return wrong, int(key)
         why = phone.closed(pid)
@@ -403,11 +496,16 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("apk")
     ap.add_argument("--steps", action="store_true", help="the APK is built from open_test.dart")
+    ap.add_argument("--not-yet", action="append", default=[], metavar="PERMISSION", help="Android still asks the person for this one")
     ap.add_argument("--out", default="", help="folder for the pictures and the app's log")
     a = ap.parse_args()
     if a.out:
         os.makedirs(a.out, exist_ok=True)
-    blocked = blocked_by_google(a.apk)
+    blocked = blocked_by_google(a.apk) + deaf_or_mute(a.apk) + counted_by_google(a.apk) + counted_by_facebook(a.apk)
+    if not counted_by_google(a.apk):
+        print("counting: no part of Google that counts who opens it")
+    if not counted_by_facebook(a.apk):
+        print("counting: Facebook's part doesn't start with it")
     package = package_of(a.apk)
     phone = Phone(package, a.out)
     adb("wait-for-device", timeout=300)
@@ -422,12 +520,18 @@ def main():
         for line in [*blocked, f"install: Android refuses it ({reason.group(0)})"]:
             print("WRONG " + line)
         return 1
+    for permission in a.not_yet:
+        adb("shell", "pm", "revoke", package, permission)
     if a.steps:
         wrong, pages = with_steps(phone, False)
         errors = errors_in(phone.keep_log("walk"))
         print(f"{pages} pages walked, {errors} errors it caught itself")
-        if not wrong:
+        # What went wrong on one page doesn't keep it from being opened again.
+        if not any(w.startswith(("after ", "start: ")) for w in wrong):
             adb("shell", "setprop", "debug.apptest.widget", "wait")
+            # Put over itself, as a new version is: what the app keeps, a sign-in first of all, has to outlast that.
+            if "Success" not in adb("install", "-r", a.apk, timeout=600):
+                wrong.append("update: Android does not install it over itself")
             second, _ = with_steps(phone, True)
             wrong += [f"second start, {w}" for w in second]
             wrong += [] if second else add_widgets(phone)

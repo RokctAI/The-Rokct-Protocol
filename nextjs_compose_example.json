@@ -14,11 +14,12 @@
       "path": "../core/telemetry/nextjs",
       "ref": "main",
       "sha256": "318d20eb7123ffaa549618d06b4530dfce5df9ba0b07df2328c0c6e1738e36c4",
-      "version": "1.3.0",
+      "version": "1.3.1",
       "home_sdk": false,
       "consumers": [
         "BetAssist",
         "Juvo-platforms",
+        "RokctAI_frontend",
         "hosting",
         "minilauncher",
         "paas_customer",
@@ -35,7 +36,7 @@
         "supacharge-web",
         "telephony-frontend"
       ],
-      "_sha256_comment": "SHA-256 of telemetry/nextjs/install.py as sdk_consumers.json records it (version 1.3.0); the factory re-pins it live at spawn and `scripts/compose.sh refresh` re-pins it from the SDK repo.",
+      "_sha256_comment": "SHA-256 of telemetry/nextjs/install.py as sdk_consumers.json records it (version 1.3.1); the factory re-pins it live at spawn and `scripts/compose.sh refresh` re-pins it from the SDK repo.",
       "_comment": "Mandatory in every Next.js composition (SDK_ECOSYSTEM.md hard invariant 9): the delivery-policy seam owner, always first."
     },
     {
@@ -46,11 +47,12 @@
       "path": "../core/base/nextjs",
       "ref": "main",
       "sha256": "b6c434a1c05611d29f1018f68b9423383f7ecfbf9cc1efe74825ba6c4df98fff",
-      "version": "1.75.0",
+      "version": "1.89.0",
       "home_sdk": false,
       "consumers": [
         "BetAssist",
         "Juvo-platforms",
+        "RokctAI_frontend",
         "hosting",
         "minilauncher",
         "paas_customer",
@@ -67,7 +69,7 @@
         "supacharge-web",
         "telephony-frontend"
       ],
-      "_sha256_comment": "SHA-256 of base/nextjs/install.py as sdk_consumers.json records it (version 1.75.0); the factory re-pins it live at spawn and `scripts/compose.sh refresh` re-pins it from the SDK repo.",
+      "_sha256_comment": "SHA-256 of base/nextjs/install.py as sdk_consumers.json records it (version 1.89.0); the factory re-pins it live at spawn and `scripts/compose.sh refresh` re-pins it from the SDK repo.",
       "_comment": "The platform kernel: app/services/base, the landing host and its registries, the admin and manager shells. Every other Next.js SDK 'requires' files it installs."
     }
   ],
@@ -80,9 +82,10 @@
       "path": "../agent/agent/nextjs",
       "ref": "main",
       "sha256": "c629e669d7aeba008b2e1c23a845eb65628f09e8538f738abbfa1385bf1088a3",
-      "version": "1.50.1",
+      "version": "1.54.1",
       "home_sdk": false,
       "consumers": [
+        "RokctAI_frontend",
         "sticks",
         "sticks-web",
         "supacharge"
@@ -96,7 +99,7 @@
       "path": "../Users/auth/nextjs",
       "ref": "main",
       "sha256": "b9b0d4156a68d46f528be2b885eed17cc7dba21f6b4b48b2991ba2c3274ae21b",
-      "version": "1.19.0",
+      "version": "1.19.4",
       "home_sdk": false,
       "consumers": [
         "BetAssist",
@@ -123,7 +126,7 @@
       "path": "../commerce/booking/nextjs",
       "ref": "main",
       "sha256": "2ec597df755f4a1c0056f2bdbefd2e174a6014bbfa52ed13cf9641c70a0256e5",
-      "version": "1.2.0",
+      "version": "1.2.2",
       "home_sdk": false,
       "consumers": [
         "paas_customer",
@@ -138,7 +141,7 @@
       "path": "../core/comms/nextjs",
       "ref": "main",
       "sha256": "c625d38498b473d9ab747111062e794e0be1872da08ac4e481d575f4e5d2c5a3",
-      "version": "1.2.1",
+      "version": "1.2.4",
       "home_sdk": false,
       "consumers": [
         "BetAssist",
@@ -162,7 +165,9 @@
       "sha256": "0574f6e826678d18b18ca34ce6bdc9907899d9f7d75840c2314bb276f3611cbf",
       "version": "1.10.0",
       "home_sdk": false,
-      "consumers": []
+      "consumers": [
+        "sticks-web"
+      ]
     },
     {
       "name": "corporate_sdk",
@@ -172,10 +177,11 @@
       "path": "../corporate/corporate/nextjs",
       "ref": "main",
       "sha256": "6e03485fd03617ea1e175adc50354a91af25e213908371fa3581083d8aa7d4ba",
-      "version": "1.8.0",
+      "version": "1.8.4",
       "home_sdk": false,
       "consumers": [
         "BetAssist",
+        "RokctAI_frontend",
         "minilauncher",
         "paas_customer",
         "paas_driver",
@@ -195,9 +201,12 @@
       "path": "../productivity/crm/nextjs",
       "ref": "main",
       "sha256": "0b3ef06510a64ff21940d7bda9abc328adeec18957bcc18c5892a6a3912b3500",
-      "version": "1.1.0",
+      "version": "1.2.0",
       "home_sdk": false,
-      "consumers": []
+      "consumers": [
+        "sticks",
+        "supacharge"
+      ]
     },
     {
       "name": "delivery_sdk",
@@ -207,7 +216,7 @@
       "path": "../zones/delivery/nextjs",
       "ref": "main",
       "sha256": "8ca4ef31c258f0ac3fca917f875522a5714cbcb410bf5a803cf5a648e2d3caed",
-      "version": "1.6.0",
+      "version": "1.7.1",
       "home_sdk": false,
       "consumers": [
         "Juvo-platforms",
@@ -223,9 +232,12 @@
       "path": "../pay/erp/nextjs",
       "ref": "main",
       "sha256": "d16f26c4a6d6193c0d21d8cf6f7c50ffbc77bcab34195a787490c7af98b2134b",
-      "version": "1.1.0",
+      "version": "1.9.0",
       "home_sdk": false,
-      "consumers": []
+      "consumers": [
+        "sticks",
+        "supacharge"
+      ]
     },
     {
       "name": "fav_sdk",
@@ -251,7 +263,7 @@
       "path": "../pay/gateways/nextjs",
       "ref": "main",
       "sha256": "278a587749310c937c8eb9e9a39a6cd4823a7587e830a1a8d10c87d2e214f1bc",
-      "version": "1.2.0",
+      "version": "1.2.3",
       "home_sdk": false,
       "consumers": []
     },
@@ -263,10 +275,27 @@
       "path": "../hardware/hosting/nextjs",
       "ref": "main",
       "sha256": "a2f6b895733cacd18dac6f63228bb5537e4ac6ea20c33009a211db2984b4e25f",
-      "version": "1.32.0",
+      "version": "1.39.0",
       "home_sdk": false,
       "consumers": [
-        "hosting"
+        "hosting",
+        "sticks",
+        "supacharge"
+      ]
+    },
+    {
+      "name": "hrms_sdk",
+      "enabled": false,
+      "source": "git",
+      "git": "https://github.com/RokctAI/pay",
+      "path": "../pay/hrms/nextjs",
+      "ref": "main",
+      "sha256": "e6341c96f074899780d75ab410b0837094179339d4a3a7edcadab322b69afaf9",
+      "version": "1.0.0",
+      "home_sdk": false,
+      "consumers": [
+        "sticks",
+        "supacharge"
       ]
     },
     {
@@ -277,7 +306,7 @@
       "path": "../commerce/kitchen/nextjs",
       "ref": "main",
       "sha256": "f5711bccc5a13eca47052e411400cc0d922bbbbbb3fa5b8559ec86b06fd52fb1",
-      "version": "1.0.1",
+      "version": "1.0.3",
       "home_sdk": false,
       "consumers": [
         "paas_manager"
@@ -291,7 +320,7 @@
       "path": "../agent/lms/nextjs",
       "ref": "main",
       "sha256": "65a891707fd3c741b55681a8cb05ad4dd2d0833ee5643f490928267891144741",
-      "version": "1.44.1",
+      "version": "1.48.0",
       "home_sdk": false,
       "consumers": [
         "supacharge",
@@ -306,7 +335,7 @@
       "path": "../commerce/loyalty/nextjs",
       "ref": "main",
       "sha256": "f86b940891ae86a6123ccf83c9ba89721e0e1f9bef98ffef6e321ee68988f1ec",
-      "version": "1.3.0",
+      "version": "1.3.2",
       "home_sdk": false,
       "consumers": [
         "paas_customer"
@@ -320,7 +349,7 @@
       "path": "../commerce/merchants/nextjs",
       "ref": "main",
       "sha256": "1904b5df4baac328866f02b018021f5794960bd4cecc42d82328cbd4e1c7aa5e",
-      "version": "1.2.0",
+      "version": "1.2.3",
       "home_sdk": false,
       "consumers": [
         "paas_customer",
@@ -337,7 +366,7 @@
       "path": "../commerce/orders/nextjs",
       "ref": "main",
       "sha256": "906fdcf11b99d5c220ab6f8921adf2b936a8529d94f4214aa165cd1dd4a95a80",
-      "version": "1.2.0",
+      "version": "1.2.4",
       "home_sdk": false,
       "consumers": [
         "paas_customer",
@@ -353,9 +382,10 @@
       "path": "../corporate/polaris/nextjs",
       "ref": "main",
       "sha256": "90c6e577255101f2804dd74bf2b311cd45bbf1d84adbd52759f9728bec30b60a",
-      "version": "1.15.0",
+      "version": "1.17.0",
       "home_sdk": false,
       "consumers": [
+        "paas_customer",
         "polaris",
         "polaris-web"
       ]
@@ -368,7 +398,7 @@
       "path": "../productivity/productivity/nextjs",
       "ref": "main",
       "sha256": "f5f3452b116831eb30da95511b5c6045d591b3cb155e98867b1160e7412330c2",
-      "version": "1.1.0",
+      "version": "1.2.2",
       "home_sdk": false,
       "consumers": [
         "paas_manager",
@@ -384,7 +414,7 @@
       "path": "../commerce/products/nextjs",
       "ref": "main",
       "sha256": "8d8a6adbaf6b4ce47fa5d2f194708562dff393b457a0a68abd88649c2df4561c",
-      "version": "1.3.0",
+      "version": "1.3.3",
       "home_sdk": false,
       "consumers": [
         "Juvo-platforms",
@@ -402,7 +432,7 @@
       "path": "../commerce/promotions/nextjs",
       "ref": "main",
       "sha256": "40bfe461f983679b9cc563d549d936899f869700383eba658ca78cb97cfc4c6c",
-      "version": "1.2.0",
+      "version": "1.2.3",
       "home_sdk": false,
       "consumers": [
         "paas_customer",
@@ -431,7 +461,7 @@
       "path": "../designer/studio/nextjs",
       "ref": "main",
       "sha256": "70338e56c0f709e698f4a7f0a26c5681e1b444776885195a255229b6d3150456",
-      "version": "1.2.0",
+      "version": "1.2.1",
       "home_sdk": false,
       "consumers": []
     },
@@ -443,7 +473,7 @@
       "path": "../agent/subscriptions/nextjs",
       "ref": "main",
       "sha256": "647bd14c9759ea76ba826701ba2dcf17a19a96e660c540a64872340ea020599b",
-      "version": "1.2.0",
+      "version": "1.3.0",
       "home_sdk": false,
       "consumers": [
         "paas_customer",
@@ -459,9 +489,12 @@
       "path": "../productivity/support/nextjs",
       "ref": "main",
       "sha256": "c15a3f67a1e1c15c6b7d6d9ef934cd334979a9ec63d42c2a2c429c8133103c53",
-      "version": "1.1.1",
+      "version": "1.2.0",
       "home_sdk": false,
-      "consumers": []
+      "consumers": [
+        "sticks",
+        "supacharge"
+      ]
     },
     {
       "name": "telephony_sdk",
@@ -471,9 +504,11 @@
       "path": "../hardware/telephony/nextjs",
       "ref": "main",
       "sha256": "5e4182ace62450b9feb6689aae032b8d4434e4ef368d071ab344ade58c1bf691",
-      "version": "1.8.0",
+      "version": "1.9.0",
       "home_sdk": false,
       "consumers": [
+        "sticks",
+        "supacharge",
         "telephony-frontend"
       ]
     },
@@ -497,7 +532,7 @@
       "path": "../Users/users/nextjs",
       "ref": "main",
       "sha256": "3a1855f895916342fe2e421bdf54e4201e0c97490e4eba68259a3b653af597e2",
-      "version": "1.2.0",
+      "version": "1.2.2",
       "home_sdk": false,
       "consumers": [
         "BetAssist",
@@ -530,7 +565,7 @@
       "path": "../pay/wallet/nextjs",
       "ref": "main",
       "sha256": "1329aba62272bff52ef92369cf494a28743badc73f79a39c4588b057f66b3109",
-      "version": "1.1.0",
+      "version": "1.1.3",
       "home_sdk": false,
       "consumers": [
         "BetAssist",

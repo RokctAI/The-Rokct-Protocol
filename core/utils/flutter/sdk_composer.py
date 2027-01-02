@@ -246,6 +246,60 @@ def authenticated_git_url(git_url):
     return git_url
 
 
+# A release cut from fixed commits, not from today's mains (Ray, 2026-12-27: one small Sticks release while the mains
+# held a half-done merge). The app's repo holds this file for that one release; without it nothing here changes.
+FIXED_COMMITS_PATH = os.path.join(".rokct", "config", "fixed_commits.json")
+
+
+def apply_fixed_commits(sdks, project_root=None):
+    """Set each SDK's `ref` to the commit that the app's fixed_commits.json
+    names for its repo: {"why": "...", "commits": {"agent": "<40 hex>"}}.
+
+    All or nothing: a repo that the app takes SDKs from and the file doesn't
+    name, or a value that isn't a full commit, stops the compose. A release
+    that is half fixed and half today's mains was never tested by anybody."""
+    path = os.path.join(project_root or PROJECT_ROOT, FIXED_COMMITS_PATH)
+    if not os.path.exists(path):
+        return sdks
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            commits = json.load(f)["commits"]
+        fixed = {str(repo).lower(): str(ref) for repo, ref in commits.items()}
+    except (OSError, ValueError, KeyError, AttributeError, TypeError) as e:
+        print(f"[!] {FIXED_COMMITS_PATH} doesn't read: {e!r}.")
+        sys.exit(1)
+    out = []
+    for sdk in sdks:
+        if sdk.get("source") != "git" and not sdk.get("git"):
+            out.append(sdk)
+            continue
+        repo = extract_repo_name(sdk.get("git", ""))
+        ref = fixed.get(repo.lower())
+        if not _is_commit_sha(ref):
+            print(
+                f"[!] {FIXED_COMMITS_PATH} is there but names no full commit for {repo} "
+                f"({sdk.get('name')}). Name every repo, or take the file out."
+            )
+            sys.exit(1)
+        out.append({**sdk, "ref": ref})
+    print(f"[*] FIXED COMMITS ({FIXED_COMMITS_PATH}), not today's mains: {fixed}")
+    return out
+
+
+def fetch_commit(git_url, sha, dest_dir):
+    """One commit without its history. The full clone that a commit needed
+    before brings hundreds of megabytes, for every job of a build."""
+    subprocess.run(["git", "init", "-q", dest_dir], check=True)
+    subprocess.run(
+        ["git", "-C", dest_dir, "fetch", "-q", "--depth", "1", git_url, sha],
+        check=True,
+        timeout=600,
+    )
+    subprocess.run(
+        ["git", "-C", dest_dir, "checkout", "-q", "--detach", "FETCH_HEAD"], check=True
+    )
+
+
 def clone_ref(git_url, ref, dest_dir):
     """Clone git_url at ref into dest_dir. Branch and tag refs take the exact
     shallow path used before (`git clone -b <ref> --depth 1`); when that
@@ -261,6 +315,13 @@ def clone_ref(git_url, ref, dest_dir):
     mid-clone hangs forever - in CI that squats a runner for hours (see the
     universal lint/build "Compose SDK Modules" steps). The 10-minute cap
     turns a stall into a loud, retryable failure."""
+    if _is_commit_sha(ref):
+        try:
+            fetch_commit(git_url, ref, dest_dir)
+            return
+        except subprocess.CalledProcessError:
+            print(f"[*] Fetching only commit {ref} failed. Trying the whole repository...")
+            shutil.rmtree(dest_dir, ignore_errors=True)
     try:
         subprocess.run(
             ["git", "clone", "-b", ref, "--depth", "1", git_url, dest_dir],
@@ -1230,7 +1291,14 @@ def check_host_copies(sdks):
     A file the shell changes on purpose is listed in .rokct/config/
     own_files.json with the reason and the hash of the template it was last
     compared with, so a later change to that template asks again. A shell
-    without the list only gets a line that says how many files differ."""
+    without the list only gets a line that says how many files differ.
+
+    A build for one business (ROKCT_BRAND) has that business's name and icon
+    in some of these files, so it isn't compared. The app's own build of the
+    same commit is, and every test run makes that one."""
+    if os.environ.get("ROKCT_BRAND", "").strip():
+        print("[*] Native file copies not compared: a build for one business.")
+        return
     state_path = os.path.join(PROJECT_ROOT, ".rokct", "cache", "install_state.json")
     try:
         with open(state_path, "r", encoding="utf-8") as f:
@@ -2000,6 +2068,7 @@ def main():
                 for s in config.get("sdks", [])
                 if isinstance(s, dict) and s.get("enabled", True)
             ]
+            sdks_to_install = apply_fixed_commits(sdks_to_install)
             package_name = config.get("package_name")
             register_extra_roles(sdks_to_install)
             print(f"[*] Reading active SDK list from composer.json: {sdks_to_install}")

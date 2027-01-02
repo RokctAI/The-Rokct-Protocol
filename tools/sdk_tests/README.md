@@ -15,17 +15,19 @@ python3 tools/sdk_tests/ask.py comms agent --ref core=my-branch --ref agent=my-b
   branch names are the only words of yours the public log shows.
 - The answer is one line per SDK: passed, failed, skipped. What failed and why is saved in
   `~/.sdk_tests/` on your computer, and the command prints where.
-- `--pictures` also brings back the PNGs that render tests draw (`build/render/**`), to `~/.sdk_tests/`. It turns on
+- `--pictures` also brings back the PNGs that render tests draw (`build/render/**`), to `~/.sdk_tests/` (`--pictures WORD`: only those with that
+  word in their name, when there are too many for one go). It turns on
   `RENDER_BUILT` and `RENDER_PROPOSAL` and gives the tests the app's real faces in `RENDER_FONT_DIR`. Name the render
   test with `--test`, then frame each PNG with shared-workflows `scripts/render/render.py frame`.
 - `--windows` runs on a real Windows computer (GitHub's) with a screen, a mouse and browsers, not on Linux. For code that
   only Windows runs, such as `agent/dart/test/windows_hands_real_test.dart`; name the test with `--test`.
 - `--native agent` builds the Android code an SDK gives the apps (`<sdk>/dart/templates/android`) with the tests in
-  `<sdk>/dart/test/native/android`, and runs them on two emulators, Android 14 and 16. For what only a phone does: sound,
+  `<sdk>/dart/test/native/android`, and runs them on three emulators, Android 11, 14 and 16 (`--pictures` brings back what a test puts in `/data/local/tmp/pictures`). For what only a phone does: sound,
   services, the web view, speech to text. Name no other SDK with it. What the tests note down comes back in the details.
 - `--zone Africa/Johannesburg` runs the tests as a phone in that time zone. GitHub's computers keep UTC, the server's clock,
   so a time read in the wrong zone passes there and is two hours out in Musina. Use it when a change shows, sorts or enters
   a time, and once more with a zone that has summer time (`America/New_York`).
+  The nightly run uses `Africa/Johannesburg`.
 - `--tool-ref BRANCH` tries a change to this tool from a branch of this repo.
 - It waits nine minutes at most. Pick a longer run up again with `ask.py --read RUN_ID`.
 
@@ -40,6 +42,8 @@ python3 tools/sdk_tests/ask.py --server pay core --ref pay=my-branch
 - Name whole repos: agent, commerce, control, core, corporate, designer, hardware, pay, plugins, productivity, Users, zones,
   or `all`. It runs every `<sdk>/pulsar/*tests` and every `<sdk>/nextjs/tests` in them, each in processes of its own.
 - `--test wallet` runs only the test files whose path holds that word.
+- `--pictures` also brings back the PNGs that the tests write into the folder `RENDER_DIR` names, such as an invoice as a picture
+  (pay `erp/pulsar/ported_tests/test_print_picture.py`).
 - The old `frappe/` trees are left out: their tests check code that is no longer in use.
 - A folder with test files in which no test runs counts as a failure.
 

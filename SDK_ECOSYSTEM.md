@@ -114,9 +114,9 @@ index on an SDK's repo, path or pin.
 | `products` | `commerce` | yes | yes | yes |
 | `promotions` | `commerce` | yes | yes | yes |
 | `water` | `commerce` | — | yes | — |
-| `erp` | `pay` | — | yes | yes |
+| `erp` | `pay` | yes | yes | yes |
 | `gateways` | `pay` | — | yes | yes |
-| `hrms` | `pay` | — | yes | — |
+| `hrms` | `pay` | yes | yes | yes |
 | `payments` | `pay` | yes | — | — |
 | `wallet` | `pay` | yes | yes | yes |
 | `delivery` | `zones` | yes | yes | yes |
@@ -128,12 +128,12 @@ index on an SDK's repo, path or pin.
 | `processing` | `productivity` | yes | — | — |
 | `productivity` | `productivity` | yes | yes | yes |
 | `projects` | `productivity` | yes | yes | — |
-| `support` | `productivity` | — | yes | yes |
+| `support` | `productivity` | yes | yes | yes |
 | `depot` | `hardware` | yes | — | — |
 | `desktop` | `hardware` | yes | — | — |
 | `hardware` | `hardware` | yes | yes | — |
 | `hms` | `hardware` | yes | — | — |
-| `hosting` | `hardware` | — | yes | yes |
+| `hosting` | `hardware` | yes | yes | yes |
 | `pitch` | `hardware` | yes | — | — |
 | `telephony` | `hardware` | yes | yes | yes |
 | `builder` | `corporate` | — | yes | — |
@@ -170,6 +170,7 @@ docstrings in `core/utils/flutter/sdk_installer_base.py`.
 | `app_routes` | `[{method, body, imports}]` — `AppRoutes.I` method implementations injected into `main.dart`'s `_HostAppRoutes` block; `body` is Dart **statements** (e.g. `"context.router.replace(LauncherHomeRoute());"`). Duplicate methods: first SDK wins, others skipped with a warning. |
 | `home_sdk` | This SDK provides the app's entry widget/home page (one per app). |
 | `app_type` | Per-persona flavor blocks (`customer`/`driver`/`manager`/...) mirroring the top-level keys; selected by the host's `.rokct/config/app_type`; flavor block wins over top level. |
+| `brands` | `{<business>: {...}}`: what one business's own copy of the app has different: its name (`app_name`), icon (`installs`), colours (`brand_hook`), `constants`. Same keys as an `app_type` block, wins over it, and its `installs` replace what the shell keeps itself. Read only when `ROKCT_BRAND` is set, which the release lane does on a `build_<business>` branch. Belongs to the home SDK. |
 | `session_policy` | `{allowed_roles: [{role, landing_route}], rejection_route, rejection_message_tr_key}` — post-login role gating consumed by auth_sdk's installed shell. Role `"*"` admits any authenticated account as fallback. **At most ONE installed SDK may declare it — two declarers is a hard error** (`update_session_policy()`). |
 | `boot_hooks` | Dart statements injected at the top of `main()` (may `await`), e.g. Firebase/FCM boot. |
 | `di_hooks` | DI registration statements injected into `main.dart` (e.g. role dependency + ADR-005 adapter wiring). |

@@ -191,6 +191,30 @@ def resolve_app_roles():
     return roles
 
 
+BRAND_ENV = "ROKCT_BRAND"
+
+
+def resolve_brand():
+    """The business this app is being built for, or None for the app as it
+    stands. One app serves many businesses (Ray 2027-01-01: "These apps are
+    made for single and multi vendors"): a client build of it carries the
+    business's own name, icon and colours. Said by ROKCT_BRAND, which the
+    release lane sets from the branch build_<client>."""
+    return re.sub(r"[^a-z0-9]", "", os.environ.get(BRAND_ENV, "").lower()) or None
+
+
+def brand_block(manifest):
+    """The manifest's `brands` block for this build's brand, or {}. It has the
+    keys of an app_type flavor block and wins over all of them. What it
+    installs replaces what the shell keeps itself (the app's own icon)."""
+    brand = resolve_brand()
+    block = (manifest.get("brands") or {}).get(brand) if brand else None
+    if not isinstance(block, dict):
+        return {}
+    installs = [dict(e, replaces=True) for e in block.get("installs", []) if isinstance(e, dict)]
+    return dict(block, installs=installs)
+
+
 def _merge_flavor_values(base, extra):
     """Merge one flavor key's value over another: lists are concatenated
     without exact duplicates, dicts merged key by key (nested dicts too, so
@@ -222,7 +246,7 @@ def merged_flavor_block(manifest):
         if not isinstance(block, dict):
             continue
         merged = _merge_flavor_values(merged, block)
-    return merged
+    return _merge_flavor_values(merged, brand_block(manifest))
 
 
 def install_entry_applies(entry, app_type):
@@ -1183,6 +1207,11 @@ def install_sdk_files_and_routes(sdk_name):
     # order. A developer-modified copy is still never overwritten.
     home_sdk_name = resolve_home_sdk()
     is_home_sdk = sdk_name == home_sdk_name
+    if is_home_sdk and resolve_brand() and not brand_block(manifest):
+        compose_warning(
+            f"this is a build for '{resolve_brand()}', but {sdk_name}'s manifest has no "
+            f"`brands` block for it; it keeps the app's own name, icon and colours"
+        )
     home_owned = set() if is_home_sdk else home_sdk_owned_files(home_sdk_name)
 
     # Native files the shell keeps its own copy of and that differ from this
@@ -1226,7 +1255,7 @@ def install_sdk_files_and_routes(sdk_name):
             upstream_hash = file_hash(file_src)
 
             # Check if file already exists in host and check for modifications
-            if os.path.exists(file_dest):
+            if os.path.exists(file_dest) and not entry.get("replaces"):
                 current_dest_hash = file_hash(file_dest)
                 last_known_hash = package_state.get("files", {}).get(rel_dest)
                 if last_known_hash is None and is_home_sdk:
