@@ -86,6 +86,7 @@ const records = (process.env.SITE_SDKS ?? "").split(" ").includes("hrms_sdk") ? 
 const bank = fs.existsSync(`${process.env.SITE_FOLDER}/app/handson/business/bank-account.tsx`);
 const logos = fs.existsSync(`${process.env.SITE_FOLDER}/app/handson/business/logo.tsx`); // and for its logo
 const paperLine = fs.existsSync(`${process.env.SITE_FOLDER}/app/handson/business/paper-line.tsx`); // and for the line at the foot of its papers
+const setsUp = fs.existsSync(`${process.env.SITE_FOLDER}/app/handson/setup/page.tsx`); // and for the questions of its plan
 const bring = fs.existsSync(`${process.env.SITE_FOLDER}/app/handson/bring`); // the same, for the lists of another system
 // The day n days from now in South Africa, where the made-up businesses are.
 const day = (n) => new Date(Date.now() + n * 864e5 + 72e5).toISOString().slice(0, 10);
@@ -402,6 +403,18 @@ if (size === "phone" && fs.existsSync(words)) {
     await c.open("/handson/business"); await it.waitFor(); await on(true); check(true, "a bigger plan has a switch for it, and it starts on"); await c.looks("business-line");
     await it.click(); await c.sees("no longer say Powered by Sticks", "switched off, the page says so"); await on(false); await c.open("/handson/business"); await on(false); check(true, "and it stays off"); await c.picture("business-line-off");
     await it.click(); await c.sees("say Powered by Sticks.", "and it goes on again"); await on(true);
+  });
+  // No Sticks server here, so no suggestions of its own: the record's answers, the questions and Finish, on the real server.
+  if (setsUp) await part("setting up the business", c, async () => {
+    const q = c.page, save = () => c.press("Save"), line = (name) => q.locator("button.setup-line", { hasText: name });
+    await c.open("/handson"); await c.sees(/Set up this business\s+9 needed answers are left/, "the home says what the plan still needs"); await q.getByRole("link", { name: "Set up", exact: true }).click(); await c.at("/handson/setup", "and opens the questions");
+    await c.sees("0 of 9 answered", "nothing is answered yet"); await c.sees("Blue Door", "its own name is suggested"); await c.sees("Suggestion, from your business details", "and says where that comes from"); await c.looks("set-up");
+    await c.press("These suggestions are all right"); await c.sees("2 of 9 answered", "what its record knows is confirmed at one press");
+    for (const [i, name] of ["Primary Base", "Industry", "Vision Statement", "Core Value Proposition", "Primary Products", "Customer Segments", "Growth Strategy"].entries()) { await line(name).click(); await q.fill("textarea[name=answer]", `Made up words on ${name}`); await save(); if (i < 6) await c.sees(`${i + 3} of 9 answered`, `${name} is answered`); }
+    await c.sees("What you confirmed becomes your plan", "with the last one it can be finished"); await c.open("/handson/setup"); await c.sees("What you confirmed becomes your plan", "what was confirmed is kept by the server"); await c.looks("set-up-answered");
+    await c.press("Finish"); await c.sees("Your plan stands. You can change an answer here.", "the plan stands"); await c.open("/handson/setup"); await c.sees("Your plan stands.", "and still stands when the page is opened again");
+    await q.locator("summary", { hasText: "In your plan" }).click(); await line("Industry").click(); await q.fill("textarea[name=answer]", "Coffee and cake"); await save(); await c.sees("Coffee and cake", "an answer of the plan is changed"); await c.looks("set-up-done");
+    await c.open("/handson"); await q.waitForTimeout(800); check(!/needed answers? (is|are) left/.test(await c.text()), "and the home asks no more");
   });
   await c.ctx.close(); }
 await browser.close();

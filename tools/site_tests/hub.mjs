@@ -42,6 +42,20 @@ const ENDED = [{ id: "s-3", kind: "job", text: "Invoices of the week", at: new D
 const ERRORS = ["billing/pay.py:take:88", "crm/lead.py:save:41", "wallet/book.py:close:203", "tenders/feed.py:read:67", "telephony/line.py:ring:19", "erp/quote.py:send:132", "erp/stock.py:count:75", "mail/box.py:open:28", "tasks/board.py:move:54", "agent/plan.py:start:97"]
   .map((where, i) => ({ fingerprint: `f${i}`, where, error: `${["TimeoutError", "KeyError", "ValueError"][i % 3]}: made up`, tenants: 1 + (i % 2), times: 12 - i, last_seen: new Date(Date.now() - (i + 1) * 9e5).toISOString(), seen: i > 1, version: "1.25.0", commit: "abcdef012345",
     request_id: `req-${100 + i}`, path: "/api/v1/method/made.up", frames: [{ file: "api.py", function: "call", line: 12 }, { file: where.split(":")[0], function: where.split(":")[1], line: Number(where.split(":")[2]) }], reference: null }));
+// The questions of Ann's plan as agent api.sticks.ready_plan_answers gives them: three ready answers, one of them old, one that the business's record answers.
+const asksOf = (key, name, question, section, more = {}) => ({ key, name, question, section, required: false, example: "", answer: null, ready: null, ...more });
+const waitsReady = (answer, look_again = null) => ({ ready: { answer, look_again, confirmed: false } });
+const PLAN_ASKS = () => ({ done: false, questions: [
+  asksOf("trading_name", "Trading name", "What is the business called?", "The business", { required: true, suggestion: { answer: "Sunny Shop", from: "record" } }),
+  asksOf("industry", "Industry", "What does the business do?", "The business", { required: true, may_suggest: "idea", example: "A bakery that delivers to shops." }),
+  asksOf("vision_statement", "Vision", "Where should the business be in five years?", "The business", { required: true, may_suggest: "idea" }),
+  asksOf("headcount", "Headcount", "How many people work there?", "People", { required: true, ...waitsReady("4 bakers and a driver", "You wrote this in 2024, so count again.") }),
+  asksOf("owners", "Owners", "Who owns what part of it?", "People", waitsReady("Ann Botha, all of it")),
+  asksOf("working_hours", "Working hours", "When are you open?", "People", waitsReady("Monday to Friday, 07:00 to 16:00")),
+  asksOf("key_competitors", "Competitors", "Who else sells this near you?", "The market", { may_suggest: "said" }),
+  asksOf("growth_strategy", "Growth", "How will you sell more?", "The market", { may_suggest: "idea" }),
+] });
+const PLAN_IDEAS = { industry: { answer: "A bakery that sells bread and rolls to shops and schools.", from: "chat" }, growth_strategy: { answer: "Sell to two more schools each term.", from: "idea" } };
 const fresh = () => ({
   plans: [...sold("Basic", 10, 100, { storage_quota_gb: 1 }), ...sold("Pro", 25, 225, { enable_tenders: 1 }), ...sold("Team", 40, 360, { storage_quota_gb: 20, enable_tenders: 1, delivery: true }),
     ...sold("Ultra", 100, 800, { storage_quota_gb: 50, enable_tenders: 1, delivery: true }),
@@ -60,6 +74,8 @@ const fresh = () => ({
   // The business's credits as the Sticks server tells them (null: nothing counts them, as today), and the packs on sale.
   credits: null, packs: [], packOwner: true, orders: new Map(),
   myPlan: MY_PLAN, delivery: { allowed: false, on: false, may_switch: false }, look: null,
+  // setup: null is a server that doesn't know the questions yet. ideas: what the Sticks server suggests; null when it has no model to ask.
+  setup: null, ideas: PLAN_IDEAS, ideasLeft: 12, ideasTake: 0,
   invites: new Map([["sunny.made-up-secret", { business: "Sunny", email: "lerato@made.example" }]]),
   team: [{ user: "ann@made.example", full_name: "Ann Botha", owner: true, you: true, platform: false, can_take_off: false }, { user: "sipho@made.example", full_name: "Sipho Dube", owner: false, you: false, platform: false, can_take_off: true }],
   resets: new Map(), fails: new Map(), calls: [], down: false, slow: 0, n: 0, ahead: 0,
@@ -149,6 +165,14 @@ const answers = {
   "api.user.invite": (p) => { const i = S.invites.get(p.key); if (!i) throw new No(410, "This link no longer works."); return i; },
   "api.user.accept_invite": (p) => { const i = S.invites.get(p.key); if (!i) throw new No(410, "This link no longer works."); if (!String(p.name).trim()) throw new No(400, "Type your name."); if (p.password.length < 8) throw new No(422, "Your password needs at least 8 characters.");
     S.invites.delete(p.key); S.people.set(i.email, { email: i.email, first: p.name.trim().split(" ")[0], pw: p.password, site: "sunny", member: true }); return i; },
+  // Set up this business (agent pulsar/cmds_ported.py), for its owner alone.
+  "api.sticks.ready_plan_answers": (p, h) => { const s = planOf(h); return Number(p.brief) ? { ...s, questions: undefined } : s; },
+  "api.sticks.confirm_plan_answers": (p, h) => { const s = planOf(h);
+    if (Object.values(p.answers).some((v) => String(v).length > 8000)) return { status: "refused", message: "That answer is too long, please shorten it. Nothing was saved." };
+    for (const [key, said] of Object.entries(p.answers)) { const q = S.setup.questions.find((x) => x.key === key), v = String(said).trim(); Object.assign(q, { suggestion: undefined, may_suggest: undefined, ready: null }); if (v && s.done) q.answer = v; else if (v) q.ready = { answer: v, look_again: null, confirmed: true }; }
+    return { ...planOf(h), status: "success" }; },
+  "api.sticks.keep_suggested_answers": (p, h) => { planOf(h); for (const [key, one] of Object.entries(p.answers)) { const q = S.setup.questions.find((x) => x.key === key); if (q.may_suggest && !q.answer && !q.ready) q.suggestion = one; } return planOf(h); },
+  "api.sticks.finish_plan_answers": (p, h) => { if (planOf(h).still_needed.length) return { status: "refused", message: "made up: something is still needed" }; S.setup.done = true; for (const q of S.setup.questions) if (q.ready?.confirmed) Object.assign(q, { answer: q.ready.answer, ready: null }); return { ...planOf(h), status: "success" }; },
   "tenant.api.my_plan": (p, h) => { whose(h); return S.myPlan; },
   "tenant.api.change_my_plan": (p, h) => { whose(h); const o = S.myPlan.offers.find((x) => x.plan === p.plan); if (!o) throw new No(404, "not found"); if (Number(p.today) !== o.today) return { problem: "The price changed since you opened this page. Open it again to see today's." };
     return { payment: checkout({ return_url: `${process.env.SITE}/handson/plan?done=${o.starts === "now" ? "changed" : "planned"}`, cancel_url: `${process.env.SITE}/handson/plan?done=left`, m_payment_id: `plan-${++S.n}`, amount: o.today.toFixed(2), item_name: `Sunny - ${o.plan}`, billing_date: o.next_payment_on, recurring_amount: o.price.toFixed(2) }) }; },
@@ -181,6 +205,11 @@ const answers = {
 };
 const whose = (h) => { const who = [...S.people.values()].find((x) => !x.stopped && h.authorization === `token K${x.first}:${secret(x)}`); if (!who) throw new No(401, "login required"); return who; };
 const owner = (h) => { const who = whose(h); if (who.site !== "sunny" || who.member) throw new No(403, "Only the owner manages the people of a business."); return who; };
+const planOf = (h) => {
+  if (!S.setup) throw new No(404, "not found"); owner(h); S.setup.questions ??= PLAN_ASKS().questions;
+  const { done = false, questions } = S.setup, open = questions.filter((q) => !q.answer && !q.ready?.confirmed);
+  return { done, to_confirm: open.filter((q) => q.ready).length, still_needed: open.filter((q) => q.required).map((q) => q.key), open: open.filter((q) => !q.ready).length, questions, known: { "Trading name": "Sunny Shop" } };
+};
 const staff = (h) => { if (whose(h).site) throw new No(403, "not permitted"); };
 // The Sticks server (/sticks-engine at each address): trades that token for a session, then shows what waits and takes the answer.
 function sticks(path, auth, b, since, { space, origin } = {}) {
@@ -200,6 +229,12 @@ function sticks(path, auth, b, since, { space, origin } = {}) {
   if (path === "/internal/assignments/mine") return { allowed: true, assignments: [{ botId: "s-2", botName: "Naledi", spaceId: "sunny", person: "sipho@made.example", personName: "Sipho Dube", kind: "pa", creditCap: null }] };
   if (path === "/internal/waiting") return { items: open };
   if (path === "/internal/waiting/answer") { const i = open.findIndex((x) => x.message === b.message); if (i < 0) throw new No(409, "not_waiting"); open.splice(i, 1); return { answered: true }; }
+  // Suggested answers for Set up this business, for a question that is still open.
+  if (path === "/internal/plan-suggestions") {
+    if (!S.ideas) throw new No(404, "not set up"); if (S.ideasLeft-- <= 0) throw new No(429, "enough for now");
+    const suggestions = Object.fromEntries(Object.entries(S.ideas).filter(([key]) => b.open.some((q) => q.key === key)));
+    return new Promise((r) => setTimeout(() => r({ suggestions }), S.ideasTake));
+  }
   // No credits counted: no balance in the answer and no pack on sale.
   if (path === "/internal/credits") return { state: "ok", ...S.credits };
   if (path === "/internal/credits/packs") return { packs: S.credits ? S.packs : [] };
@@ -236,7 +271,7 @@ http.createServer((req, res) => {
     if (S.down) return send(502, "away");
     if (S.slow) await new Promise((r) => setTimeout(r, S.slow));
     const engine = /^\/sticks-engine(\/[^?]*)/.exec(req.url)?.[1];
-    if (engine) { S.calls.push({ cmd: engine, payload: b }); try { return send(200, sticks(engine, req.headers.authorization ?? "", b, new URL(req.url, "http://hub").searchParams.get("since"), { space: req.headers["x-rakazo-space-id"], origin: req.headers.origin })); } catch (e) { return send(e.status ?? 500, { error: e.message }); } }
+    if (engine) { S.calls.push({ cmd: engine, payload: b }); try { return send(200, await sticks(engine, req.headers.authorization ?? "", b, new URL(req.url, "http://hub").searchParams.get("since"), { space: req.headers["x-rakazo-space-id"], origin: req.headers.origin })); } catch (e) { return send(e.status ?? 500, { error: e.message }); } }
     const call = { cmd: b.cmd ?? null, host: req.headers["x-test-host"] ?? null, payload: b.payload ?? null }; S.calls.push(call);
     try { if (!answers[b.cmd]) throw new No(404, "not found"); const message = answers[b.cmd](b.payload ?? {}, req.headers); call.status = 200; send(200, { message }); }
     catch (e) { call.status = e.status ?? 500; send(call.status, { error: e.message }); }
