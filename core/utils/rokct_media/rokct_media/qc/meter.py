@@ -168,6 +168,22 @@ class Meter:
         )
         return f, v
 
+    def hear(self, x, sr: int, text: str, wild: list | None = None) -> dict:
+        """Only what the ASR makes of a piece of a clip, against its text."""
+        import librosa
+        import numpy as np
+
+        w = librosa.resample(np.asarray(x, np.float64), orig_sr=sr, target_sr=16000)
+        segs, _ = self.asr.transcribe(
+            w.astype(np.float32), beam_size=5, language=self.language
+        )
+        tx = " ".join(s.text.strip() for s in segs)
+        return {
+            "err": word_errors_wild(text, tx, wild),
+            "numbers_ok": maths_match(text, tx),
+            "transcript": tx,
+        }
+
     def measure(self, p, text: str, wild: list | None = None) -> dict:
         import numpy as np
 

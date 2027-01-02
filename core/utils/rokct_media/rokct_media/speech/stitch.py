@@ -104,7 +104,11 @@ def speech_bounds(
     return int(iv[0][0]), int(iv[-1][1])
 
 
-def stitch(arrays: list, sr: int = SR, lead_s: float = LEAD_S):
+def stitch(
+    arrays: list, sr: int = SR, lead_s: float = LEAD_S, spans: list | None = None
+):
+    """(joined clip, pauses in ms). A list passed as `spans` is filled with
+    each take's (first, last) sample in the joined clip."""
     import numpy as np
 
     fade, pad = int(FADE_S * sr), int(PAD_S * sr)
@@ -121,4 +125,12 @@ def stitch(arrays: list, sr: int = SR, lead_s: float = LEAD_S):
             g = GAPS_S[j % len(GAPS_S)]
             out.append(np.zeros(int(round(g * sr))))
             pauses.append(int(round((g + 2 * PAD_S) * 1000)))
-    return lead_in(np.concatenate(out), sr, lead_s), pauses
+    joined = np.concatenate(out)
+    y = lead_in(joined, sr, lead_s)
+    if spans is not None:
+        at = len(y) - len(joined)  # the silence lead_in put in front
+        for i, part in enumerate(out):
+            if i % 2 == 0:  # the odd ones are the pauses
+                spans.append((at, at + len(part)))
+            at += len(part)
+    return y, pauses
